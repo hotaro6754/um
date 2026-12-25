@@ -7,6 +7,7 @@ import { mix } from "@/lib/languages";
 import { noise } from "@/lib/noise";
 import { LEVEL, QUESTIONS, told as toldOf, vivaOf } from "@/lib/topic";
 import type { Claim, Depth, LangCode, Report, Result, Shelf, Topic, Turn, Viva as Exam } from "@/lib/types";
+import type { PDFDocumentProxy } from "unpdf/pdfjs";
 import { useLine, useTake } from "@/lib/useTake";
 import { listenFor } from "@/lib/words";
 
@@ -186,7 +187,8 @@ function Outcome({ v, r, back, home, more }: { v: Exam; r: Result; back: () => v
 }
 
 /* ---------- Bringing a document ---------- */
-const MAX_MB = 25, SCAN_MB = 4.2;
+const MAX_MB = 60, SCAN_MB = 4.2, MOST = 30;
+type Tell = (words: string) => void;
 type File1 = { pages: string[]; scan?: boolean };
 /** A phone photo is far bigger than reading needs. */
 async function shrink(file: File): Promise<File> {
@@ -202,22 +204,41 @@ async function scan(file: File, lang: LangCode): Promise<string[]> {
   f.set("file", file, file.name.replace(/[^\w.-]/g, "_")); f.set("lang", lang);
   return (await send<{ pages: string[] }>("/api/document", f)).pages;
 }
-async function readFile(file: File, lang: LangCode): Promise<File1> {
+/** A scan too big to send in one go is drawn here, on the phone, and sent page by page. */
+async function scanPages(pdf: PDFDocumentProxy, lang: LangCode, tell: Tell): Promise<string[]> {
+  const { renderPageAsImage } = await import("unpdf"), n = Math.min(pdf.numPages, MOST), pages: string[] = Array(n).fill("");
+  let next = 0, done = 0, lost = 0, why: unknown;
+  const say = () => tell(`Reading page ${Math.min(done + 1, n)} of ${pdf.numPages > n ? `the first ${n}` : n}.`);
+  say();
+  // Three at a time: faster than one, and a small phone still has room.
+  await Promise.all(Array.from({ length: 3 }, async () => {
+    for (let i = next++; i < n; i = next++) {
+      try {
+        const picture = await renderPageAsImage(pdf, i + 1, { width: 1500, format: "jpeg", quality: 0.8 });
+        pages[i] = (await scan(new File([new Uint8Array(picture)], "page.jpg", { type: "image/jpeg" }), lang)).join("\n\n");
+      } catch (e) { lost++; why = e; } // an empty page, or one that would not open
+      done++; say();
+    }
+  }));
+  if (lost === n) throw why;
+  return pages;
+}
+async function readFile(file: File, lang: LangCode, tell: Tell): Promise<File1> {
   if (file.type.startsWith("image/")) return { pages: [(await scan(await shrink(file), lang)).join("\n\n")], scan: true };
   if (file.size > MAX_MB * 1e6) throw new Error(`That file is over ${MAX_MB} MB. Try one with smaller pictures.`);
   if (/\.txt$|\.md$/i.test(file.name)) return { pages: (await file.text()).match(/[\s\S]{1,6000}/g) ?? [] };
   if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") throw new Error("I can read PDFs and photos. Save it as a PDF and try again.");
   const { extractText, getDocumentProxy } = await import("unpdf");
-  let pages: string[];
+  let pages: string[], pdf: PDFDocumentProxy;
   try {
-    const pdf = await getDocumentProxy(new Uint8Array(await file.arrayBuffer()));
+    pdf = await getDocumentProxy(new Uint8Array(await file.arrayBuffer()));
     pages = ((await extractText(pdf, { mergePages: false })).text as string[]).slice(0, 200);
   } catch (e) {
     throw new Error((e as Error)?.name === "PasswordException" ? "That PDF is locked with a password. Save a copy without one and try again." : "That file is damaged, or it isn’t really a PDF. Download it again, or export it once more.");
   }
   // Pages with almost no words are pictures of pages, so someone has to look at them.
   if (pages.join("").replace(/\s/g, "").length > 60 * pages.length) return { pages };
-  if (file.size > SCAN_MB * 1e6 || pages.length > 20) throw new Error("That PDF is a long scan. Take photos of the pages you need, up to 10.");
+  if (file.size > SCAN_MB * 1e6 || pages.length > 10) return { pages: await scanPages(pdf, lang, tell), scan: true };
   return { pages: await scan(new File([file], "scan.pdf", { type: "application/pdf" }), lang), scan: true };
 }
 
@@ -230,7 +251,7 @@ export function Bring({ state, go, change }: P) {
     setErr(""); setBusy(files.length > 1 ? `Reading ${files.length} pages.` : "Reading it.");
     try {
       const lang = state.profile!.lang, read: File1[] = [];
-      for (let i = 0; i < Math.min(files.length, 10); i += 3) read.push(...await Promise.all(files.slice(i, Math.min(i + 3, 10)).map((f) => readFile(f, lang))));
+      for (let i = 0; i < Math.min(files.length, 10); i += 3) read.push(...await Promise.all(files.slice(i, Math.min(i + 3, 10)).map((f) => readFile(f, lang, setBusy))));
       const pages = read.flatMap((r) => r.pages);
       setBusy(pages.length > 1 ? `Reading all ${pages.length} pages.` : "Reading it.");
       const { shelf, ...r } = await post<{ title: string; field: string; ideas: Report["ideas"]; shelf: Shelf }>("/api/document", { pages });
