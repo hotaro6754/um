@@ -1,0 +1,110 @@
+import assert from "node:assert/strict";
+import { deflateRawSync } from "node:zlib";
+import { test } from "node:test";
+import { cutAt, cuts, FRAME } from "../lib/cut.ts";
+import { theirs } from "../lib/ground.ts";
+import { LANGUAGES, mix, phrases, style } from "../lib/languages.ts";
+import { chunk, nearest, pack } from "../lib/shelf.ts";
+import { cap, moves, told, topics, turnOf } from "../lib/topic.ts";
+import type { Chat, Session, State, Topic, Turn, Viva } from "../lib/types.ts";
+import { unzip } from "../lib/unzip.ts";
+import { hanging } from "../lib/words.ts";
+
+/* One minute, cut at pauses */
+const speech = (seconds: number, pauses: number[]) => Array.from({ length: Math.round(seconds / FRAME) }, (_, i) => (pauses.some((p) => Math.abs(i * FRAME - p) < 0.25) ? -62 : -22 + (i % 5)));
+test("a long answer is cut in its pauses, with nothing lost and nothing twice", () => {
+  const db = speech(58, [19, 24, 40]), parts = cuts(db);
+  assert.deepEqual(parts.map(([a]) => a), [0, ...parts.slice(0, -1).map(([, b]) => b)]);
+  assert.equal(parts.at(-1)![1], db.length);
+  assert.ok(parts.every(([a, b]) => (b - a) * FRAME < 29.5), "every piece fits the speech service");
+  assert.deepEqual(parts.slice(0, -1).map(([, b]) => Math.round(b * FRAME)), [19, 40]);
+});
+test("someone who never pauses is still cut before 30 seconds", () => assert.ok(cuts(speech(59, [])).every(([a, b]) => (b - a) * FRAME < 29.5)));
+test("a short answer is one piece", () => assert.equal(cuts(speech(15, [5])).length, 1));
+test("cutting while they talk gives the same pieces as cutting at the end", () => {
+  const db = speech(55, [18, 22, 37, 41]), live: number[] = [];
+  let from = 0;
+  for (let n = 1; n <= db.length; n++) { const end = cutAt(db.slice(0, n), from); if (end !== null) { live.push(end); from = end; } }
+  assert.deepEqual(live, cuts(db).slice(0, -1).map(([, b]) => b));
+});
+
+/* The examiner */
+const map: Topic[] = [{ name: "Soil", depth: 1 }, { name: "Water", depth: 0 }, { name: "Yield", depth: 1 }];
+const turn = (topic: string, more: Partial<Turn> = {}): Turn => ({ act: "probe", topic, question: "Why?", basis: "said", answer: "because the soil gets sour and microbes die", claims: [], ...more });
+test("a wrong claim is challenged, not corrected", () => assert.deepEqual(moves([turn("Soil", { claims: [{ said: "x", ok: "wrong", why: "" }] })], map, 6).may, ["challenge"]));
+test("no answer gets an easier question once, then he moves on", () => {
+  assert.deepEqual(moves([turn("Soil", { answer: "I don't know" })], map, 6).may, ["clarify"]);
+  assert.deepEqual(moves([turn("Soil", { act: "clarify", answer: "no idea" })], map, 6).may, ["advance"]);
+});
+test("he never stays on one topic for more than two good answers", () => {
+  const m = moves([turn("Soil"), turn("Soil")], map, 6);
+  assert.deepEqual(m.may, ["advance"]);
+  assert.match(m.note, /Water, Yield/);
+});
+test("every viva has a real situation in it", () => assert.deepEqual(moves([turn("Soil"), turn("Water"), turn("Yield")], map, 6).may, ["transfer"]));
+test("nobody defended an idea that was never challenged, and no quote means no level", () => {
+  assert.equal(cap(4, "Soil", [turn("Soil")], "their words"), 3);
+  assert.equal(cap(4, "Soil", [turn("Soil", { act: "challenge" })], "their words"), 4);
+  assert.equal(cap(3, "Soil", [turn("Soil")], ""), 0);
+});
+
+/* One memory for all three */
+const s = { id: "s", createdAt: 1, lang: "te", topic: "talk", title: "Soil", question: "", points: [], lines: {}, takes: [{ kind: "own", text: "నేల సారం ముఖ్యం", at: 1, verdicts: {} }] } as Session;
+const c = { id: "c", createdAt: 2, lang: "te", title: "Soil", from: "s", parts: [], turns: [{ who: "you", text: "Urea ఎక్కువ" }, { who: "bun", text: "ఎందుకు?" }] } as Chat;
+const state = (x: Partial<State>): State => ({ v: 1, profile: null, sessions: [], reports: [], chats: [], vivas: [], ...x });
+test("the examiner reads what Um and Bun heard, in the words it was said", () => {
+  const text = told(state({ sessions: [s], chats: [c] }), { from: "s" });
+  assert.ok(text.includes("నేల సారం ముఖ్యం") && text.includes("Urea ఎక్కువ") && text.includes("Bun: ఎందుకు?"));
+});
+test("one topic is one line, and the next one waves", () => {
+  assert.deepEqual(topics(state({ sessions: [s], chats: [c] })).map((t) => t.chat), ["c"]);
+  assert.equal(turnOf(state({})), "um");
+  assert.equal(turnOf(state({ sessions: [s] })), "bun");
+  assert.equal(turnOf(state({ sessions: [s], chats: [c] })), "professor");
+  assert.equal(turnOf(state({ sessions: [s], chats: [c], vivas: [{ from: "s", chat: "c", result: {} } as Viva] })), "um");
+});
+test("a quote has to be theirs, in any script", () => {
+  assert.ok(theirs("నేల acidic అవుతుంది", "Urea వేస్తే, నేల acidic అవుతుంది."));
+  assert.ok(!theirs("నేల బాగుంటుంది", "Urea వేస్తే, నేల acidic అవుతుంది."));
+});
+
+/* Every language, the same way */
+test("every language has its own lines, and every line is in its own script", () => {
+  const script: Record<string, RegExp> = { te: /[\u0C00-\u0C7F]/, hi: /[\u0900-\u097F]/, mr: /[\u0900-\u097F]/, ta: /[\u0B80-\u0BFF]/, kn: /[\u0C80-\u0CFF]/, ml: /[\u0D00-\u0D7F]/, or: /[\u0B00-\u0B7F]/, en: /[a-z]/ };
+  for (const l of LANGUAGES) {
+    const p = phrases(l.code);
+    for (const line of [p.tell, p.bun("Soil"), p.teach, p.got, p.lost]) assert.match(line, script[l.code], l.english);
+    assert.ok(p.bun("Soil").includes("Soil"));
+    assert.ok(style(l.code).includes("English"));
+  }
+  assert.equal(mix("te"), "Telugu + English");
+  assert.equal(new Set(LANGUAGES.map((l) => l.code)).size, 8);
+});
+test("stopping on a joining word means they are not done, in any language", () => {
+  for (const x of ["Urea వేస్తారు కానీ", "यूरिया डालते हैं लेकिन", "மண் நல்லது ஆனால்", "ಮಣ್ಣು ಒಳ್ಳೆಯದು ಆದರೆ", "മണ്ണ് നല്ലതാണ് പക്ഷേ", "माती चांगली आहे पण", "ମାଟି ଭଲ କିନ୍ତୁ", "the soil is good but"]) assert.ok(hanging(x), x);
+  assert.ok(!hanging("Urea ఎక్కువ వేస్తే నేల acidic అవుతుంది."));
+});
+
+/* Documents */
+test("a document is cut into pieces that remember their page, and the closest one is found", () => {
+  const chunks = chunk(["Soil needs nitrogen to grow leaves well.", "Water is saved by drip irrigation on farms."]);
+  assert.deepEqual(chunks.map((x) => x.page), [1, 2]);
+  const v = (hot: number) => Array.from({ length: 768 }, (_, i) => (i === hot ? 1 : 0.01));
+  assert.equal(nearest({ chunks, vectors: pack([v(1), v(2)]) }, v(2), 1)[0].page, 2);
+});
+test("a ZIP is opened, squeezed or not", () => {
+  const files = [["a/page_001.json", "{\"x\":\"నేల\"}", 8], ["m.txt", "plain", 0]] as const;
+  const local: Buffer[] = [], central: Buffer[] = [];
+  let at = 0;
+  for (const [name, text, how] of files) {
+    const raw = Buffer.from(text), body = how ? deflateRawSync(raw) : raw, n = Buffer.from(name), h = Buffer.alloc(30), d = Buffer.alloc(46);
+    h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(how, 8); h.writeUInt32LE(body.length, 18); h.writeUInt16LE(n.length, 26);
+    d.writeUInt32LE(0x02014b50, 0); d.writeUInt16LE(how, 10); d.writeUInt32LE(body.length, 20); d.writeUInt16LE(n.length, 28); d.writeUInt32LE(at, 42);
+    local.push(h, n, body); central.push(d, n); at += 30 + n.length + body.length;
+  }
+  const end = Buffer.alloc(22), dir = Buffer.concat(central);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(2, 10); end.writeUInt32LE(dir.length, 12); end.writeUInt32LE(at, 16);
+  const out = unzip(Buffer.concat([...local, dir, end]));
+  assert.equal(out.get("a/page_001.json"), "{\"x\":\"నేల\"}");
+  assert.equal(out.get("m.txt"), "plain");
+});

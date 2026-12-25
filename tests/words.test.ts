@@ -12,7 +12,7 @@ test("a sentence that needs more is not finished", () => {
   for (const s of ["It is free.", "The fish die in one night.", "I don't know"]) assert.ok(!hanging(s), s);
 });
 test("report names come first, plain words never, and at most 50", () => {
-  const r = { items: [{ points: [{ from: "We used the NodeMCU board with a MQ135 sensor and HiveMQ for the farmer." }] }] } as unknown as Report;
+  const r = { ideas: [{ name: "NodeMCU", note: "", quote: "We used the NodeMCU board with a MQ135 sensor and HiveMQ for the farmer.", page: 1 }] } as unknown as Report;
   const w = listenFor(r);
   assert.deepEqual(w.slice(0, 3), ["NodeMCU", "MQ135", "HiveMQ"]);
   assert.ok(w.length <= 50 && !w.includes("farmer"));
