@@ -148,7 +148,7 @@ h1, h2 { font-weight: 500; letter-spacing: -.045em; line-height: .95; text-wrap:
 @keyframes word { from { opacity: 0; transform: translateY(.45em) rotate(3deg); } }
 /* an idea leaves Um's mouth and lands in its place */
 .spit { animation: spit .72s calc(.45s + var(--i) * .34s) var(--spring) both; transform-origin: 100% 50%; }
-@keyframes spit { from { transform: translate(8%, calc(var(--u) * (560 - var(--i) * 54))) rotate(9deg) scale(.05); opacity: 0; } 30% { opacity: 1; } }
+@keyframes spit { from { transform: translate(-6%, calc(var(--u) * (-70 - var(--i) * 62))) rotate(-7deg) scale(.05); opacity: 0; } 30% { opacity: 1; } }
 .gulp { animation: gulp .34s .45s ease-in-out var(--n) both; transform-origin: 50% 100%; }
 @keyframes gulp { 0%, 100% { transform: none; } 45% { transform: scale(1.07, .88); } }
 /* the um that sat on an idea jumps off when you say it */
@@ -158,6 +158,22 @@ h1, h2 { font-weight: 500; letter-spacing: -.045em; line-height: .95; text-wrap:
 @keyframes up { from { transform: translateY(105%); } }
 .in { animation: in .5s .25s var(--out) both; }
 @keyframes in { from { opacity: 0; transform: translateY(16px); } }
+
+/* Telugu, Hindi, Tamil and the others are taller than English */
+.ind { line-height: 1.32; letter-spacing: -.01em; font-size: .92em; }
+h1 .ind, h2 .ind { line-height: 1.24; font-weight: 600; }
+.ind .w { letter-spacing: 0; }
+.swaps { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.swaps li { display: flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 18px; background: #ffffff1c; font-size: 16px; line-height: 1.2; }
+.swaps svg { width: 15px; height: 15px; }
+.swaps b { font-weight: 600; color: var(--yellow); }
+.hint .swaps { justify-content: center; margin: 0; }
+.dot { width: 13px; height: 13px; border-radius: 50%; border: 2.5px solid currentColor; }
+.dot.clear { background: var(--green); border-color: var(--green); }
+.dot.thin { background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
+.pill { display: inline-flex; align-items: center; min-height: 46px; padding: 0 18px; border-radius: 24px; background: var(--ink); color: var(--milk); font-weight: 550; font-size: 16px; }
+.link { min-height: 48px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; color: var(--ink); border-radius: 44px 44px 0 0; padding: 26px 24px 120px; }
 
 /* Home: three of them, waiting for you */
 .hang { position: absolute; display: block; text-align: left; transition: scale .3s var(--spring); transform-origin: 50% 80%; }
