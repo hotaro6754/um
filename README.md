@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.png" width="132" alt="The Um logo: the face of a pink letter m with big uneven eyes and a wobbly mouth, looking up for the word."></p>
+
 <img src="docs/um.webp" width="100%" alt="Um. You know the answer. And then, um. Three characters stand together: Bun, a blue rabbit. Um, a pink letter m who looks worried. And a tall green examiner in glasses.">
 
 **Um is where a student practises saying what they already know, before it counts.**
