@@ -1,0 +1,23 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { alike, pageOf, trim } from "../lib/ground.ts";
+const pages = ["We built a phone app.\nIt takes a photo of a leaf.", "Random For-\nest was selected because the relation is not linear. It ends", "on this page with ﬁve trees."];
+test("a real quote is found on its page, through line breaks and hyphens", () => {
+  assert.equal(pageOf("takes a photo of a leaf", pages), 1);
+  assert.equal(pageOf("Random Forest was selected because", pages), 2);
+  assert.equal(pageOf("on this page with five trees", pages), 3);
+});
+test("a quote that runs over a page break counts for the first page", () => assert.equal(pageOf("It ends on this page", pages), 2));
+test("an invented or tiny quote is thrown away", () => {
+  assert.equal(pageOf("we used a deep neural network", pages), 0);
+  assert.equal(pageOf("a leaf", pages), 0);
+});
+test("references are left out, and a long report keeps its start and end", () => {
+  assert.ok(!trim(["a", "b", "c", "References\n[1] x"]).includes("[1]"));
+  const t = trim(["S" + "x".repeat(900), "y".repeat(900) + "E"], 500);
+  assert.ok(t.length < 530 && t.startsWith("S") && t.endsWith("E"));
+});
+test("two questions about the same lines are the same question", () => {
+  assert.ok(alike("copied images made the model memorise the same leaves", "because copied images made the model memorise leaves") > 0.8);
+  assert.ok(alike("copied images made the model memorise", "tested in only three farms in one season") < 0.2);
+});

@@ -1,0 +1,28 @@
+const bare = (s: string) => s.toLowerCase().replace(/ﬁ/g, "fi").replace(/ﬂ/g, "fl").replace(/[^\p{L}\p{N}]/gu, "");
+
+/** The page a quote is really on, or 0. This is how invented quotes are thrown away. */
+export function pageOf(quote: string, pages: string[]): number {
+  const q = bare(quote);
+  if (q.length < 12) return 0;
+  const all = pages.map(bare);
+  const i = all.findIndex((p) => p.includes(q));
+  if (i >= 0) return i + 1;
+  return all.findIndex((p, n) => n + 1 < all.length && (p.slice(-q.length) + all[n + 1].slice(0, q.length)).includes(q)) + 1;
+}
+
+/** Leave out the reference list, and fit a long report by keeping its start and its end. */
+export function trim(pages: string[], max = 60_000): string {
+  let end = pages.length;
+  for (let i = pages.length - 1; i >= pages.length * 0.6; i--) if (/^\s*(\d+\.?\s*)?(references|bibliography)\b/i.test(pages[i])) end = i;
+  const text = pages.slice(0, end).join("\n\n");
+  return text.length <= max ? text : `${text.slice(0, max * 0.65)}\n\n[...]\n\n${text.slice(-max * 0.35)}`;
+}
+
+const words = (s: string) => new Set(s.toLowerCase().match(/[a-z0-9]{4,}/g) ?? []);
+
+/** Do two texts talk about the same thing? Share of the shorter one's words found in the other. */
+export function alike(a: string, b: string): number {
+  const x = words(a), y = words(b);
+  const small = x.size < y.size ? x : y, big = small === x ? y : x;
+  return small.size ? [...small].filter((w) => big.has(w)).length / small.size : 0;
+}
