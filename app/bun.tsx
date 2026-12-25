@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Arrow, Back, Bun, Check, Cross, Mic, Play, Sound, u, type Mood } from "@/components/faces";
 import { Block, Dots, Go, HOW, Own, Quote, Said, Steps, colours, fit, newId, patchChat, type P, type View } from "@/components/kit";
+import { reallyLost } from "@/lib/ground";
 import { hush, keepAudio, post, prepare, replay, speak } from "@/lib/client";
 import { phrases } from "@/lib/languages";
 import { isQuiet, noise } from "@/lib/noise";
@@ -72,7 +73,7 @@ export function Explain({ state, go, change, view }: P & { view: Extract<View, {
     if (c && last) {
       const r = await post<{ parts: Part[]; review: Review }>("/api/bun", { do: "review", lang, title, turns: [{ who: "you", text: heard }] });
       await keepAudio(c.id, wav);
-      change(patchChat(c.id, (x) => ({ ...x, parts: r.parts, now: score(r.parts), review: r.review, final: { text: heard, at: Date.now() } })));
+      change(patchChat(c.id, (x) => ({ ...x, parts: r.parts, now: score(r.parts), review: { ...r.review, lost: reallyLost(r.review.lost, r.parts) }, final: { text: heard, at: Date.now() } })));
       noise("happy", "bun");
       setLast(false);
       return;
@@ -115,8 +116,9 @@ export function Explain({ state, go, change, view }: P & { view: Extract<View, {
     hush(); setReading(true); setErr("");
     try {
       const r = await post<{ parts: Part[]; review: Review }>("/api/bun", { do: "review", lang, title, turns: c.turns });
-      const parts = r.parts.length ? r.parts : c.parts;
-      change(patchChat(c.id, (x) => ({ ...x, parts, now: score(parts), review: r.review })));
+      // Keep the count they have just seen. Judging it all again could show another number for the same words.
+      const parts = c.parts.length ? c.parts : r.parts;
+      change(patchChat(c.id, (x) => ({ ...x, parts, now: score(parts), review: { ...r.review, lost: reallyLost(r.review.lost, parts) } })));
       noise("happy", "bun");
     } catch (e) { setErr((e as Error).message); }
     setReading(false);

@@ -21,6 +21,9 @@ export function trim(pages: string[], max = 60_000): string {
 /** Is this really something they said? Looser than a page of print, because the model tidies commas and spaces. */
 export const theirs = (quote: string, said: string) => { const q = bare(quote); return q.length >= 6 && bare(said).includes(q); };
 
+/** Does this quote rest on something that was checked and wrong? Then it can't be praised. */
+export const onWrong = (quote: string, wrong: { said: string }[]) => wrong.some((x) => theirs(x.said, quote) || theirs(quote, x.said));
+
 const words = (s: string) => new Set(s.toLowerCase().match(/[\p{L}\p{M}\p{N}]{4,}/gu) ?? []);
 
 /** Do two texts talk about the same thing? Share of the shorter one's words found in the other. */
@@ -28,4 +31,10 @@ export function alike(a: string, b: string): number {
   const x = words(a), y = words(b);
   const small = x.size < y.size ? x : y, big = small === x ? y : x;
   return small.size ? [...small].filter((w) => big.has(w)).length / small.size : 0;
+}
+
+/** An idea he called clear can't also be a place where he got lost. */
+export function reallyLost<T extends { idea: string }>(lost: T[], parts: { idea: string; how: string }[]): T[] {
+  const best = (l: T, clear: boolean) => Math.max(0, ...parts.filter((p) => (p.how === "clear") === clear).map((p) => alike(l.idea, p.idea)));
+  return lost.filter((l) => best(l, true) < 0.6 || best(l, false) >= best(l, true));
 }

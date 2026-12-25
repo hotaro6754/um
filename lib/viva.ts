@@ -1,5 +1,5 @@
 import "server-only";
-import { pageOf, theirs } from "./ground.ts";
+import { onWrong, pageOf, theirs } from "./ground.ts";
 import { style } from "./languages.ts";
 import { unused } from "./fresh.ts";
 import { judge, many, must, structured } from "./sarvam.ts";
@@ -12,7 +12,7 @@ type Case = { lang: LangCode; title: string; field: string; told: string; map: T
 const str = { type: "string" }, list = (items: object) => ({ type: "array", items });
 const obj = (properties: Record<string, object>) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
 
-/** What every prompt starts with. It is the same for soil, law, poetry or databases. */
+/** What every prompt starts with. It is the same for biology, law, poetry or databases. */
 const WHO = (c: { field: string }) => `You are a fair but demanding oral examiner in ${c.field || "the student's subject"}. You find out whether a student really understands what they say. If an idea is only in their document and they have not said it, call it "your notes" or "your report", never "you said". You never teach during the viva, never praise, never give away the answer to your own question.
 The student speaks an Indian language mixed with English. Their words come from speech recognition, so a strange word is probably a mishearing, not a mistake. Never judge accent, grammar, language or speed.`;
 
@@ -27,7 +27,7 @@ export async function open(c: { lang: LangCode; told: string }): Promise<{ title
 Before the viva you read everything the student has already said or brought, and prepare. Put real content in every field.
 
 1. title: the topic in 1 to 4 plain words. field: the subject it belongs to, like agriculture, history, physics, law, cooking, computer science.
-2. heard: the 2 to 4 main ideas the student gave. quote: 3 to 14 words copied exactly from the text. idea: what they mean by it, one short, full sentence about the subject itself, like "Too much urea makes the soil acidic." Never "you said", "you think" or "they". ${style(c.lang)}
+2. heard: the 2 to 4 main ideas the student gave. quote: 3 to 14 words copied exactly from the text. idea: what they mean by it, one short, full sentence about the subject itself, like "Two programs wait for each other, so both stop." Never "you said", "you think" or "they". ${style(c.lang)}
 3. topics: 4 to 6 parts of this topic to examine, 1 to 4 plain English words each, most important first. Take most from what the student said or brought. mentioned: true only if they already talked about it. You may add 1 or 2 important ones they left out.
 4. question: your first question, about something they said or brought. Start from their own idea and ask how or why. One sentence, at most 22 words, spoken to them as "you". Do not ask for a definition they already gave. first_topic: the exact name of the topic it is about.
 Language of question and idea: ${style(c.lang)}`, { "What the student already said or brought": c.told.slice(0, 14_000) }, "ingest",
@@ -95,7 +95,7 @@ Read the student's answer and take notes.
 - gist: what they said, one plain English sentence.
 - claims: up to 4 separate things they stated about the subject. A question, "I don't know" or small talk is not a claim. Never the same claim twice. said: 3 to 14 words copied exactly from the answer. meaning: the claim as one plain English sentence. ok: "right", "wrong" or "unsure". Simplified but basically true is "right". Use "wrong" only for a clear factual mistake. Their own experience or opinion is "right". If you do not know, "unsure". why: at most 12 words in English.
 - depth: 0 no real answer; 1 only named things; 2 explained how or why in their own words; 3 used it on a real case or example; 4 held up against a challenge with a reason.
-- asked: did the student ask YOU something they want to know, in any language, like "what happens to the soil then, sir?" or "can you tell me why?" Write that question in English. A tag like "no?", "right?", "kadha?" or "na?" is not a question. If they asked nothing, write "none".`, { "Pages of their document": sheets(c.pages), "The student's answer": said }, "answer",
+- asked: did the student ask YOU something they want to know, in any language, like "what happens to the data then, sir?" or "can you tell me why?" Write that question in English. A tag like "no?", "right?", "kadha?" or "na?" is not a question. If they asked nothing, write "none".`, { "Pages of their document": sheets(c.pages), "The student's answer": said }, "answer",
     obj({ gist: must(8), claims: list(obj({ said: must(), meaning: must(), ok: { type: "string", enum: ["right", "wrong", "unsure"] }, why: str })), depth: { type: "integer" }, asked: must(4) }), 1500);
   // What they asked is not something they claimed.
   const stated = said.split(/(?<=[.!?।])\s+/).filter((x) => !/[?？]\s*$/.test(x)).join(" ");
@@ -120,12 +120,12 @@ export async function finish(c: Case): Promise<{ result: Result; claims?: Claim[
   const r = await structured<{ marks: { name: string; level: number; why: string; quote: string }[]; good: { quote: string; why: string }[]; missing: string[]; plan: string[]; next: string; talk: string }>(
     `${WHO(c)}
 
-The viva on ${c.title} is over. Tell the student what they showed and how to get better. Speak to them as "you", kindly and plainly. Now you may explain. Put real content in every field.
+The viva on ${c.title} is over. Tell the student what they showed and how to get better. Speak to them as "you" in every field, like "You explained why, but not how". Never "they" or "the student". Be kind and plain. Now you may explain. Put real content in every field.
 Language of everything you write, except quotes and topic names: ${style(c.lang)}
 ${wrong.length ? `Checked and wrong: ${wrong.map((x) => `"${x.said}" (${x.why})`).join("; ")}.` : "Nothing was found to be wrong. Do not call anything wrong."}
 
 - marks: one for each of these topics: ${seen.join("; ")}. level: 0 no real answer, 1 named it, 2 explained how or why, 3 used it on a real case, 4 held up when challenged. quote: their best words on it, 4 to 25 words copied exactly from a "Student:" line in the viva, or "" for level 0. why: what is missing for the next level, or what made it strong, at most 16 words.
-- good: 1 to 3 things they explained well. quote: copied exactly from the viva. why: what was good about it, at most 14 words.
+- good: 1 to 3 things they explained well, never one that was checked and wrong. quote: copied exactly from the viva. why: what was good about it, at most 14 words.
 - missing: 1 to 4 specific facts, causes or examples that were wrong or left out. Say the right idea in one short sentence each.
 - plan: a better way to tell this, 3 to 5 steps in order. Each step names the actual content to say from this topic, at most 14 words. Never general advice like "speak clearly".
 - talk: one sentence on how it was to follow: order, examples, unexplained words. Never accent, grammar, language or speed.
@@ -136,7 +136,7 @@ Remember the language: ${style(c.lang)}`, { "What they told others before": c.to
   const noted = (name: string) => Math.max(c.map.find((t) => t.name === name)?.depth ?? 0, last?.topic === name ? end?.depth ?? 0 : 0);
   const marks: Mark[] = seen.map((name) => {
     const m = r.marks.find((x) => x.name.trim().toLowerCase() === name.toLowerCase());
-    const quote = m && theirs(m.quote, mine) ? m.quote.trim().slice(0, 260) : done.filter((t) => t.topic === name).flatMap((t) => t.claims ?? []).find((x) => x.ok !== "wrong")?.said ?? "";
+    const quote = m && theirs(m.quote, mine) && !onWrong(m.quote, wrong) ? m.quote.trim().slice(0, 260) : done.filter((t) => t.topic === name).flatMap((t) => t.claims ?? []).find((x) => x.ok !== "wrong")?.said ?? "";
     return { name, level: cap(Math.max(m?.level ?? 0, noted(name)), name, turns, quote), why: (m?.why ?? "").trim().slice(0, 200), quote };
   });
   // What he teaches at the end has to be true as well.
@@ -146,7 +146,7 @@ Remember the language: ${style(c.lang)}`, { "What they told others before": c.to
   return {
     claims: read,
     result: {
-      marks, good: r.good.filter((g) => theirs(g.quote, mine)).map((g) => ({ quote: g.quote.trim().slice(0, 260), why: g.why.trim().slice(0, 180) })).slice(0, 3),
+      marks, good: r.good.filter((g) => theirs(g.quote, mine) && !onWrong(g.quote, wrong)).map((g) => ({ quote: g.quote.trim().slice(0, 260), why: g.why.trim().slice(0, 180) })).slice(0, 3),
       missing: teach.filter((_, i) => !p || p[`t${i}`] >= 0.4).slice(0, 4), plan: tidy(r.plan, 5), next: r.next.trim().slice(0, 260), talk: r.talk.trim().slice(0, 260),
     },
   };
