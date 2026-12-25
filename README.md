@@ -4,7 +4,7 @@
 
 Built for the Sarvam Year-End Hackathon 2026. Track: **Learn a New Skill**.
 
-**[Open Um on your phone](https://um-pink.vercel.app)** · [Watch the 2 minute demo, sound on](docs/um-demo.mp4) · [Run it](#run-it) · [The research](#the-research-behind-it) · [What we measured](#what-we-measured) · [What it can't do yet](#what-it-cant-do-yet)
+[Watch the 2 minute demo, sound on](docs/um-demo.mp4) · [Run it](#run-it) · [The research](#the-research-behind-it) · [What we measured](#what-we-measured) · [What it can't do yet](#what-it-cant-do-yet)
 
 <br>
 
