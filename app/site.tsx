@@ -7,7 +7,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import Lenis from "lenis";
-import { Arrow, BigMouth, Bun, Cast, Listening, Strict, Whispering, Worried, type Mood, type Verdict } from "@/components/faces";
+import { Arrow, Bun, Cast, INK, Listening, MOUTH, Relieved, Strict, Whispering, Worried, type Mood, type Verdict } from "@/components/faces";
 import { Own } from "@/components/kit";
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
@@ -15,14 +15,24 @@ gsap.registerPlugin(useGSAP, ScrollTrigger);
 const REPO = "https://github.com/hotaro6754/um";
 const EMS = 15;
 
-/** Sentences from our own test runs, and the word Um found for each. */
+/** Eight ways to talk, eight subjects, and the one word that will not come out in English. */
 const STUCK = [
-  { lang: "Telugu", before: "Every year the yield", own: "తగ్గుతుంది", en: "decreases" },
-  { lang: "Hindi", before: "The", own: "फसल", en: "crop", after: "will not grow well at all" },
-  { lang: "Marathi", before: "We can save our", own: "शेती", en: "farming" },
-  { lang: "Odia", before: "The soil loses its", own: "ପ୍ରାକୃତିକ ଗୁଣ", en: "natural qualities" },
+  { lang: "Telugu", before: "This app keeps your data", own: "సురక్షితంగా", en: "safe" },
+  { lang: "Hindi", before: "After ten years, the king lost the", own: "युद्ध", en: "war" },
+  { lang: "Tamil", before: "Every citizen has this", own: "உரிமை", en: "right" },
+  { lang: "Kannada", before: "The heart pumps", own: "ರಕ್ತ", en: "blood", after: "to the whole body" },
+  { lang: "Malayalam", before: "The moon pulls the sea, so we get a", own: "വേലിയേറ്റം", en: "high tide" },
+  { lang: "Marathi", before: "Prices go up when", own: "मागणी", en: "demand", after: "goes up" },
+  { lang: "Odia", before: "Light travels faster than", own: "ଶବ୍ଦ", en: "sound" },
+  { lang: "English", before: "My code works, but I can’t explain", own: "um", en: "why" },
 ];
-const SPOKEN = ["yield తగ్గుతుంది", "my father puts urea", "నేల acidic", "bacteria చనిపోతాయి", "vermicompost!"];
+/** Ideas inside the head, on pieces of cut paper. Any subject, any language. `out` is where each one drifts to, in % of the screen. */
+const PIECES = [
+  { art: "cutblob", text: "gravity లాగుతుంది", out: [-14, -13] }, { art: "cutflower", text: "1857 का विद्रोह", out: [8, -16] },
+  { art: "cutstone", text: "heart துடிக்கிறது", out: [-15, 13] }, { art: "cutwave", text: "loop ಮತ್ತೆ ಮತ್ತೆ", out: [9, 10] },
+  { art: "cutpebble", text: "വെള്ളം boils at 100°", light: true, out: [-3, 20] }, { art: "cutshell", text: "लोकशाही and votes", light: true, out: [6, 19] },
+  { art: "cutmoon", text: "ଆଲୋକ is faster", out: [2, -22] }, { art: "cutarch", text: "", out: [-6, -14] }, { art: "cutleaf", text: "", out: [17, 8] },
+];
 const TALK = ["Telugu", "Hindi", "Tamil", "Kannada"], MORE = ["Malayalam", "Marathi", "Odia", "English"];
 const JOBS: [string, string][] = [
   ["Hears two languages in one breath", "Saaras v4"],
@@ -32,6 +42,8 @@ const JOBS: [string, string][] = [
   ["Reads photos and scans", "Document AI"],
   ["Gives all three a voice", "Bulbul v4 Flash"],
 ];
+/** A fixed night sky: left %, top %, size. */
+const STARS = [[6, 9, 3], [14, 24, 2], [22, 6, 4], [31, 17, 2], [38, 30, 3], [47, 5, 2], [55, 21, 4], [63, 10, 2], [71, 27, 3], [78, 7, 3], [86, 18, 2], [93, 31, 4], [11, 38, 2], [44, 41, 2], [68, 39, 3], [89, 44, 2], [27, 45, 3], [97, 12, 2]];
 const NEVER = ["Answer before you try", "Judge your accent", "Score you out of 100"];
 
 /** A button that leans towards the pointer. */
@@ -76,19 +88,9 @@ function Sentence() {
   </>;
 }
 
-/** One of the three. A giant word, and whoever it belongs to standing in front of it. */
-function Act({ name, word, title, children, more, talk }: { name: string; word: string; title: string; children: ReactNode; more: string; talk?: ReactNode }) {
-  return (
-    <section className={`act ${name}`}>
-      <div className="pin"><div className="fit">
-        <div className="fat verb" aria-hidden="true"><span>{word}</span></div>
-        <div className="figure" aria-hidden="true">{children}</div>
-        <div className="chest"><h3>{title}</h3><p>{more}</p></div>
-        {talk && <div className="chat">{talk}</div>}
-      </div></div>
-    </section>
-  );
-}
+const Land = ({ art, name = art, children }: { art: string; name?: string; children?: ReactNode }) =>
+  <div className={`land ${name}`} aria-hidden="true"><i style={{ backgroundImage: `url(/um/${art}.webp)` }} />{children}</div>;
+const Tree = ({ x, y, k }: { x: number; y: number; k: number }) => <i className="tree" style={{ left: `${x}%`, bottom: `${y}%`, scale: String(k) }} />;
 
 const Bubble = ({ k, mine, children }: { k: string; mine?: boolean; children: ReactNode }) =>
   <m.div key={k} className={mine ? "bubble mine" : "bubble"} initial={{ scale: 0.6, y: 30, opacity: 0, rotate: mine ? 4 : -4 }} animate={{ scale: 1, y: 0, opacity: 1, rotate: 0 }} exit={{ scale: 0.8, opacity: 0, transition: { duration: 0.12 } }} transition={{ type: "spring", stiffness: 380, damping: 22 }}>{children}</m.div>;
@@ -132,49 +134,112 @@ export default function Site() {
 
   useGSAP(() => {
     const mm = gsap.matchMedia();
-    mm.add({ move: "(prefers-reduced-motion: no-preference)", fine: "(pointer: fine)" }, (ctx) => {
+    mm.add({ move: "(prefers-reduced-motion: no-preference)", fine: "(pointer: fine)", tall: "(max-aspect-ratio: 1/1)" }, (ctx) => {
       if (!ctx.conditions?.move) return;
-      const scrub = ctx.conditions.fine ? true : 0.6;
+      const scrub = ctx.conditions.fine ? 0.5 : 0.35;
       const over = (trigger: string, start = "top top", end = "bottom bottom") => ({ trigger, start, end, scrub, invalidateOnRefresh: true });
+      const tall = () => !!ctx.conditions?.tall;
 
-      // 1. The um gets longer, and longer, until it is all there is.
+      // One film on one timeline. A second here is one screen of scrolling.
       const ems = gsap.utils.toArray<HTMLElement>(".long .em");
-      const tall = () => innerWidth < innerHeight;
       const line = box.current!.querySelector<HTMLElement>(".long")!, count = { m: 0 };
       let step = 0, end = 0;
       const measure = () => { step = ems[1].offsetLeft - ems[0].offsetLeft; end = line.offsetLeft + ems[0].offsetLeft + ems[0].offsetWidth; };
       measure();
       // The m's come out one at a time. The ones still to come wait behind the last.
       const stretch = () => {
-        ems.forEach((el, i) => gsap.set(el, { x: (Math.min(i, count.m) - i) * step }));
-        gsap.set(line, { x: -Math.max(0, end + count.m * step - innerWidth * (tall() ? 0.97 : 0.74)) });
+        const whole = Math.floor(count.m), n = whole + gsap.utils.clamp(0, 1, (count.m - whole - 0.4) / 0.35); // each one pops out, then rests
+        ems.forEach((el, i) => gsap.set(el, { x: (Math.min(i, n) - i) * step }));
+        gsap.set(line, { x: -Math.max(0, end + n * step - innerWidth * (tall() ? 0.97 : 0.74)) });
       };
-      gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: { ...over(".hero"), onRefresh: () => { measure(); stretch(); } } })
-        .fromTo(count, { m: 0 }, { m: EMS - 1, duration: 0.7, ease: "power1.in", onUpdate: stretch }, 0)
-        .to(".hero h1", { yPercent: -90, opacity: 0, duration: 0.16, ease: "power1.in" }, 0.05)
-        .to(".hero .first", { yPercent: 260, duration: 0.25, ease: "power1.in" }, 0.04)
-        .to(".hero .um", { scale: () => (tall() ? 1 : 1.2), yPercent: () => (tall() ? 9 : 0), duration: 0.6, ease: "power1.in" }, 0)
-        .fromTo(".hero .shake", { rotate: 0 }, { rotate: 5, repeat: 9, yoyo: true, duration: 0.06 }, 0.1)
-        .fromTo(".flood", { scale: 0 }, { scale: 1, duration: 0.32, ease: "power2.in" }, 0.66);
-
-      // 2. The headline arrives word by word.
-      gsap.from(".idea .rise-word", { yPercent: 120, rotate: 7, stagger: 0.05, duration: 0.8, ease: "back.out(1.5)", scrollTrigger: { trigger: ".idea", start: "top 62%" } });
-
-      // 3. Each of them is pushed back a little by the next one.
-      gsap.utils.toArray<HTMLElement>(".act").forEach((act) => {
-        const q = gsap.utils.selector(act);
-        gsap.fromTo(q(".verb span"), { yPercent: 70, scaleY: 0.5 }, { yPercent: 0, scaleY: 1, ease: "none", scrollTrigger: { trigger: act, start: "top 85%", end: "top top", scrub } });
-        if (!act.classList.contains("say")) gsap.fromTo(q(".pin"), { borderRadius: "44px 44px 0px 0px" }, { borderRadius: "0px 0px 0px 0px", ease: "none", scrollTrigger: { trigger: act, start: "top 25%", end: "top top", scrub } });
-        gsap.fromTo(q(".figure"), { yPercent: 34 }, { yPercent: 0, ease: "none", scrollTrigger: { trigger: act, start: "top bottom", end: "top top", scrub } });
-        if (!act.classList.contains("defend")) gsap.to(q(".fit"), { scale: 0.86, rotate: -2.5, ease: "none", scrollTrigger: { trigger: act, start: "bottom 200%", end: "bottom bottom", scrub } });
+      const hole = box.current!.querySelector(".hole")!, mouth = { x: 0.75, y: 0.05 };
+      const open = () => hole.setAttribute("transform", `translate(275 400) scale(${mouth.x} ${mouth.y}) translate(-275 -400)`);
+      const film = gsap.timeline({
+        defaults: { ease: "none" },
+        scrollTrigger: { trigger: ".film", start: "top top", end: "bottom bottom", scrub, onRefresh: () => { measure(); stretch(); } },
+        onUpdate: () => {
+          const t = film.time();
+          setBun(t < 6.2 ? "listening" : t < 7 ? "lost" : "happy");
+          setExam(t < 9 ? 0 : t < 9.6 ? 1 : 2);
+        },
       });
-      // Um: his mouth opens and everything comes out, in any order.
-      const say = gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: over(".say", "top 40%", "bottom 210%") });
-      say.fromTo(".say .jaw", { scaleY: 0.12 }, { scaleY: 1, duration: 0.45, ease: "back.out(1.4)" }, 0)
-        .fromTo(".say .chest", { opacity: 0 }, { opacity: 1, duration: 0.15 }, 0.36);
-      gsap.utils.toArray<HTMLElement>(".spoken").forEach((el, i) => say.from(el, { left: "50%", top: "62%", scale: 0, rotate: i % 2 ? 60 : -60, duration: 0.42, ease: "power2.out" }, 0.12 + i * 0.1));
-      ScrollTrigger.create({ trigger: ".explain", start: "top 30%", end: "bottom 200%", onUpdate: ({ progress: p }) => setBun(p < 0.28 ? "listening" : p < 0.68 ? "lost" : "happy") });
-      ScrollTrigger.create({ trigger: ".defend", start: "top 30%", end: "bottom bottom", onUpdate: ({ progress: p }) => setExam(p < 0.3 ? 0 : p < 0.66 ? 1 : 2) });
+
+      // Night. The um gets longer, until it is a row of hills.
+      film.set(".head, .out", { autoAlpha: 0 }, 0)
+        .fromTo(count, { m: 0 }, { m: EMS - 1, duration: 1.5, ease: "power1.in", onUpdate: stretch }, 0)
+        .to(".night h1", { yPercent: -70, autoAlpha: 0, duration: 0.3, ease: "power1.in" }, 0.08)
+        .to(".night .first", { yPercent: 160, autoAlpha: 0, duration: 0.25, ease: "power1.in" }, 0.05)
+        .fromTo(".nightfar", { xPercent: 0 }, { xPercent: -8, duration: 2.1 }, 0)
+        .fromTo(".nightnear", { xPercent: 0 }, { xPercent: 5, duration: 2.1 }, 0)
+        .fromTo(".stars", { yPercent: 0 }, { yPercent: -12, duration: 2.1 }, 0)
+        .fromTo(".night .shake", { rotate: 0 }, { rotate: 4, repeat: 15, yoyo: true, duration: 0.08 }, 0.2)
+      // In through his eye.
+        .to(".night .um", { scale: 2.6, duration: 0.6, ease: "power2.in" }, 1.55)
+        .fromTo(".dive", { scale: 0 }, { scale: 1, duration: 0.55, ease: "power3.in" }, 1.62)
+        .to(".nightnear", { yPercent: 160, duration: 0.35, ease: "power2.in" }, 1.72)
+        .set(".head", { autoAlpha: 1 }, 2.18)
+        .set(".night", { autoAlpha: 0 }, 2.2);
+
+      // Inside. Everything you know, on cut paper.
+      gsap.utils.toArray<HTMLElement>(".piece").forEach((el, i) => {
+        const turn = i % 2 ? 1 : -1;
+        film.fromTo(el, { scale: 0, rotate: turn * 80 }, { scale: 1, rotate: turn * 6, duration: 0.55, ease: "back.out(1.5)" }, 2.12 + i * 0.05)
+          .to(el, { x: (innerWidth * PIECES[i].out[0] * (tall() ? 3.5 : 1)) / 100, y: (innerHeight * PIECES[i].out[1]) / 100, rotate: turn * -9, duration: 0.5, ease: "power1.inOut" }, 2.85)
+          .to(el, { rotate: turn * 14, duration: 1.05 }, 3.35)
+          .to(el, { left: "50%", top: "52%", x: 0, y: 0, scale: 0, rotate: turn * 200, duration: 0.32, ease: "power2.in" }, 4.36 + (PIECES.length - i) * 0.03);
+      });
+      film.fromTo(".all", { autoAlpha: 0, scale: 0.7 }, { autoAlpha: 1, scale: 1, duration: 0.3, ease: "back.out(1.6)" }, 2.3)
+        .to(".all", { autoAlpha: 0, scale: 1.25, duration: 0.22, ease: "power1.in" }, 2.95)
+        .fromTo(".but", { autoAlpha: 0, y: 70 }, { autoAlpha: 1, y: 0, duration: 0.25, ease: "power2.out" }, 3.14)
+        .to(".but", { autoAlpha: 0, y: -70, duration: 0.2, ease: "power1.in" }, 4.25)
+      // His mouth opens, and it is morning outside.
+        .set(".out", { autoAlpha: 1 }, 4.2)
+        .set(".lid", { autoAlpha: 0 }, 4.32)
+        .to(mouth, { x: 1, y: 1, duration: 0.4, ease: "back.out(1.5)", onUpdate: open }, 4.32)
+        .fromTo(".sayit .verb", { autoAlpha: 0, yPercent: 60 }, { autoAlpha: 1, yPercent: 0, duration: 0.25, ease: "back.out(1.6)" }, 4.36)
+        .fromTo(".sayit .words", { autoAlpha: 0, y: 40 }, { autoAlpha: 1, y: 0, duration: 0.22 }, 4.78)
+        .to(".sayit .verb", { yPercent: -160, autoAlpha: 0, duration: 0.25, ease: "power2.in" }, 5.5)
+        .to(".sayit .words", { y: 120, autoAlpha: 0, duration: 0.2, ease: "power2.in" }, 5.5)
+        .to(mouth, { x: 15, y: 15, duration: 0.55, ease: "power3.in", onUpdate: open }, 5.5)
+        .set(".head", { autoAlpha: 0 }, 6.07)
+
+      // Morning. Bun has been waiting outside.
+        .fromTo(".world", { scale: 0.9 }, { scale: 1, duration: 1.1, ease: "power2.out" }, 4.5)
+        .fromTo(".sun", { yPercent: 95 }, { yPercent: 0, duration: 1.5, ease: "power1.out" }, 4.5)
+        .fromTo(".dawnfar", { xPercent: 4 }, { xPercent: -5, duration: 3.2 }, 4.5)
+        .fromTo(".dunes", { yPercent: 12 }, { yPercent: 0, duration: 1, ease: "power2.out" }, 4.7)
+        .fromTo(".bunny", { yPercent: 14 }, { yPercent: 0, duration: 0.8, ease: "power2.out" }, 4.9)
+        .fromTo(".explain .verb", { yPercent: 60, autoAlpha: 0 }, { yPercent: 0, autoAlpha: 1, duration: 0.35, ease: "back.out(1.5)" }, 5.85)
+        .fromTo(".explain .words", { autoAlpha: 0, y: 50 }, { autoAlpha: 1, y: 0, duration: 0.25, ease: "power2.out" }, 5.95)
+
+      // Eclipse. Someone very tall stands up in front of the sun.
+        .to(".explain .verb", { yPercent: 130, autoAlpha: 0, duration: 0.35, ease: "power2.in" }, 7.5)
+        .to(".explain .words", { autoAlpha: 0, y: 60, duration: 0.2 }, 7.45)
+        .to(".bunny", { yPercent: 90, duration: 0.55, ease: "power2.in" }, 7.5)
+        .to(".sun", { left: "50%", top: () => (tall() ? "31%" : "34%"), scale: () => (tall() ? 1.32 : 1.5), duration: 0.8, ease: "power1.inOut" }, 7.55)
+        .to(".sky", { backgroundColor: "#cc1743", duration: 0.6 }, 7.65)
+        .to(".dawnfar", { yPercent: 105, duration: 0.6, ease: "power1.in" }, 7.55)
+        .to(".dunes", { yPercent: 110, duration: 0.7, ease: "power1.in" }, 7.6)
+        .fromTo(".dusk", { yPercent: 110 }, { yPercent: 0, duration: 0.7, ease: "power2.out" }, 7.75)
+        .fromTo(".tower", { yPercent: 108 }, { yPercent: 0, duration: 0.85, ease: "power2.out" }, 7.7)
+        .fromTo(".small", { yPercent: 700 }, { yPercent: 0, duration: 0.3, ease: "back.out(2)" }, 8.4)
+        .fromTo(".defend .verb", { yPercent: 60, autoAlpha: 0 }, { yPercent: 0, autoAlpha: 1, duration: 0.35, ease: "back.out(1.5)" }, 8.15)
+        .fromTo(".defend .words", { autoAlpha: 0, y: 50 }, { autoAlpha: 1, y: 0, duration: 0.25, ease: "power2.out" }, 8.35)
+
+      // Day. He steps aside, and the sun is still there.
+        .to(".defend .verb", { yPercent: -120, autoAlpha: 0, duration: 0.3, ease: "power2.in" }, 10.1)
+        .to(".defend .words", { autoAlpha: 0, y: 60, duration: 0.2 }, 10.05)
+        .to(".small", { yPercent: 700, duration: 0.25, ease: "power2.in" }, 10.1)
+        .to(".tower", { xPercent: () => (tall() ? 125 : 210), rotate: 9, duration: 0.6, ease: "power2.in" }, 10.2)
+        .set(".tower", { autoAlpha: 0 }, 10.82)
+        .to(".sky", { backgroundColor: "#8ea6ff", duration: 0.5 }, 10.4)
+        .to(".sun", { scale: () => (tall() ? 1.9 : 2.5), top: () => (tall() ? "64%" : "66%"), duration: 0.7, ease: "power2.out" }, 10.5)
+        .to(".dusk", { yPercent: 110, duration: 0.45, ease: "power1.in" }, 10.35)
+        .fromTo(".rays", { autoAlpha: 0, scale: 0.3, rotate: -40 }, { autoAlpha: 1, scale: 1, rotate: 0, duration: 0.9, ease: "power2.out" }, 10.55)
+        .fromTo(".dayland", { yPercent: 180 }, { yPercent: 0, duration: 0.6, ease: "power2.out" }, 10.55)
+        .fromTo(".trio .stand", { yPercent: 130 }, { yPercent: 0, stagger: 0.09, duration: 0.45, ease: "back.out(1.3)" }, 10.8)
+        .fromTo(".day .words", { autoAlpha: 0, y: 60 }, { autoAlpha: 1, y: 0, duration: 0.3, ease: "back.out(1.5)" }, 10.95)
+        .to({}, { duration: 0.5 }, 11.4);
 
       // 4. The languages pass by.
       gsap.fromTo(".run.a", { xPercent: 0 }, { xPercent: -42, ease: "none", scrollTrigger: over(".tongues", "top bottom", "bottom top") });
@@ -186,15 +251,11 @@ export default function Site() {
       // 6. Three things, crossed out.
       gsap.utils.toArray<HTMLElement>(".never li").forEach((el) => gsap.fromTo(el.querySelector("i"), { scaleX: 0 }, { scaleX: 1, duration: 0.55, ease: "power3.inOut", scrollTrigger: { trigger: el, start: "top 60%", toggleActions: "play none none reverse" } }));
 
-      // 7. They stand up for you.
-      gsap.from(".end .stand", { yPercent: 75, stagger: 0.12, duration: 1, ease: "back.out(1.4)", scrollTrigger: { trigger: ".end .trio", start: "top 82%" } });
     }, box);
     // The letters are measured, so measure again once the real ones are here.
     void document.fonts.ready.then(() => ScrollTrigger.refresh());
     return () => mm.revert();
   }, { scope: box });
-
-  const words = (t: string) => t.split(" ").map((w, i) => <span key={i}><span className="clip"><span className="rise-word">{w}</span></span>{" "}</span>);
 
   return (
     <LazyMotion features={domAnimation}><MotionConfig reducedMotion="user">
@@ -205,34 +266,66 @@ export default function Site() {
         </header>
 
         <main>
-          <section className="hero" id="top">
-            <div className="pin"><div className="fit">
+          <section className="film" id="top"><div className="stage">
+            {/* The world outside. It changes colour as the day goes on, but it is one place with one sun. */}
+            <div className="out">
+              <div className="sky" />
+              <div className="world">
+                <div className="rays" aria-hidden="true" />
+                <div className="sun" aria-hidden="true" />
+                <div className="explain"><div className="fat verb" aria-hidden="true">Explain</div></div>
+                <Land art="dawnfar"><Tree x={36} y={64} k={0.8} /><Tree x={40.5} y={66} k={0.55} /><Tree x={64} y={62} k={0.7} /></Land>
+                <div className="bunny" aria-hidden="true"><Bun up={bun === "lost" ? 0 : bun === "happy" ? 1 : 0.75} mood={bun} className={bun === "happy" ? "cheer" : ""} /></div>
+                <Land art="dunes" />
+                <div className="defend"><div className="fat verb" aria-hidden="true">Defend</div></div>
+                <div className="tower" aria-hidden="true"><Cast body="examiner" face={<Strict look={look} />} style={{ position: "relative" }} /></div>
+                <Land art="dusk" />
+                <div className="small" aria-hidden="true"><Cast body="tiny" face={<Whispering />} style={{ position: "relative" }} /></div>
+                <div className="trio" aria-hidden="true">
+                  <div className="stand e"><Cast body="examiner" face={<Strict look="impressed" />} style={{ position: "relative" }} /></div>
+                  <div className="stand b"><Cast body="ears" face={<Listening />} className="breathe" style={{ position: "relative" }} /></div>
+                  <div className="stand u"><Cast body="big" face={<Relieved />} className="eager" style={{ position: "relative" }} /></div>
+                </div>
+                <Land art="dayland"><Tree x={33} y={78} k={1.1} /><Tree x={67.5} y={80} k={0.9} /><Tree x={71} y={74} k={1.25} /></Land>
+              </div>
+              <div className="explain"><div className="words">
+                <div className="chest"><h2>Explain it to Bun.</h2><p>He knows only what you told him. If he gets it, anyone will.</p></div>
+                <div className="chat"><AnimatePresence mode="wait">{bun === "listening" ? null : bun === "lost" ? <Bubble k="lost">Wait. If the sky is blue, why is it red in the evening?</Bubble> : <Bubble k="got">Now I get it.</Bubble>}</AnimatePresence></div>
+              </div></div>
+              <div className="defend"><div className="words">
+                <div className="chest"><h2>Defend it to the examiner.</h2><p>He reads what you said, or your PDF, before he asks. Every question comes from your last answer.</p></div>
+                <div className="chat"><AnimatePresence mode="wait">{exam === 0 ? <Bubble k="q">Violet light scatters even more than blue. So why isn’t the sky violet?</Bubble> : exam === 1 ? <Bubble k="s" mine>Um. Can you give me a hint?</Bubble> : <Bubble k="a">Think about your eyes. Do they see every colour equally well?</Bubble>}</AnimatePresence></div>
+              </div></div>
+              <div className="day"><div className="words"><h2>And then,<br />you say it.</h2><div className="go-on"><Start big>Start talking</Start></div></div></div>
+            </div>
+
+            {/* Inside his head. The dark has a hole in it, the shape of his mouth. */}
+            <div className="head">
+              <svg className="inside" viewBox="0 0 550 800" aria-hidden="true"><g className="hole">
+                <path d={`M-20000 -20000H20000V20000H-20000Z${MOUTH}`} fillRule="evenodd" fill={INK} />
+                <path d={MOUTH} fill="none" stroke="#ff6a86" strokeWidth="20" />
+                <clipPath id="lips"><path d={MOUTH} /></clipPath><ellipse cx="275" cy="640" rx="150" ry="112" fill="#e8365d" clipPath="url(#lips)" />
+              </g></svg>
+              <div className="lid" />
+              {PIECES.map((p, i) => <div key={i} className={`piece p${i}${p.light ? " light" : ""}`} style={{ backgroundImage: `url(/um/${p.art}.webp)` }}>{p.text && <span><Own>{p.text}</Own></span>}</div>)}
+              <h2 className="all">It is all in there.</h2>
+              <div className="but"><h2>But one word will not come out in English.</h2><Sentence /></div>
+              <div className="sayit">
+                <div className="fat verb" aria-hidden="true">Say it</div>
+                <div className="words"><div className="chest"><h2>Say it to Um.</h2><p>First mixed, any way it comes. Then only in English. Where you got stuck, he gives you the words.</p></div></div>
+              </div>
+            </div>
+
+            <div className="night">
+              <div className="stars" aria-hidden="true">{STARS.map(([x, y, r], i) => <i key={i} style={{ left: `${x}%`, top: `${y}%`, width: r, height: r, animationDelay: `${i * 0.37}s` }} />)}</div>
+              <Land art="nightfar" />
               <h1>You know the answer. <span>And then,</span></h1>
               <div className="fat long" aria-hidden="true"><span>u</span>{Array.from({ length: EMS }, (_, i) => <span key={i} className="em">m</span>)}</div>
-              <div className="um" aria-hidden="true"><div className="shake"><Cast body="big" face={<Worried />} className="rise" style={{ position: "relative" }} /></div></div>
+              <div className="um" aria-hidden="true"><div className="shake"><Cast body="big" face={<Worried />} className="rise" style={{ position: "relative" }} /><i className="dive" /></div></div>
+              <Land art="nightnear" />
               <div className="first"><Start big>Get past it</Start></div>
-            </div><div className="flood" aria-hidden="true" /></div>
-          </section>
-
-          <section className="idea">
-            <h2>{words("The idea was there. The English word was not.")}</h2>
-            <Sentence />
-          </section>
-
-          <Act name="say" word="Say it" title="Say it to Um." more="First mixed, any way it comes. Then only in English. Where you got stuck, he gives you the words."
-            talk={SPOKEN.map((s, i) => <span key={s} className={`spoken s${i}`}><Own>{s}</Own></span>)}>
-            <Cast body="talk" face={<BigMouth />} style={{ position: "relative" }} />
-          </Act>
-
-          <Act name="explain" word="Explain" title="Explain it to Bun." more="He knows only what you told him. If he gets it, anyone will."
-            talk={<AnimatePresence mode="wait">{bun === "listening" ? null : bun === "lost" ? <Bubble k="lost">Wait. What really makes the soil acidic when there is too much urea?</Bubble> : <Bubble k="got">Now I get it.</Bubble>}</AnimatePresence>}>
-            <Bun up={bun === "lost" ? 0 : bun === "happy" ? 1 : 0.75} mood={bun} x={-24} className={bun === "happy" ? "cheer" : ""} />
-          </Act>
-
-          <Act name="defend" word="Defend" title="Defend it to the examiner." more="He reads what you said, or your PDF, before he asks. Every question comes from your last answer."
-            talk={<AnimatePresence mode="wait">{exam === 0 ? <Bubble k="q">What is the right amount of cow dung for your land?</Bubble> : exam === 1 ? <Bubble k="s" mine>Can you tell me how many kilo is good for one bigha?</Bubble> : <Bubble k="a">The amount depends on your soil test and the crop you grow.</Bubble>}</AnimatePresence>}>
-            <Cast body="examiner" face={<Strict look={look} />} style={{ position: "relative" }} />
-          </Act>
+            </div>
+          </div></section>
 
           <section className="tongues">
             <h2 className="sr">Eight ways to talk: {[...TALK, ...MORE].join(", ")}</h2>
@@ -249,18 +342,10 @@ export default function Site() {
           <section className="never">
             <h2>What it will never do</h2>
             <ul>{NEVER.map((n) => <li key={n}><span>{n}<i aria-hidden="true" /></span></li>)}</ul>
+            <p>It listens. Any subject, one minute at a time, no account.</p>
+            <Start big>Start talking</Start>
           </section>
 
-          <section className="end">
-            <h2>Say it badly here first.</h2>
-            <p>Any subject. No account. One minute at a time.</p>
-            <Start big>Start talking</Start>
-            <div className="trio" aria-hidden="true">
-              <div className="stand e"><Cast body="examiner" face={<Strict look="impressed" />} style={{ position: "relative" }} /></div>
-              <div className="stand b"><Cast body="ears" face={<Listening />} className="breathe" style={{ position: "relative" }} /></div>
-              <div className="stand u"><Cast body="big" face={<Worried />} className="eager" style={{ position: "relative" }} /></div>
-            </div>
-          </section>
         </main>
 
         <footer>

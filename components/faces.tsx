@@ -2,7 +2,7 @@
 import { useId, type CSSProperties, type ReactNode } from "react";
 
 export const u = (n: number) => `calc(var(--u) * ${n})`;
-const INK = "#17110f";
+export const INK = "#17110f";
 
 function Eye({ x, y, rx, ry, px = 0, py = 0 }: { x: number; y: number; rx: number; ry: number; px?: number; py?: number }) {
   const id = useId();
@@ -41,6 +41,11 @@ export function Cast({ body, face, style, className = "", scale = 1 }: { body: B
 export const Worried = () => <>
   <Eye x={158} y={118} rx={47} ry={55} px={9} py={-17} /><Eye x={300} y={112} rx={54} ry={63} px={2} py={-22} />
   <Line d="M196 214c10-9 19 8 30 0s18-8 29 1" /><Line w={8} d="M104 44q32-24 66-14M280 22q38-14 72 8" />
+</>;
+
+/** Um once it is out. */
+export const Relieved = () => <>
+  <Line w={10} d="M112 122q44-48 90 0M250 118q48-52 98 0" /><path d="M176 196Q230 210 284 194Q280 254 230 256T176 196Z" fill={INK} /><ellipse cx="230" cy="240" rx="26" ry="11" fill="#e8365d" />
 </>;
 
 export const Pushing = () => <>
@@ -124,7 +129,7 @@ export const Strict = ({ look = "unmoved" }: { look?: Verdict }) => <>
   <Lips x={170} y={246} rx={27} ry={21}>{look === "impressed" ? <Line w={13} d="M138 240q32 20 64 0" /> : look === "asking" ? <Line w={13} d="M142 248q28-12 56 0" /> : <Line w={13} d="M136 244h68" />}</Lips>
 </>;
 
-const MOUTH = "M122 226Q275 188 428 226C446 232 450 250 448 280C440 460 380 604 275 604S110 460 102 280C100 250 104 232 122 226Z";
+export const MOUTH = "M122 226Q275 188 428 226C446 232 450 250 448 280C440 460 380 604 275 604S110 460 102 280C100 250 104 232 122 226Z";
 export const BigMouth = () => {
   const id = useId();
   return <>
