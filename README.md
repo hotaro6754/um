@@ -6,7 +6,7 @@
 
 You talk for up to a minute, in your own language mixed with English. Three characters listen, each in a different way. Sarvam's models hear you, find the idea that did not come out in English, and give you the words for exactly that one. No typing, no score out of 100, and never a ready answer before you have tried. It works for any subject.
 
-Built for the Sarvam Year-End Hackathon 2026. Track: **Learn a New Skill**.
+Built for the Sarvam Year-End Hackathon 2026. Track: **Learn a New Skill**. &nbsp;[![check](https://github.com/hotaro6754/um/actions/workflows/check.yml/badge.svg)](https://github.com/hotaro6754/um/actions/workflows/check.yml)
 
 [The problem](#the-problem) · [How it solves it](#one-idea-three-listeners) · [How we use Sarvam](#how-we-use-sarvam) · [Run it](#run-it) · [The research](#the-research-behind-it) · [What we measured](#what-we-measured) · [What it can't do yet](#what-it-cant-do-yet)
 
@@ -40,8 +40,8 @@ So Um has one rule: **it never answers for you before you have tried.** You alwa
 </tr>
 <tr>
 <td valign="top"><h3>Um</h3><b>Say it.</b> First mixed, any way it comes. Then the same thing only in English. If your language slips in, he shows the English for those words and you start again, once. An Um sits on every idea that got stuck. He gives you the line, you practise it, and he jumps off.</td>
-<td valign="top"><h3>Bun</h3><b>Explain it.</b> Um tells him what you said, so you never explain twice. Bun marks each part clear, thin or lost and asks about the main thing, three or four times. Then he tells it back, shows what worked, and gives you a better order to tell it in.</td>
-<td valign="top"><h3>The examiner</h3><b>Defend it.</b> He reads everything Um and Bun heard, or your PDF, or photos of your notes. He says what he understood before he asks. Each question comes from your last answer. Ask him something and he answers.</td>
+<td valign="top"><h3>Bun</h3><b>Explain it.</b> Um tells him what you said, so you never explain twice. Bun marks each part clear, thin or lost. Then he asks three or four questions: the biggest gap first, one follow-up, then the other gaps. Never the same thing twice. Then he tells it back, shows what worked, and gives you a better order to tell it in.</td>
+<td valign="top"><h3>The examiner</h3><b>Defend it.</b> He reads everything Um and Bun heard, or your PDF, or photos of your notes. He says what he understood before he asks, and starts where Bun was still lost. One short question at a time, from your last answer. Ask him something and he answers.</td>
 </tr>
 </table>
 
@@ -76,7 +76,7 @@ A PDF, a scan, or photos of your notes. A few seconds later you see the ideas in
 
 ## Eight ways to talk
 
-Telugu, Hindi, Tamil, Kannada, Malayalam, Marathi and Odia, each mixed with English, or only English. The choice changes what you hear, read and get back, in all three characters. The examiner speaks English unless you change it, and he understands you either way.
+Telugu, Hindi, Tamil, Kannada, Malayalam, Marathi and Odia, each mixed with English, or only English. Um and Bun talk the way you chose. The examiner asks in English, because the real one usually will. One tap changes that, and he understands you either way.
 
 <br>
 
@@ -88,7 +88,7 @@ Six Sarvam models and services, one job each. Take one away and a part of the ap
 | --- | --- | --- |
 | **Saaras v4**<br>speech to text | Hears the student. `codemix` keeps Telugu in Telugu letters and English in English letters, and that is how Um knows which words were missing. A one-minute answer is cut at your pauses and each piece is sent while you are still talking | [`transcribe`](app/api/transcribe/route.ts) · [`cut`](lib/cut.ts) |
 | **Sarvam 105B**<br>language model | Splits a messy story into ideas, finds the words you need, writes Bun's and the examiner's next question from your last answer, and writes the result | [`points`](app/api/points/route.ts) · [`bun`](lib/bun.ts) · [`viva`](lib/viva.ts) |
-| **Prism**<br>yes or no, with a probability | The judge. Was this idea said in English? Is that claim really wrong? Is this advice true? It checks what 105B wrote before you see it | [`check`](app/api/check/route.ts) · [`judge`](lib/sarvam.ts) |
+| **Prism**<br>yes or no, with a probability | The judge. Was this idea said in English? Is that claim really wrong? Is this advice true? Did that answer really give a reason? It checks what 105B wrote before you see it | [`check`](app/api/check/route.ts) · [`judge`](lib/sarvam.ts) |
 | **Embeddings** | Two jobs. They find the page of your document that fits your answer, even when you answer in Telugu and the page is in English. And they stop a character from asking the same question twice in other words | [`shelf`](lib/shelf.ts) · [`fresh`](lib/fresh.ts) |
 | **Document AI** | Reads photos of your notes and scanned pages | [`document`](app/api/document/route.ts) |
 | **Bulbul v4 Flash**<br>text to speech | A voice for each character, in every language. The mouth on the screen opens with the real sound | [`voices`](lib/voices.ts) |
@@ -128,7 +128,9 @@ And when the student was not sure and asked back, he answered:
 
 A wrapper sends your words to a model and shows you its reply. Here the models never get the last word:
 
-* **One model checks another.** 105B writes, Prism checks, and plain code throws out what fails. A quote you never said is dropped, and so is the level that rested on it.
+* **Nothing is taken on trust.** 105B writes. Prism is asked about it separately and gives a probability. Plain code decides, and throws out what fails. Prism is itself [built on 105B](https://docs.sarvam.ai/api/token-factory/models/sarvam-prism), so this is a second look and not an independent judge. That is why quotes are matched by code, letter for letter.
+* **A hard question earns nothing.** "Applied" and "Defended" come only from what your answer showed, never from what he asked. What he did not test, he says he did not test.
+* **You are not called wrong on a hunch.** Both checks have to agree. If only one doubts you, he pushes on that point and never says it is wrong.
 * **Code decides the next move.** [`moves`](lib/topic.ts) tells the examiner what he may do now: probe, challenge, try a real case, make it simpler, or move on. So he can't sit on one topic or go easy for the whole viva.
 * **One memory.** What you told Um goes to Bun, and both go to the examiner, in the words you used.
 * **Turn taking is ours.** A speech detector runs in your browser. If you stopped halfway through a thought, it keeps waiting.
@@ -146,13 +148,13 @@ A wrapper sends your words to a model and shows you its reply. Here the models n
 | --- | --- |
 | Speakers believed they had been understood and were wrong 46% of the time. The sentences were made to be ambiguous. [Keysar and Henly, 2002](http://chronicle.uchicago.edu/020509/keysarresearch.shtml) | Bun **tells it back**. You see what arrived, and what never did |
 | People who teach drift into *telling* what they know instead of *building* it, even when trained not to. [Roscoe and Chi, 2007](https://education.asu.edu/sites/default/files/lcl/rod_chi_rer_07_3.pdf) | Bun asks *why*, asks for an example, and stops you at a hard word |
-| With 40 beginners, an AI learner that asked questions brought out far more real knowledge, effect size 0.71. It did not clearly improve how people judged their own teaching. [Jin and others, CHI 2024](https://arxiv.org/abs/2309.14534) | Bun knows **only** what you told him. At the end he shows what worked and a better order, since questions alone were not enough |
+| With 40 beginners in programming, an AI learner that asked questions got them to explain and build on ideas more, effect size 0.71 for how much of the talk did that. It did not test whether they learned more. [Jin and others, CHI 2024](https://arxiv.org/abs/2309.14534) | Bun knows **only** what you told him. At the end he shows what worked and a better order, since questions alone were not enough |
 | Being tested helps on new questions too, d = 0.40 over 122 experiments. The gain shrinks a lot without the right conditions. [Pan and Rickard, 2018](https://sc-pan.github.io/pdf/PR_2018.pdf) | You say it from memory, come back to it later with no help, and face questions you did not prepare |
 | 116 Japanese learners of English practised speaking in four sessions, one day or one week apart. Both groups had similar gains 7 and 28 days later. [Kakitani and Kormos, 2024](https://doi.org/10.1017/S0272263124000251) | What got stuck comes back **on another day**, and a daily gap is enough |
 | 72 university students planned a talk together, then gave it alone in English. Those who planned in mixed languages had more ideas. Those who planned in English paused less mid-sentence. [Luo and Sun, 2025](https://doi.org/10.1177/13621688241307029) | First mixed, to get the ideas out. **Then only English**, to get it flowing |
-| 32 learners of English gave the same talk six times. Their speed improved most over the first three. [Lambert, Kormos and Minn, 2017](https://doi.org/10.1017/S0272263116000085) | Um asks for the whole thing **three times at most**: mixed, in English, and once more only if you mixed. After that you practise single ideas |
+| 32 learners of English gave the same talk six times. Their speed improved most over the first three, and some things kept improving after that. [Lambert, Kormos and Minn, 2017](https://doi.org/10.1017/S0272263116000085) | Um asks for the whole thing **three times at most**: mixed, in English, and once more only if you mixed. After that you practise single ideas |
 | Second-language speakers pause more, and longer, in the middle of a thought. [Huensch, 2023](https://doi.org/10.1017/S0272263123000323) | It waits for you. A pause halfway through a sentence is not the end of your turn |
-| In one group of Indian school students, 78% felt anxious speaking English, and named fear of mistakes. [Shashidhara and others, 2026](https://arxiv.org/abs/2601.19304) | No score out of 100. **Nothing here grades your accent, grammar or confidence.** Only: did the idea arrive? |
+| In a small study of 23 students in four low-fee schools in Delhi, 78% felt anxious speaking English, and named fear of mistakes. That is one group, not all of India. [Shashidhara and others, 2026](https://arxiv.org/abs/2601.19304) | No score out of 100. **Nothing here grades your accent, grammar or confidence.** Only: did the idea arrive? |
 
 These studies shaped the design. They do not prove that Um works. Only students can show that.
 
@@ -170,6 +172,8 @@ Small checks on our own test sets, using computer-made voices.
 | Bun's or the examiner's reply written | **about 1.5 to 4 s**, and he starts while you finish |
 | Finished answers it noticed were finished | **17 of 17** |
 | Unfinished answers it cut off by mistake | **1 of 19** |
+| Right things a student said that the second check would call wrong, 14 claims in 5 subjects | **0 of 8** |
+| Wrong things it caught, same 14 | **5 of 6** |
 
 <br>
 
@@ -178,7 +182,7 @@ Small checks on our own test sets, using computer-made voices.
 * **They are alive.** Mouths open with the actual sound. They blink, look at your finger, lean in while you talk and get bored if you go quiet. Poke one. Poke him three times and see.
 * **You can say "I didn't say that".** When it mishears, you remove the word and it never comes back.
 * **One minute at a time.** Pauses don't cut you off. Go quiet and it waits before it ends your turn.
-* **It stays with you.** Stories, recordings and results live in your browser. There is no account. Your voice goes through our server to Sarvam to be written down, and we do not store it.
+* **It stays with you.** Stories, recordings and results live in your browser. There is no account. To work, your voice, your words and the pages that fit your answer go through our server to Sarvam. We do not store them.
 * **It keeps its budget.** A daily limit on calls, and a share per network, so one person can't use up the day.
 
 <br>
@@ -196,7 +200,7 @@ npm run build && npm start     # http://localhost:3000
 The microphone needs `localhost` or `https`. The front page is at `/` and the app is at `/talk`. On a laptop the app is drawn inside a phone.
 
 ```bash
-npm test                       # 56 tests, no key needed
+npm test                       # 64 tests, no key needed
 npm run typecheck
 ```
 
