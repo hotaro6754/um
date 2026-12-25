@@ -8,7 +8,7 @@ You talk for up to a minute, in your own language mixed with English. Three char
 
 Built for the Sarvam Year-End Hackathon 2026. Track: **Learn a New Skill**.
 
-[The problem](#the-problem) · [How it solves it](#one-idea-three-listeners) · [How we use Sarvam](#how-we-use-sarvam) · [Run it](#run-it) · [The research](#the-research-behind-it) · [What we measured](#what-we-measured) · [What it can't do yet](#what-it-cant-do-yet)
+[The problem](#the-problem) · [How it solves it](#one-idea-three-listeners) · [How we use Sarvam](#how-we-use-sarvam) · [Run it](#run-it) · [The research](#the-research-behind-it) · [What we measured](#what-we-measured) · [What it can't do yet](#what-it-cant-do-yet) · [Going live next](#built-going-live-next)
 
 <a href="docs/um-demo.mp4"><img src="docs/play.webp" width="100%" alt="Moving preview of the demo. The word um stretches across the hills. On a phone, a student talks about vaccines in Telugu and English, Um gives the one missing word, Bun asks what is missing, and the examiner pushes on a wrong idea. Tap for the full 2 minute video with sound."></a>
 
@@ -76,7 +76,7 @@ A PDF, a scan, or photos of your notes. A few seconds later you see the ideas in
 
 ## Eight ways to talk
 
-Telugu, Hindi, Tamil, Kannada, Malayalam, Marathi and Odia, each mixed with English, or only English. The choice changes what you hear, read and get back, in all three characters. The examiner speaks English unless you change it, and he understands you either way.
+Telugu, Hindi, Tamil, Kannada, Malayalam, Marathi and Odia, each mixed with English, or only English. Um and Bun talk the way you chose. The examiner asks in English, because the real one usually will. One tap changes that, and he understands you either way.
 
 <br>
 
@@ -122,13 +122,13 @@ And when the student was not sure and asked back, he answered:
 > **Student:** What part of the virus is actually dangerous, sir?<br>
 > **Examiner:** The dangerous part is usually the genetic material like RNA or DNA that lets the virus copy itself inside your cells, so leaving it out keeps the vaccine safe.
 
-**What this run got wrong.** Um let one Telugu word pass in the English round, and the examiner's result praised a line he had marked wrong. Both are fixed, and [the tests](tests) now check for the second one.
+**What this run got wrong.** The examiner's result praised a line he had marked wrong. That is fixed, and [the tests](tests) check for it. And Um let one Telugu word pass in the English round, *veganga*, because it was written down in English letters. That fix is [going live next](#built-going-live-next).
 
 ### Why this is not a wrapper
 
 A wrapper sends your words to a model and shows you its reply. Here the models never get the last word:
 
-* **One model checks another.** 105B writes, Prism checks, and plain code throws out what fails. A quote you never said is dropped, and so is the level that rested on it.
+* **Nothing is taken on trust.** 105B writes. Prism is asked about it separately and gives a probability. Plain code decides, and throws out what fails. Prism is itself [built on 105B](https://docs.sarvam.ai/api/token-factory/models/sarvam-prism), so this is a second look and not an independent judge. That is why quotes are matched by code, letter for letter.
 * **Code decides the next move.** [`moves`](lib/topic.ts) tells the examiner what he may do now: probe, challenge, try a real case, make it simpler, or move on. So he can't sit on one topic or go easy for the whole viva.
 * **One memory.** What you told Um goes to Bun, and both go to the examiner, in the words you used.
 * **Turn taking is ours.** A speech detector runs in your browser. If you stopped halfway through a thought, it keeps waiting.
@@ -146,13 +146,13 @@ A wrapper sends your words to a model and shows you its reply. Here the models n
 | --- | --- |
 | Speakers believed they had been understood and were wrong 46% of the time. The sentences were made to be ambiguous. [Keysar and Henly, 2002](http://chronicle.uchicago.edu/020509/keysarresearch.shtml) | Bun **tells it back**. You see what arrived, and what never did |
 | People who teach drift into *telling* what they know instead of *building* it, even when trained not to. [Roscoe and Chi, 2007](https://education.asu.edu/sites/default/files/lcl/rod_chi_rer_07_3.pdf) | Bun asks *why*, asks for an example, and stops you at a hard word |
-| With 40 beginners, an AI learner that asked questions brought out far more real knowledge, effect size 0.71. It did not clearly improve how people judged their own teaching. [Jin and others, CHI 2024](https://arxiv.org/abs/2309.14534) | Bun knows **only** what you told him. At the end he shows what worked and a better order, since questions alone were not enough |
+| With 40 beginners in programming, an AI learner that asked questions got them to explain and build on ideas more, effect size 0.71 for how much of the talk did that. It did not test whether they learned more. [Jin and others, CHI 2024](https://arxiv.org/abs/2309.14534) | Bun knows **only** what you told him. At the end he shows what worked and a better order, since questions alone were not enough |
 | Being tested helps on new questions too, d = 0.40 over 122 experiments. The gain shrinks a lot without the right conditions. [Pan and Rickard, 2018](https://sc-pan.github.io/pdf/PR_2018.pdf) | You say it from memory, come back to it later with no help, and face questions you did not prepare |
 | 116 Japanese learners of English practised speaking in four sessions, one day or one week apart. Both groups had similar gains 7 and 28 days later. [Kakitani and Kormos, 2024](https://doi.org/10.1017/S0272263124000251) | What got stuck comes back **on another day**, and a daily gap is enough |
 | 72 university students planned a talk together, then gave it alone in English. Those who planned in mixed languages had more ideas. Those who planned in English paused less mid-sentence. [Luo and Sun, 2025](https://doi.org/10.1177/13621688241307029) | First mixed, to get the ideas out. **Then only English**, to get it flowing |
-| 32 learners of English gave the same talk six times. Their speed improved most over the first three. [Lambert, Kormos and Minn, 2017](https://doi.org/10.1017/S0272263116000085) | Um asks for the whole thing **three times at most**: mixed, in English, and once more only if you mixed. After that you practise single ideas |
+| 32 learners of English gave the same talk six times. Their speed improved most over the first three, and some things kept improving after that. [Lambert, Kormos and Minn, 2017](https://doi.org/10.1017/S0272263116000085) | Um asks for the whole thing **three times at most**: mixed, in English, and once more only if you mixed. After that you practise single ideas |
 | Second-language speakers pause more, and longer, in the middle of a thought. [Huensch, 2023](https://doi.org/10.1017/S0272263123000323) | It waits for you. A pause halfway through a sentence is not the end of your turn |
-| In one group of Indian school students, 78% felt anxious speaking English, and named fear of mistakes. [Shashidhara and others, 2026](https://arxiv.org/abs/2601.19304) | No score out of 100. **Nothing here grades your accent, grammar or confidence.** Only: did the idea arrive? |
+| In a small study of 23 students in four low-fee schools in Delhi, 78% felt anxious speaking English, and named fear of mistakes. That is one group, not all of India. [Shashidhara and others, 2026](https://arxiv.org/abs/2601.19304) | No score out of 100. **Nothing here grades your accent, grammar or confidence.** Only: did the idea arrive? |
 
 These studies shaped the design. They do not prove that Um works. Only students can show that.
 
@@ -178,7 +178,7 @@ Small checks on our own test sets, using computer-made voices.
 * **They are alive.** Mouths open with the actual sound. They blink, look at your finger, lean in while you talk and get bored if you go quiet. Poke one. Poke him three times and see.
 * **You can say "I didn't say that".** When it mishears, you remove the word and it never comes back.
 * **One minute at a time.** Pauses don't cut you off. Go quiet and it waits before it ends your turn.
-* **It stays with you.** Stories, recordings and results live in your browser. There is no account. Your voice goes through our server to Sarvam to be written down, and we do not store it.
+* **It stays with you.** Stories, recordings and results live in your browser. There is no account. To work, your voice, your words and the pages that fit your answer go through our server to Sarvam. We do not store them.
 * **It keeps its budget.** A daily limit on calls, and a share per network, so one person can't use up the day.
 
 <br>
@@ -246,12 +246,26 @@ The first commits are from 10:05 AM because that is when the repo was made, so t
 
 ## What it can't do yet
 
-* It has not been tested with real students or a teacher yet, so we can't say it helps. That comes next.
-* It has not been tested on real iPhones and Android phones in a real corridor.
-* Native speakers still need to check each language. So far only computer voices have spoken them from start to finish.
-* Photos were tested with computer-made pages, not yet with real handwriting.
-* The examiner can be wrong. His facts are checked by a second model, not by a teacher.
-* A long scan is turned away. Photos work, up to 10 at a time.
+* **We can't say it helps yet.** Three people we know have tried it. They told us Bun asked one question and drifted off the topic, and the examiner did not listen to the answers. Both are being rebuilt because of that, see below. Nobody has measured whether students speak better after using it.
+* **Not enough real phones.** Most testing was in a browser with computer-made voices, not on many different phones in a noisy corridor.
+* **Native speakers still need to check each language.** The app runs in all eight, but only computer voices have spoken them from start to finish.
+* **Real handwriting is untested.** Photos were tested with computer-made pages.
+* **The examiner can be wrong.** His facts are checked by a second model, not by a teacher.
+* **It does not hear pronunciation.** It works with the words, so it can't tell you how to say one.
+
+<br>
+
+## Built, going live next
+
+This code is finished on [its own branch](https://github.com/hotaro6754/um/tree/claude/funny-maxwell-4anoda) and is not in the app yet.
+
+* **Bun** goes back to every gap in what you said, and never asks the same thing twice.
+* **The examiner** asks one short question at a time. "Applied" and "Defended" come only from what your answer showed. He calls you wrong only when two checks agree.
+* **Show me first.** The whole idea in 35 seconds, for when you can't talk out loud.
+* **Mixed words in English letters**, like *veganga*, are caught in the English round.
+* **Long scans** are read page by page, up to 30 pages. Today a scan over 4 MB is turned away.
+* **One daily limit** for all copies of the server. Today each copy counts for itself.
+* **Malayalam.** Sarvam's strict answer format gets stuck inside words like ആകുമ്പോൾ, so Bun sometimes gave up. Those answers are now written freely and checked by our own code.
 
 <br>
 
