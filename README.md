@@ -122,7 +122,7 @@ And when the student was not sure and asked back, he answered:
 > **Student:** What part of the virus is actually dangerous, sir?<br>
 > **Examiner:** The dangerous part is usually the genetic material like RNA or DNA that lets the virus copy itself inside your cells, so leaving it out keeps the vaccine safe.
 
-**What this run got wrong.** Um let one Telugu word pass in the English round, and the examiner's result praised a line he had marked wrong. Both are fixed, and [the tests](tests) now check for the second one.
+**What this run got wrong.** Um let one Telugu word pass in the English round, *veganga*, because it was written down in English letters. And the examiner's result praised a line he had marked wrong. Both are fixed, and [the tests](tests) now check for the second one.
 
 ### Why this is not a wrapper
 
@@ -174,6 +174,9 @@ Small checks on our own test sets, using computer-made voices.
 | Unfinished answers it cut off by mistake | **1 of 19** |
 | Right things a student said that the second check would call wrong, 14 claims in 5 subjects | **0 of 8** |
 | Wrong things it caught, same 14 | **5 of 6** |
+| Words of 7 languages written in English letters, caught in the English round, 9 sentences | **9 of 9**, after a fix for the one it first missed |
+| Broken but clean English wrongly called mixed, 9 sentences | **0 of 9** |
+| A 12 page scan of 17 MB read, page by page | **21 s** |
 
 <br>
 
@@ -183,7 +186,7 @@ Small checks on our own test sets, using computer-made voices.
 * **You can say "I didn't say that".** When it mishears, you remove the word and it never comes back.
 * **One minute at a time.** Pauses don't cut you off. Go quiet and it waits before it ends your turn.
 * **It stays with you.** Stories, recordings and results live in your browser. There is no account. To work, your voice, your words and the pages that fit your answer go through our server to Sarvam. We do not store them.
-* **It keeps its budget.** A daily limit on calls, and a share per network, so one person can't use up the day.
+* **It keeps its budget.** A daily limit on calls that all copies of the server share, and a part of it per network, so one person can't use up the day.
 
 <br>
 
@@ -200,7 +203,7 @@ npm run build && npm start     # http://localhost:3000
 The microphone needs `localhost` or `https`. The front page is at `/` and the app is at `/talk`. On a laptop the app is drawn inside a phone.
 
 ```bash
-npm test                       # 64 tests, no key needed
+npm test                       # 71 tests, no key needed
 npm run typecheck
 ```
 
@@ -211,6 +214,7 @@ npm run typecheck
 app/site.tsx           The front page, one scroll story drawn in the same style
 app/app.tsx            Home, Um, the examiner, and moving between them
 app/bun.tsx            Bun
+app/show.tsx           Show me first: the whole idea in 35 seconds, no microphone
 app/viva.tsx           The examiner, and bringing a PDF or photos
 app/api/               One small route for each job, the key stays on the server
 components/faces.tsx   Every face, drawn live as SVG
@@ -250,12 +254,14 @@ The first commits are from 10:05 AM because that is when the repo was made, so t
 
 ## What it can't do yet
 
-* It has not been tested with real students or a teacher yet, so we can't say it helps. That comes next.
-* It has not been tested on real iPhones and Android phones in a real corridor.
-* Native speakers still need to check each language. So far only computer voices have spoken them from start to finish.
-* Photos were tested with computer-made pages, not yet with real handwriting.
-* The examiner can be wrong. His facts are checked by a second model, not by a teacher.
-* A long scan is turned away. Photos work, up to 10 at a time.
+* **We can't say it helps yet.** Three people we know have tried it. They told us Bun asked one question and drifted off the topic, and the examiner did not listen to the answers. Both were rebuilt because of that. Those three have not tried the new version yet, and nobody has measured whether students speak better after using it.
+* **Not enough real phones.** Most testing was in a browser with computer-made voices, not on many different phones in a noisy corridor.
+* **Native speakers still need to check each language.** The app runs in all eight, but only computer voices have spoken them from start to finish.
+* **Real handwriting is untested.** Photos and scans were tested with computer-made pages.
+* **The examiner can be wrong.** He calls you wrong only when two checks agree, but both are models, not a teacher.
+* **It does not hear pronunciation.** It works with the words, so it can't tell you how to say one.
+
+**Limits we removed:** a scan over 4 MB was turned away, now it reads the first 30 pages. A Telugu word written in English letters, like *veganga*, slipped through the English round, now it is caught. The daily limit was counted separately by each copy of the server, now they share one count. In Malayalam, Bun sometimes gave up, because Sarvam's strict answer format gets stuck inside words like ആകുമ്പോൾ. Now those answers are written freely and checked by our own code: 12 of 12. And you needed to talk out loud to see what Um does, now you can tap **Show me first**.
 
 <br>
 
