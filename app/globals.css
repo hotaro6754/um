@@ -162,7 +162,8 @@ h1, h2 { font-weight: 500; letter-spacing: -.045em; line-height: .95; text-wrap:
 @keyframes in { from { opacity: 0; transform: translateY(16px); } }
 
 /* Telugu, Hindi, Tamil and the others are taller than English */
-.ind { line-height: 1.32; letter-spacing: -.01em; font-size: .92em; }
+/* Name the fonts for each script, or some computers pick an odd serif one. Phones and laptops already have one of these. */
+.ind { font-family: Text, "Noto Sans Telugu", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Kannada", "Noto Sans Malayalam", "Noto Sans Oriya", "Nirmala UI", "Kohinoor Telugu", "Kohinoor Devanagari", "Tamil Sangam MN", "Kannada Sangam MN", "Malayalam Sangam MN", "Oriya Sangam MN", system-ui, sans-serif; line-height: 1.32; letter-spacing: -.01em; font-size: .92em; }
 h1 .ind, h2 .ind { line-height: 1.24; font-weight: 600; }
 .ind .w { letter-spacing: 0; }
 .swaps { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
