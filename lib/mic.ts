@@ -4,8 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { loud } from "./ears.ts";
 import { vad, type Vad } from "./vad.ts";
 
-/** The speech service takes 30 seconds at most. */
-export const MAX_SECONDS = 29.5;
+/** One answer. The speech service takes 30 seconds at a time, so lib/cut.ts cuts it at a pause. */
+export const MAX_SECONDS = 60;
 const RATE = 16000;
 
 export type MicState = "idle" | "asking" | "on" | "blocked";
@@ -39,7 +39,9 @@ export function toWav(parts: Float32Array[], RATE = 16000): Blob {
   return new Blob([out.buffer], { type: "audio/wav" });
 }
 
-type Live = { stream: MediaStream; ctx: AudioContext; parts: Float32Array[]; raf: number; done?: (wav: Blob) => void; hide: () => void };
+/** What the microphone heard: the sound in slices of 32 ms, and how loud each one is. */
+export type Tape = { parts: Float32Array[]; db: number[] };
+type Live = Tape & { stream: MediaStream; ctx: AudioContext; raf: number; done?: (tape: Tape) => void; hide: () => void };
 export type OnSound = {
   /** Every screen frame: loudness from 0 to 1, for drawing. */
   level?: (level: number, seconds: number) => void;
@@ -70,17 +72,17 @@ export function useMic(on: OnSound) {
   useEffect(() => close, [close]);
 
   /** What has been said so far, while they are still going. */
-  const sofar = useCallback(() => (live.current ? toWav(live.current.parts) : null), []);
+  const sofar = useCallback((): Tape | null => live.current, []);
 
   const stop = useCallback(() => {
     const l = live.current;
     if (!l) return close();
-    const wav = toWav(l.parts), { done } = l;
+    const { done, parts, db } = l;
     close();
-    done?.(wav);
+    done?.({ parts, db });
   }, [close]);
 
-  const start = useCallback(async (onDone: (wav: Blob) => void, onFail: () => void) => {
+  const start = useCallback(async (onDone: (tape: Tape) => void, onFail: () => void) => {
     if (live.current || opening.current) return;
     opening.current = true;
     setState("asking");
@@ -111,7 +113,7 @@ export function useMic(on: OnSound) {
     src.connect(an);
     src.connect(tap).connect(mute).connect(ctx.destination);
     // A phone call, a locked screen or an unplugged headset ends the turn. What was said is kept.
-    const l: Live = { stream, ctx, parts: [], raf: 0, done: onDone, hide: () => { if (document.hidden) stop(); } };
+    const l: Live = { stream, ctx, parts: [], db: [], raf: 0, done: onDone, hide: () => { if (document.hidden) stop(); } };
     live.current = l;
     document.addEventListener("visibilitychange", l.hide);
     stream.getAudioTracks()[0].onended = stop;
@@ -120,8 +122,9 @@ export function useMic(on: OnSound) {
     tap.port.onmessage = ({ data }: MessageEvent<Float32Array>) => {
       if (live.current !== l) return;
       l.parts.push(data);
-      const s = (l.parts.length * data.length) / RATE;
-      if (ear) cb.current.frame?.(ear.hear(data), loud(data), s);
+      const s = (l.parts.length * data.length) / RATE, db = loud(data);
+      l.db.push(db);
+      if (ear) cb.current.frame?.(ear.hear(data), db, s);
       if (live.current === l && s >= MAX_SECONDS) stop();
     };
 

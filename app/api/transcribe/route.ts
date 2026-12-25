@@ -10,16 +10,17 @@ const names = (x: unknown): string[] => {
   } catch { return []; }
 };
 
-/** Speech to words. If we know what they were asked, also: does it sound like they have finished? */
+/**
+ * Speech to words, up to 30 seconds. "codemix" keeps both languages as they were said: Telugu in Telugu, English in English.
+ * If we know what they were asked, also: does it sound like they have finished?
+ */
 export const POST = route(async (req) => {
   if (Number(req.headers.get("content-length") || 0) > 2_000_000) throw new BadInput("That recording is too long.");
   const form = await req.formData();
-  const file = form.get("audio");
-  const code = form.get("lang");
+  const file = form.get("audio"), code = form.get("lang");
   if (!(file instanceof Blob) || file.size < 2000 || file.size > 2_000_000) throw new BadInput("We didn't get a recording.");
-  const language = code === "english" ? "unknown" : isLang(code) ? lang(code).sarvam : null;
-  if (!language) throw new BadInput("Pick a language first.");
-  const text = await transcribe(file, language, code === "english" ? "codemix" : "translit", names(form.get("words")));
+  if (!isLang(code)) throw new BadInput("Pick a language first.");
+  const text = await transcribe(file, lang(code).sarvam, "codemix", names(form.get("words")));
   const asks = String(form.get("asks") ?? "").slice(0, 400);
   if (!asks || !text || hanging(text)) return Response.json({ text, done: false });
   // A guess that only changes how long we wait, so a failure here must not lose the words.
@@ -27,4 +28,4 @@ export const POST = route(async (req) => {
     done: "Has the student finished their answer, instead of stopping in the middle of a sentence or an idea?",
   }).catch(() => ({ done: 0 }));
   return Response.json({ text, done: p.done >= 0.85 });
-});
+}, 240);
