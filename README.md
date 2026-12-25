@@ -10,7 +10,9 @@ Built for the Sarvam Year-End Hackathon 2026. Track: **Learn a New Skill**.
 
 [The problem](#the-problem) · [How it solves it](#one-idea-three-listeners) · [How we use Sarvam](#how-we-use-sarvam) · [Run it](#run-it) · [The research](#the-research-behind-it) · [What we measured](#what-we-measured) · [What it can't do yet](#what-it-cant-do-yet)
 
-<a href="docs/um-demo.mp4"><img src="docs/play.webp" width="100%" alt="Moving demo of the app: an Um sits on each stuck idea and jumps off when you say it, Bun gets lost and asks why, and the examiner reads a report. Tap for the full 2 minute video with sound."></a>
+<a href="docs/um-demo.mp4"><img src="docs/play.webp" width="100%" alt="Moving preview of the demo. The word um stretches across the hills. On a phone, a student talks about vaccines in Telugu and English, Um gives the one missing word, Bun asks what is missing, and the examiner pushes on a wrong idea. Tap for the full 2 minute video with sound."></a>
+
+<p align="center"><sub>Tap for the 2 minute video with sound. It replays <a href="#one-real-run">a real run on vaccines</a> in the app as it is now, with the waiting cut out. The student's voice is made by Bulbul.</sub></p>
 
 <br>
 
@@ -32,9 +34,9 @@ So Um has one rule: **it never answers for you before you have tried.** You alwa
 
 <table>
 <tr>
-<td width="33%" valign="top"><img src="docs/say.webp" width="100%" alt="Recording: a student retries the stuck ideas, and the little pink Ums sitting on those lines jump away."></td>
-<td width="33%" valign="top"><img src="docs/explain.webp" width="100%" alt="Recording: Bun is lost at the word ESP32, his ears drop, and he asks what it is."></td>
-<td width="33%" valign="top"><img src="docs/defend.webp" width="100%" alt="Recording: the examiner listens to an answer, his eyebrows rise, and he says you held your ground."></td>
+<td width="33%" valign="top"><img src="docs/say.webp" width="100%" alt="Recording: the student said it again in English, and the little pink Ums sitting on those lines jump away. Three are left."></td>
+<td width="33%" valign="top"><img src="docs/explain.webp" width="100%" alt="Recording: Bun asks in Telugu how memory cells remember the virus, and listens to the answer."></td>
+<td width="33%" valign="top"><img src="docs/defend.webp" width="100%" alt="Recording: the examiner asks what memory cells keep, if they do not hold the virus itself, and the student answers."></td>
 </tr>
 <tr>
 <td valign="top"><h3>Um</h3><b>Say it.</b> First mixed, any way it comes. Then the same thing only in English. If your language slips in, he shows the English for those words and you start again, once. An Um sits on every idea that got stuck. He gives you the line, you practise it, and he jumps off.</td>
@@ -217,6 +219,7 @@ From scratch, during the hackathon. All times are Indian time, 25 December 2026.
 | 2:02 to 3:29 AM | The first version: Um, Bun, the examiner and PDF reports |
 | 9:21 to 10:51 AM | Faster replies, voices and sounds, tests, this README, going online |
 | After that | Softer voices, smoother moves, a logo. Then a family member tried it and it failed them: it cut long answers, repeated itself and only knew engineering. So Um, Bun and the examiner were rebuilt |
+| Evening | The scroll story on the front page, a full run on a new subject, the fixes it asked for, and a new demo video |
 
 The first commits are from 10:05 AM because that is when the repo was made, so the night's work arrived there in 13 commits together.
 
@@ -230,7 +233,6 @@ The first commits are from 10:05 AM because that is when the repo was made, so t
 * Photos were tested with computer-made pages, not yet with real handwriting.
 * The examiner can be wrong. His facts are checked by a second model, not by a teacher.
 * A long scan is turned away. Photos work, up to 10 at a time.
-* The demo video still shows the older version.
 
 <br>
 
