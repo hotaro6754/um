@@ -9,6 +9,16 @@ export const isQuiet = () => off;
 /** Phones only allow sound after a touch. */
 export const wakeNoise = () => { try { ctx ??= new AudioContext(); if (ctx.state !== "running") void ctx.resume(); } catch { /* no sound here */ } };
 
+/** Everything goes out through here, so no sound can be sharp. */
+let door: AudioNode | undefined;
+export function gentle(c: BaseAudioContext): AudioNode {
+  if (door?.context === c) return door;
+  const f = c.createBiquadFilter(), g = c.createGain();
+  f.type = "lowpass"; f.frequency.value = 2200; f.Q.value = 0.5; g.gain.value = 0.8;
+  f.connect(g).connect(c.destination);
+  return (door = f);
+}
+
 type Out = { ctx: BaseAudioContext; to: AudioNode; t: number };
 
 /** Loudness that swells and dies away. */
@@ -61,7 +71,7 @@ function hiss(o: Out, freq: number, q: number, len: number, vol: number) {
 }
 const later = (o: Out, s: number): Out => ({ ...o, t: o.t + s });
 
-const MM: [number, number] = [320, 1100], AH: [number, number] = [850, 1700], EE: [number, number] = [420, 2700], OO: [number, number] = [380, 900], OH: [number, number] = [560, 1050];
+const MM: [number, number] = [320, 1100], AH: [number, number] = [850, 1700], IH: [number, number] = [430, 1500], OO: [number, number] = [380, 900], OH: [number, number] = [560, 1050];
 
 /** Um: round and wet. Gulps, bubbles and burps. */
 const UM: Record<Kind, (o: Out) => void> = {
@@ -72,23 +82,23 @@ const UM: Record<Kind, (o: Out) => void> = {
   sad: (o) => throat(o, [210, 180, 135], [AH, OH, MM], 0.48, 0.42, 5),
   think: (o) => { hiss(o, 520, 3, 0.07, 0.2); hiss(later(o, 0.03), 260, 4, 0.08, 0.24); note(later(o, 0.02), 170, 105, 0.09, 0.09, "sine"); },
 };
-/** Bun: tiny and quick. Squeaks, sniffs, and feet that thump. */
+/** Bun: tiny and quick. Small hums, sniffs, and feet that thump. */
 const BUN: Record<Kind, (o: Out) => void> = {
-  hello: (o) => { throat(o, [560, 820], [OO, EE], 0.11, 0.4); throat(later(o, 0.13), [700, 980, 900], [EE, EE, EE], 0.15, 0.4); },
-  ready: (o) => throat(o, [520, 610, 880], [MM, OH, EE], 0.17, 0.36),
-  got: (o) => { throat(o, [600, 560], [MM, MM], 0.1, 0.42); throat(later(o, 0.13), [660, 800], [MM, EE], 0.13, 0.42); },
-  happy: (o) => { [0, 0.16].forEach((d) => { note(later(o, d), 120, 62, 0.09, 0.34, "sine"); hiss(later(o, d), 380, 2, 0.05, 0.12); }); [620, 780, 1040].forEach((f, i) => throat(later(o, 0.28 + i * 0.1), [f, f * 1.2], [OO, EE], 0.11, 0.38)); },
-  sad: (o) => throat(o, [820, 700, 500], [EE, OH, OO], 0.34, 0.34, 12),
-  think: (o) => [0, 0.075, 0.15].forEach((d) => hiss(later(o, d), 2700, 3, 0.03, 0.3)),
+  hello: (o) => { throat(o, [310, 420], [OO, IH], 0.12, 0.34); throat(later(o, 0.14), [380, 500, 460], [IH, IH, OO], 0.17, 0.34); },
+  ready: (o) => throat(o, [300, 350, 460], [MM, OH, IH], 0.18, 0.3),
+  got: (o) => { throat(o, [330, 310], [MM, MM], 0.11, 0.36); throat(later(o, 0.14), [350, 430], [MM, OH], 0.14, 0.36); },
+  happy: (o) => { [0, 0.16].forEach((d) => { note(later(o, d), 120, 62, 0.09, 0.34, "sine"); hiss(later(o, d), 380, 2, 0.05, 0.12); }); [330, 400, 500].forEach((f, i) => throat(later(o, 0.28 + i * 0.1), [f, f * 1.15], [OO, IH], 0.12, 0.32)); },
+  sad: (o) => throat(o, [430, 370, 270], [IH, OH, OO], 0.36, 0.3, 7),
+  think: (o) => [0, 0.075, 0.15].forEach((d) => hiss(later(o, d), 1300, 2.5, 0.03, 0.2)),
 };
 /** The examiner: low and dry. A pen, a book, one "hm". */
 const PRO: Record<Kind, (o: Out) => void> = {
   hello: (o) => { note(o, 95, 48, 0.16, 0.42, "sine"); hiss(o, 240, 1.2, 0.1, 0.26); },
-  ready: (o) => [0, 0.09].forEach((d) => { hiss(later(o, d), 2100, 9, 0.022, 0.9); note(later(o, d), 900, 700, 0.03, 0.05, "sine"); }),
+  ready: (o) => [0, 0.09].forEach((d) => { hiss(later(o, d), 1200, 6, 0.025, 0.55); note(later(o, d), 900, 700, 0.03, 0.05, "sine"); }),
   got: (o) => throat(o, [112, 100, 92], [MM, MM, MM], 0.34, 0.6),
   happy: (o) => { note(o, 105, 46, 0.2, 0.5, "sine"); hiss(o, 300, 1, 0.12, 0.34); throat(later(o, 0.3), [104, 128, 112], [MM, OH, MM], 0.42, 0.6); [523, 784].forEach((f, i) => note(later(o, 0.36 + i * 0.13), f, f, 0.5, 0.06, "sine")); },
   sad: (o) => throat(o, [104, 92, 78], [MM, OH, MM], 0.5, 0.6),
-  think: (o) => hiss(o, 1500, 7, 0.026, 0.7),
+  think: (o) => hiss(o, 1000, 5, 0.028, 0.45),
 };
 export const SOUNDS: Record<Who, Record<Kind, (o: Out) => void>> = { um: UM, bun: BUN, professor: PRO };
 /** The page itself: ideas popping out, a finger on a button. */
@@ -98,7 +108,7 @@ const BUZZ: Partial<Record<Kind, number | number[]>> = { hello: 12, ready: 9, go
 
 export function noise(kind: Kind | keyof typeof PAGE, who: Who = "um", after = 0) {
   if (off || !ctx || ctx.state !== "running") return;
-  const o = { ctx, to: ctx.destination, t: ctx.currentTime + after };
+  const o = { ctx, to: gentle(ctx), t: ctx.currentTime + after };
   if (kind === "pop" || kind === "tap") { PAGE[kind](o); buzz(9); return; }
   SOUNDS[who][kind](o);
   if (GAPE[kind]) setTimeout(() => gape(GAPE[kind]!), after * 1000);

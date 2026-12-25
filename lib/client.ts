@@ -2,7 +2,7 @@
 import type { LangCode, Session, State } from "./types.ts";
 import { isQuiet, wakeNoise } from "./noise.ts";
 import { loadEars, toWav } from "./mic.ts";
-import { toon, type Toon } from "./toon.ts";
+import { soften } from "./soft.ts";
 import { pieces } from "./pieces.ts";
 import { known, saidInEnglish, takeOf } from "./logic.ts";
 
@@ -73,12 +73,6 @@ function shape(pcm: Float32Array, rate: number): number[] {
 }
 
 export type Voice = "bun" | "professor" | "um";
-/**
- * Um and Bun are small creatures. The voice service speaks slowly for them (see lib/voices.ts),
- * and lib/toon.ts plays it back faster, higher and bouncier. The examiner is left as he is.
- */
-const TOON: Partial<Record<Voice, Toon>> = { bun: { lift: 1.25, bounce: 1.3 }, um: { lift: 1.42, bounce: 1.3 } };
-
 type Clip = { blob: Blob; open: number[] | null };
 const clips = new Map<string, Promise<Clip>>();
 /** Fetch one sentence. The same sentence is only fetched once. */
@@ -91,10 +85,8 @@ function clip(text: string, voice: Voice, lang?: LangCode): Promise<Clip> {
       if (!r.ok) throw 0;
       const blob = await r.blob(), rate = 24000;
       try {
-        const pcm = (await new OfflineAudioContext(1, 1, rate).decodeAudioData(await blob.arrayBuffer())).getChannelData(0), how = TOON[voice];
-        if (!how) return { blob, open: shape(pcm, rate) };
-        const cute = toon(pcm, rate, how, /\?\W*$/.test(text));
-        return { blob: toWav([cute], rate), open: shape(cute, rate) };
+        const pcm = soften((await new OfflineAudioContext(1, 1, rate).decodeAudioData(await blob.arrayBuffer())).getChannelData(0), rate);
+        return { blob: toWav([pcm], rate), open: shape(pcm, rate) };
       } catch { return { blob, open: null }; }
     })();
     c.catch(() => clips.delete(key));

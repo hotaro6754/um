@@ -67,9 +67,9 @@ export async function transcribe(file: Blob, languageCode: string, mode: "codemi
   return joinNumbers(String(r.transcript ?? "").trim());
 }
 
-export async function speak(text: string, languageCode: string, speaker: string, pace = 1): Promise<Buffer> {
+export async function speak(text: string, languageCode: string, speaker: string, pace = 1, pitch = 0): Promise<Buffer> {
   const r = await post("/text-to-speech", {
-    text, language_code: languageCode, speaker, pace, model: "bulbul:v3", output_audio_codec: "mp3",
+    text, language_code: languageCode, speaker, pace, pitch, model: "bulbul:v4-flash", output_audio_codec: "mp3", speech_sample_rate: 24000,
   });
   return Buffer.from(r.audios.join(""), "base64");
 }
