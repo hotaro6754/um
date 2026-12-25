@@ -175,7 +175,7 @@ npm run build && npm start     # http://localhost:3000
 The microphone needs `localhost` or `https`. The front page is at `/` and the app is at `/talk`. On a laptop the app is drawn inside a phone.
 
 ```bash
-npm test                       # 46 tests, no key needed
+npm test                       # 49 tests, no key needed
 npm run typecheck
 ```
 
