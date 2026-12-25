@@ -200,6 +200,11 @@ h1, h2 { font-weight: 500; letter-spacing: -.045em; line-height: .95; text-wrap:
 /* words go before the body under them moves */
 ::view-transition-old(explain):only-child, ::view-transition-old(explain-more):only-child, ::view-transition-old(defend):only-child, ::view-transition-old(defend-more):only-child, ::view-transition-old(say):only-child, ::view-transition-old(say-more):only-child, ::view-transition-old(hint):only-child { animation: none; opacity: 0; }
 @keyframes leave { to { opacity: 0; transform: translateY(12%); } }
+/* a character walks off the way they came, never see-through */
+::view-transition-old(um):only-child, ::view-transition-old(bun):only-child, ::view-transition-old(examiner):only-child, ::view-transition-old(sheet):only-child { animation: off .3s cubic-bezier(.5, 0, .9, .5) both; }
+@keyframes off { to { transform: translateY(190%); } }
+/* the same body in two poses: swap quickly, so nobody is seen twice */
+::view-transition-old(um), ::view-transition-new(um), ::view-transition-old(bun), ::view-transition-new(bun), ::view-transition-old(examiner), ::view-transition-new(examiner), ::view-transition-old(go), ::view-transition-new(go) { animation-duration: .16s; }
 ::view-transition-old(root):only-child, ::view-transition-old(root) { animation: none; }
 ::view-transition-new(root), ::view-transition-new(root):only-child { animation: iris .62s var(--out) both; }
 ::view-transition-old(um), ::view-transition-new(um), ::view-transition-old(bun), ::view-transition-new(bun), ::view-transition-old(examiner), ::view-transition-new(examiner) { height: 100%; width: 100%; object-fit: cover; object-position: 50% 0; }

@@ -221,6 +221,7 @@ function Done({ c, missed, home, again, exam, gone, play }: { c: Chat; missed: P
         </section>
         <button onClick={again} style={{ minHeight: 50, marginTop: 10, fontWeight: 600, textDecoration: "underline", textUnderlineOffset: 4 }}>Say it better</button>
       </div>
+      <div className="veil" style={{ background: "linear-gradient(transparent, var(--paper) 34%)" }} />
       {exam ? <Go onClick={exam}>Now face the examiner</Go> : <Go onClick={home} icon={<Home />}>Done</Go>}
     </>
   );
