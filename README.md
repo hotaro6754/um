@@ -47,6 +47,23 @@ So Um has one rule: **it never answers for you before you have tried.** You alwa
 
 <br>
 
+## Um remembers
+
+<img src="docs/remembers.webp" width="100%" alt="Three screens. Home says 2 ums came back. Then Um shows the student's own Telugu and English words and asks for them in English. Then yesterday's words stand above today's English sentence.">
+
+<p align="center"><sub>An example. The student is made up.</sub></p>
+
+Saying a line right after you hear it proves little. So whatever did not come out in English waits, and Um asks for it **on another day**.
+
+* He shows **your own words** from that day, in your language. No English on the screen.
+* You say it out loud and he checks it. There is no "I knew this" button to tap.
+* It came out: that um is gone. It did not: he gives you the line, you say it once with help, and it comes back the next day.
+* Not sure is not a no. You get one more go first.
+
+At most four at a time. [`remember`](lib/remember.ts) decides what comes back and when, with no model involved.
+
+<br>
+
 ## Bring your notes
 
 A PDF, a scan, or photos of your notes. A few seconds later you see the ideas in it, each with **the page it came from**, and the examiner asks about them.
@@ -131,6 +148,8 @@ A wrapper sends your words to a model and shows you its reply. Here the models n
 | People who teach drift into *telling* what they know instead of *building* it, even when trained not to. [Roscoe and Chi, 2007](https://education.asu.edu/sites/default/files/lcl/rod_chi_rer_07_3.pdf) | Bun asks *why*, asks for an example, and stops you at a hard word |
 | With 40 beginners, an AI learner that asked questions brought out far more real knowledge, effect size 0.71. It did not clearly improve how people judged their own teaching. [Jin and others, CHI 2024](https://arxiv.org/abs/2309.14534) | Bun knows **only** what you told him. At the end he shows what worked and a better order, since questions alone were not enough |
 | Being tested helps on new questions too, d = 0.40 over 122 experiments. The gain shrinks a lot without the right conditions. [Pan and Rickard, 2018](https://sc-pan.github.io/pdf/PR_2018.pdf) | You say it from memory, come back to it later with no help, and face questions you did not prepare |
+| 116 Japanese learners of English practised speaking in four sessions, one day or one week apart. Both groups had similar gains 7 and 28 days later. [Kakitani and Kormos, 2024](https://doi.org/10.1017/S0272263124000251) | What got stuck comes back **on another day**, and a daily gap is enough |
+| 72 university students planned a talk together, then gave it alone in English. Those who planned in mixed languages had more ideas. Those who planned in English paused less mid-sentence. [Luo and Sun, 2025](https://doi.org/10.1177/13621688241307029) | First mixed, to get the ideas out. **Then only English**, to get it flowing |
 | 32 learners of English gave the same talk six times. Their speed improved most over the first three. [Lambert, Kormos and Minn, 2017](https://doi.org/10.1017/S0272263116000085) | Um asks for the whole thing **three times at most**: mixed, in English, and once more only if you mixed. After that you practise single ideas |
 | Second-language speakers pause more, and longer, in the middle of a thought. [Huensch, 2023](https://doi.org/10.1017/S0272263123000323) | It waits for you. A pause halfway through a sentence is not the end of your turn |
 | In one group of Indian school students, 78% felt anxious speaking English, and named fear of mistakes. [Shashidhara and others, 2026](https://arxiv.org/abs/2601.19304) | No score out of 100. **Nothing here grades your accent, grammar or confidence.** Only: did the idea arrive? |
@@ -177,7 +196,7 @@ npm run build && npm start     # http://localhost:3000
 The microphone needs `localhost` or `https`. The front page is at `/` and the app is at `/talk`. On a laptop the app is drawn inside a phone.
 
 ```bash
-npm test                       # 49 tests, no key needed
+npm test                       # 56 tests, no key needed
 npm run typecheck
 ```
 
