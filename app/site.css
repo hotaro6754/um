@@ -198,3 +198,4 @@
   .sky { background: var(--blue); } .sun { left: 50%; top: 66%; scale: 1.9; }
 }
 @media (min-width: 900px) and (min-height: 600px) { .mark { width: 62px; height: 62px; border-radius: 18px; } }
+.watch { margin-top: 18px; font-size: 17px; } .watch a { display: inline-flex; align-items: center; min-height: 48px; color: inherit; text-underline-offset: 4px; }

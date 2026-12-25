@@ -9,10 +9,12 @@ import { chatOf, ideasOut, saidOut, topics, turnOf } from "@/lib/topic";
 import type { LangCode, Line, Point, Session, State, Take, TakeKind, Verdicts, Word } from "@/lib/types";
 import { noise, setQuiet, poke, type Who } from "@/lib/noise";
 import { umsOf, waiting } from "@/lib/remember";
+import { without } from "@/lib/words";
 import { Go, Letters, Own, at, colours, newId, patch, type Change, type Go as Goto, type P, type View } from "@/components/kit";
 import { Swaps, TalkScreen } from "@/components/talk";
 import { Ears, Explain } from "./bun";
 import { Remember } from "./remember";
+import { Show } from "./show";
 import { Bring, ReportScreen, Viva } from "./viva";
 
 /* ---------- Onboarding ---------- */
@@ -23,7 +25,10 @@ function Intro({ step, go }: { step: 0 | 1 | 2; go: Goto }) {
     onPointerDown: (e: React.PointerEvent) => { x0.current = e.clientX; },
     onPointerUp: (e: React.PointerEvent) => { const d = e.clientX - x0.current; if (d < -60) next(); else if (d > 60 && step) history.back(); },
   };
-  const dots = <div className="dots" aria-label={`Page ${step + 1} of 3`}>{[0, 1, 2].map((i) => <i key={i} className={i === step ? "on" : ""} />)}</div>;
+  const dots = <>
+    <div className="dots" aria-label={`Page ${step + 1} of 3`}>{[0, 1, 2].map((i) => <i key={i} className={i === step ? "on" : ""} />)}</div>
+    <button className="link abs" onClick={() => go({ name: "show" })} style={{ zIndex: 6, right: 22, top: "calc(max(20px, env(safe-area-inset-top)) - 14px)", padding: "0 4px" }}>Show me first</button>
+  </>;
   if (step === 0) return (
     <main className="s" style={{ ...colours("green", "milk"), touchAction: "pan-y" }} {...swipe}>
       {dots}
@@ -153,15 +158,17 @@ function Talk({ s, kind, idea, go, change }: P & { s: Session; kind: TakeKind; i
   const cur = s.points.find((p) => p.id === idea) ?? s.points.find((p) => stuck(s).includes(p.id)), own = lang(s.lang).english;
   const [slip, setSlip] = useState<Word[] | null>(null);
   const onTake = useCallback(async (_: Blob, heard: string) => {
-    const { english, slipped } = splitEnglish(heard), again = kind === "english" && slipped.length > 0 && !slip;
-    const [{ verdicts }, help] = await Promise.all([
-      english ? post<{ verdicts: Verdicts }>("/api/check", { points: s.points, question: s.question, text: english }) : { verdicts: {} as Verdicts },
-      again ? post<{ words: Word[] }>("/api/help", { lang: s.lang, mixed: heard }).catch(() => ({ words: [] })) : null,
+    const { english, slipped } = splitEnglish(heard), first = kind === "english" && !slip;
+    const [{ verdicts, words = [] }, help] = await Promise.all([
+      english ? post<{ verdicts: Verdicts; words?: Word[] }>("/api/check", { points: s.points, question: s.question, text: english, lang: s.lang }) : { verdicts: {} as Verdicts, words: [] as Word[] },
+      first && slipped.length ? post<{ words: Word[] }>("/api/help", { lang: s.lang, mixed: heard }).catch(() => ({ words: [] })) : null,
     ]);
+    // Their own language counts whichever letters it was written down in.
+    const all = [...slipped, ...words.map((w) => w.own)];
     // The first try is kept even when they start again, so nothing they already said is lost.
-    const take: Take = { kind: slip ? "retry" : kind, text: english, at: Date.now(), verdicts, ...(slipped.length && { slipped }) };
+    const take: Take = { kind: slip ? "retry" : kind, text: without(english, words.map((w) => w.own)), at: Date.now(), verdicts, ...(all.length && { slipped: all }) };
     change(patch(s.id, (x) => ({ ...x, takes: [...x.takes, take] })));
-    if (help) { setSlip(help.words); return; } // Even with no words to give, they still get to start again.
+    if (first && all.length) { setSlip([...(help?.words ?? []), ...words].slice(0, 4)); return; } // Even with no words to give, they still get to start again.
     go({ name: "story", id: s.id }, true);
   }, [s, kind, slip, change, go]);
   const back = () => go({ name: takeOf(s, "english") ? "story" : "know", id: s.id }, true);
@@ -303,6 +310,7 @@ function Stories({ state, go }: P) {
           </button>); })}
         {state.reports.map((r) => <button key={r.id} className="row" onClick={() => go({ name: "report", report: r.id })}><span><b>{r.title}</b><br />Your document, {r.pages} {r.pages === 1 ? "page" : "pages"}</span><Arrow /></button>)}
         {empty && <p style={{ fontSize: 20 }}>Nothing here yet. Go back and tell Um your first one.</p>}
+        <button className="row" onClick={() => go({ name: "show" })}><span>See how it works</span><Arrow /></button>
         <button className="row" style={{ borderBottom: "2px solid", marginTop: 0 }} onClick={() => go({ name: "setup" })}><span>Name, language and sounds</span><Arrow /></button>
       </div>
       <div className="top"><button className="round" aria-label="Home" onClick={() => go({ name: "home" })} style={{ background: "var(--blue)" }}><Back /></button></div>
@@ -337,6 +345,7 @@ function Pick({ state, go }: P) {
 function Screen({ view, ...p }: P & { view: View }) {
   const s = "id" in view ? p.state.sessions.find((x) => x.id === view.id) : undefined;
   if (view.name === "intro") return <Intro step={view.step} go={p.go} />;
+  if (view.name === "show") return <Show go={p.go} ready={!!p.state.profile} />;
   if (view.name === "setup" || !p.state.profile) return <Setup {...p} />;
   if (view.name === "stories") return <Stories {...p} />;
   if (view.name === "pick") return <Pick {...p} />;
@@ -397,11 +406,11 @@ export default function App() {
   useEffect(() => {
     const s = load();
     // Opening the app always starts at home, never in the middle of something. Unfinished work waits there.
-    const first: View = s.profile ? { name: "home" } : { name: "intro", step: 0 };
+    const first: View = location.hash === "#show" ? { name: "show" } : s.profile ? { name: "home" } : { name: "intro", step: 0 };
     setState(s);
     setQuiet(!!s.quiet);
     // Keep what Next stored here. Without it, coming back to this entry reloads the whole page.
-    history.replaceState({ ...history.state, view: first }, "");
+    history.replaceState({ ...history.state, view: first }, "", location.pathname);
     setLayers([{ key: ++count.current, view: first }]);
     const back = (e: PopStateEvent) => e.state?.view && show(e.state.view);
     let touched = 0;

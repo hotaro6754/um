@@ -4,7 +4,7 @@ import { Arrow, u } from "@/components/faces";
 import type { Chat, Part, Session, State, TakeKind, Viva } from "@/lib/types";
 
 export type View =
-  | { name: "intro"; step: 0 | 1 | 2 } | { name: "setup" } | { name: "home" } | { name: "stories" }
+  | { name: "intro"; step: 0 | 1 | 2 } | { name: "setup" } | { name: "show" } | { name: "home" } | { name: "stories" }
   | { name: "tell"; id?: string } | { name: "know" | "story"; id: string } | { name: "talk"; id: string; kind: TakeKind; idea?: string }
   | { name: "remember"; /** Only this topic. */ id?: string; /** Before the day has come, as practice. */ now?: boolean }
   | { name: "ears" } | { name: "bun"; id?: string; from?: string }
