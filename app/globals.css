@@ -179,7 +179,7 @@ h1 .ind, h2 .ind { line-height: 1.24; font-weight: 600; }
 .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; color: var(--ink); border-radius: 44px 44px 0 0; padding: 26px 24px 120px; }
 
 /* Home: three of them, waiting for you */
-.hang { position: absolute; display: block; text-align: left; transition: scale .3s var(--spring); transform-origin: 50% 80%; }
+.hang { pointer-events: auto; position: absolute; display: block; text-align: left; transition: scale .3s var(--spring); transform-origin: 50% 80%; }
 .hang:active { scale: 1.05 .93; }
 .hang h2 { position: absolute; font-size: calc(var(--u) * 27); font-weight: 600; line-height: 1; letter-spacing: -.045em; }
 .hang p { position: absolute; font-size: max(15px, calc(var(--u) * 15.5)); line-height: 1.15; letter-spacing: -.015em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
@@ -244,3 +244,10 @@ h1 .ind, h2 .ind { line-height: 1.24; font-weight: 600; }
 .reading .pupil { animation: read 1.5s steps(6) infinite; }
 @keyframes read { from { transform: translate(-13px, 12px); } to { transform: translate(13px, 12px); } }
 
+
+/* An um that came back shakes until someone deals with it, and flies off when they do. */
+.wiggle { animation: wiggle 2.8s 1s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes wiggle { 0%, 70%, 100% { transform: none; } 76% { transform: rotate(-7deg) translateY(-3px); } 84% { transform: rotate(6deg); } 92% { transform: rotate(-3deg); } }
+.flee { animation: flee 1.1s .5s var(--out) both; }
+@keyframes flee { 0% { transform: none; } 18% { transform: scale(1.14, .7); } 50% { transform: translate(70%, -120%) rotate(-24deg); opacity: 1; } 100% { transform: translate(260%, -60%) rotate(80deg); opacity: 0; } }
+.arrives { animation: word .5s 1s var(--out) both; }

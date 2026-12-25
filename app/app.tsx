@@ -1,17 +1,18 @@
 "use client";
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
-import { Arrow, Back, BigMouth, Bun, Bye, Cast, Check, Cross, Home as HomeIcon, Listening, Mic, Pages, Peeking, Pleased, PlugFace, Pushing, Sheet, Sound, Spitting, Strict, Whispering, Worried, u } from "@/components/faces";
+import { Arrow, Back, Bun, Bye, Cast, Cross, Listening, Mic, Pages, PlugFace, Pushing, Sheet, Spitting, Strict, Whispering, Worried, u } from "@/components/faces";
 import { EMPTY, forget, load, post, save, speak, wake } from "@/lib/client";
 import { LANGUAGES, lang, mix, phrases } from "@/lib/languages";
-import { gained, known, retestDue, saidInEnglish, saidNow, splitEnglish, stuck, takeOf } from "@/lib/logic";
+import { gained, known, saidInEnglish, saidNow, splitEnglish, stuck, takeOf } from "@/lib/logic";
 import { chatOf, ideasOut, saidOut, topics, turnOf } from "@/lib/topic";
 import type { LangCode, Line, Point, Session, State, Take, TakeKind, Verdicts, Word } from "@/lib/types";
 import { noise, setQuiet, poke, type Who } from "@/lib/noise";
-import { useLine, useTake } from "@/lib/useTake";
-import { listenFor } from "@/lib/words";
-import { Go, Letters, Own, Said, at, colours, fit, newId, patch, type Change, type Go as Goto, type P, type View } from "@/components/kit";
+import { umsOf, waiting } from "@/lib/remember";
+import { Go, Letters, Own, at, colours, newId, patch, type Change, type Go as Goto, type P, type View } from "@/components/kit";
+import { Swaps, TalkScreen } from "@/components/talk";
 import { Ears, Explain } from "./bun";
+import { Remember } from "./remember";
 import { Bring, ReportScreen, Viva } from "./viva";
 
 /* ---------- Onboarding ---------- */
@@ -95,32 +96,6 @@ function Setup({ state, go, change }: P) {
 }
 
 /* ---------- Talking ---------- */
-function TalkScreen({ title, hint, note, line, voice, hears, onTake, back }: { title: string; hint: string; note?: ReactNode; line: string; voice: { lang?: LangCode }; hears: LangCode; onTake: (wav: Blob, text: string) => Promise<void>; back: () => void }) {
-  const t = useTake(onTake, { who: "um", lang: hears, words: listenFor() });
-  useLine(t, line, { ...voice, then: "listen" });
-  return (
-    <main ref={t.box} {...t.mood} className={`s talk ${t.phase === "chewing" ? "chew" : ""}`} style={colours("ink", "milk")}>
-      <div className="top" style={{ right: 16 }}>
-        <button className="round" aria-label="Back" onClick={back}><Back /></button>
-        {t.phase === "idle" && <button className="round" aria-label="Hear Um again" onClick={() => void t.say(line, { ...voice, then: "listen" })}><Sound /></button>}
-      </div>
-      <h1 className="abs" style={{ left: 34, right: 34, top: u(30), height: u(92), display: "grid", placeItems: "center", textAlign: "center", fontSize: title.length > 52 ? "max(20px, calc(var(--u) * 24))" : u(30), lineHeight: 1.04, letterSpacing: "-.035em" }}><span style={{ maxWidth: u(270) }}>{title}</span></h1>
-      <Cast body="talk" face={<BigMouth />} className="body" style={at(-80, 122)} />
-      <div className="abs hint" style={{ ...at(62, 356), width: u(266), height: u(150), display: "grid", placeItems: "center", textAlign: "center", color: "var(--milk)", fontSize: "max(17px, calc(var(--u) * 21))", letterSpacing: "-.025em", lineHeight: 1.18 }} aria-live="polite">
-        {t.phase === "idle" && (note ?? <p><Said text={hint} /></p>)}
-        {t.phase === "on" && <div style={{ color: "var(--yellow)" }}>
-          <div className="bars" aria-hidden="true">{Array.from({ length: 19 }, (_, i) => <i key={i} />)}</div>
-          <p style={{ color: "var(--milk)", marginTop: 10 }}>{t.waiting ? "Go on, or tap to finish" : t.heard ? <><span data-clock>0:00</span> of 1:00</> : "Take your time"}</p>
-        </div>}
-        {t.phase === "error" && <div><p style={{ fontSize: 18 }}>{t.error}</p>{t.again && <button onClick={t.again} style={{ marginTop: 10, padding: "10px 20px", borderRadius: 30, background: "var(--yellow)", color: "var(--ink)", fontWeight: 600 }}>Send it again</button>}</div>}
-      </div>
-      {t.phase !== "chewing"
-        ? <button className={`mic abs ${t.phase === "idle" ? "wait" : ""}`} style={at(151, 596)} onClick={t.tap} disabled={t.asking} aria-label={t.phase === "on" ? "Stop recording" : "Start recording"}>{t.phase === "on" ? <i /> : <Mic size={34} />}</button>
-        : <p className="abs" role="status" style={{ left: 0, right: 0, top: u(520), textAlign: "center", color: "var(--ink)", fontSize: u(30), fontWeight: 600, letterSpacing: "-.04em" }}>Chewing on it</p>}
-    </main>
-  );
-}
-
 /** Say it once, in any order. Um hands back the ideas that were in it. With an id, this adds to what he already has. */
 function Tell({ state, go, change, id }: P & { id?: string }) {
   const code = state.profile!.lang, s = state.sessions.find((x) => x.id === id);
@@ -132,7 +107,7 @@ function Tell({ state, go, change, id }: P & { id?: string }) {
       ...(s ?? { id: newId(), createdAt: Date.now(), lang: code, topic: "talk", lines: {} }), title: s?.title ?? (r.title || "My topic"), field: r.field, ask: r.ask,
       question: s?.question ?? `Tell me about ${r.title || "your topic"}.`, points: r.points,
       // New ideas make an old English practice out of date, so it starts again.
-      takes: takes.filter((t) => t.kind === "own"), ...(s && { lines: {} }),
+      takes: takes.filter((t) => t.kind === "own"), ...(s && { lines: {}, recalls: [] }),
     };
     change((st) => ({ ...st, sessions: [next, ...st.sessions.filter((x) => x.id !== next.id)] }));
     go({ name: "know", id: next.id }, true);
@@ -170,9 +145,6 @@ function Know({ s, state, go, change }: P & { s: Session }) {
   );
 }
 
-/** The words that were in the way, and the English for each. */
-const Swaps = ({ list }: { list: Word[] }) => <ul className="swaps">{list.map((w) => <li key={w.own}><Own>{w.own}</Own><Arrow /><b>{w.en}</b></li>)}</ul>;
-
 /**
  * The same ideas, only in English. If their own language slips in, Um stops there once, gives the English for
  * exactly those words, and they start again. A second slip is not stopped: it becomes an um on the next screen.
@@ -199,8 +171,7 @@ function Talk({ s, kind, idea, go, change }: P & { s: Session; kind: TakeKind; i
     const l = s.lines[cur.id];
     return <TalkScreen {...talk} title={l?.en ?? "Say it in English"} hint="Say this one idea. Your own way is fine." note={l?.words?.length ? <Swaps list={l.words} /> : undefined} line="Your turn." />;
   }
-  const hint = kind === "retest" ? "No help today. Just you." : "Broken English is fine. Where you get stuck, I’ll give you the words after.";
-  return <TalkScreen {...talk} title={kind === "retest" ? s.question : "The same ideas. Now only in English."} hint={hint} line={kind === "retest" ? hint : "Now tell me the same thing, only in English."} />;
+  return <TalkScreen {...talk} title="The same ideas. Now only in English." hint="Broken English is fine. Where you get stuck, I’ll give you the words after." line="Now tell me the same thing, only in English." />;
 }
 
 /* ---------- The story, with ums where words are missing ---------- */
@@ -230,6 +201,7 @@ function Story({ s, state, go, change }: P & { s: Session }) {
   const drop = () => change(patch(s.id, (x) => ({ ...x, points: x.points.filter((p) => p.id !== cur!.id) })));
   const unread = s.points.filter((p) => !knows.has(p.id) && !out.has(p.id)).length;
   const begin = takeOf(s, "english")?.verdicts ?? {}, first = s.points.filter((p) => begin[p.id] === "said").length;
+  const ums = umsOf(s).filter((x) => !x.gone);
   const chat = chatOf(state, s), nextUp: View = chat ? { name: "viva", from: s.id, chat: chat.id } : { name: "bun", from: s.id };
   return (
     <main className="s" style={colours("paper")}>
@@ -252,6 +224,7 @@ function Story({ s, state, go, change }: P & { s: Session }) {
           })}
         </p>
         {unread > 0 && <p style={{ marginTop: 14 }} className="soft">I didn’t hear the grey lines.</p>}
+        {!left.length && ums.length > 0 && <button className="row in" style={{ marginTop: 26, borderBottom: "2px solid" }} onClick={() => go({ name: "remember", id: s.id, now: true })}><span><span style={{ fontWeight: 650 }}>{ums.length === 1 ? "Your um comes back tomorrow." : `Your ${ums.length} ums come back tomorrow.`}</span><br />Can you say {ums.length === 1 ? "it" : "them"} now, with no help?</span><Arrow /></button>}
       </div>
       {cur ? (
         <section className="abs dark" style={{ left: 10, right: 10, bottom: "max(10px, env(safe-area-inset-bottom))", borderRadius: 44, padding: "24px 14px 14px" }}>
@@ -270,7 +243,7 @@ function Story({ s, state, go, change }: P & { s: Session }) {
       ) : (
         <>
           <Cast body="tiny" face={<Bye />} className="hop" style={{ right: 34, bottom: 102 }} />
-          <p className="abs" style={{ left: 26, bottom: 108, fontSize: 25, letterSpacing: "-.035em", lineHeight: 1.05 }}>{unread ? <>Read it twice.<br />Then tell me.</> : last.kind === "retest" ? <>A day later,<br />with no help.</> : first < s.points.length ? <>First try, {first} of {s.points.length}.<br />Now all of it.</> : <>That’s all of it.<br />In English.</>}</p>
+          <p className="abs" style={{ left: 26, bottom: 108, fontSize: 25, letterSpacing: "-.035em", lineHeight: 1.05 }}>{unread ? <>Read it twice.<br />Then tell me.</> : first < s.points.length ? <>First try, {first} of {s.points.length}.<br />Now all of it.</> : <>That’s all of it.<br />In English.</>}</p>
           <Go onClick={() => go(nextUp)}>{chat ? "Face the examiner" : "Explain it to Bun"}</Go>
         </>
       )}
@@ -280,19 +253,23 @@ function Story({ s, state, go, change }: P & { s: Session }) {
 
 /* ---------- Home ---------- */
 function HomeScreen({ state, go }: P) {
-  const spoken = saidOut(state), n = spoken || ideasOut(state), big = n ? String(n) : "Hi", digits = big.length, turn = turnOf(state);
+  const old = waiting(state).length, spoken = saidOut(state), n = old || spoken || ideasOut(state), big = n ? String(n) : "Hi", digits = big.length, x = digits === 1 ? 160 : digits === 2 ? 220 : 262, turn = turnOf(state);
   const last = topics(state)[0], chat = last && state.chats.find((c) => c.id === last.chat);
   // They always ask what you want to talk about. Picking for you would be rude.
   const says = { um: state.profile!.lang === "en" ? "Messy, any subject" : "First mixed, then English", bun: chat?.review ? `He got it: ${chat.title}` : "He knows nothing yet", exam: "He reads everything first" };
   return (
     <main className="s" style={colours("paper")}>
-      <h1 className="sr">{n || "No"} ideas {spoken ? "said in English" : "out of your head"}. Who do you want to talk to?</h1>
-      <div aria-hidden="true">
+      <h1 className="sr">{old ? `${old} ${old === 1 ? "um" : "ums"} came back.` : `${n || "No"} ideas ${spoken ? "said in English" : "out of your head"}.`} Who do you want to talk to?</h1>
+      {/* What did not come out before is asked for first. It takes the place of the count, so nobody has to go looking for it. */}
+      {old > 0 && <button className="press abs" aria-label={`Say ${old === 1 ? "it" : "them"} now, with no help`} onClick={() => { noise("hello", "um"); go({ name: "remember" }); }} style={{ left: 0, right: 70, top: u(20), height: u(176), transition: "scale .25s var(--spring)" }}>
+        <span className="cast wiggle" aria-hidden="true" style={{ position: "absolute", left: u(x), top: u(28), width: u(112), height: u(41), backgroundImage: "url(/um/plug.webp)" }}><svg viewBox="0 0 112 41" fill="none"><PlugFace w={112} /></svg></span>
+      </button>}
+      <div aria-hidden="true" style={{ pointerEvents: "none" }}>
         <div className="abs fat drop" style={{ left: 18, top: u(30), fontSize: u(digits > 2 ? 140 : 190), letterSpacing: "-.02em" }}><Letters text={big} /></div>
-        <p className="abs" style={{ left: u(digits === 1 ? 160 : digits === 2 ? 220 : 262), top: u(n ? 104 : 126), fontSize: u(n ? 28 : 46), letterSpacing: "-.045em", lineHeight: 1 }}>{!n ? state.profile!.name : <>{n === 1 ? "idea" : "ideas"} {spoken ? <>said<br />in English</> : <>out of<br />your head</>}</>}</p>
+        <p className="abs" style={{ left: u(x), top: u(n ? 104 : 126), fontSize: u(n ? 28 : 46), letterSpacing: "-.045em", lineHeight: 1 }}>{old ? <>{old === 1 ? "um" : "ums"} came back.<br /><span style={{ display: "inline-flex", alignItems: "center", gap: 6, borderBottom: "2.5px solid" }}>Say {old === 1 ? "it" : "them"} now<Arrow /></span></> : !n ? state.profile!.name : <>{n === 1 ? "idea" : "ideas"} {spoken ? <>said<br />in English</> : <>out of<br />your head</>}</>}</p>
       </div>
       {/* They stand on the bottom edge, so tall phones get more sky. */}
-      <div className="abs" style={{ left: 0, right: 0, bottom: 0, height: u(780) }}>
+      <div className="abs" style={{ left: 0, right: 0, bottom: 0, height: u(780), pointerEvents: "none" }}>
       <button className="hang" onClick={() => { noise("hello", "professor"); go({ name: "pick" }); }} style={{ ...at(174, 214), width: u(238), height: u(490) }}>
         <span className="arrive abs" style={{ inset: 0, "--i": 0 } as CSSProperties}><span className={`abs ${turn === "professor" ? "eager" : ""}`} style={{ inset: 0 }}><Cast body="examiner" face={<Strict />} scale={0.7} style={{ left: 0, top: 0 }} />
           <h2 style={{ left: u(74), top: u(212), color: "#fff" }}>Defend it</h2><p style={{ left: u(74), right: u(26), top: u(243), color: "#fff" }}>{says.exam}</p></span></span>
@@ -321,8 +298,8 @@ function Stories({ state, go }: P) {
         <h1 style={{ fontSize: u(61), marginBottom: 26 }}>Your topics</h1>
         {state.vivas.map((v) => <button key={v.id} className="row" onClick={() => go({ name: "viva", id: v.id })}><span><b>{v.title}</b><br />{v.result ? `Examiner: ${v.result.marks.filter((m) => m.level > 1).length} of ${v.result.marks.length} parts held up` : `Examiner: question ${v.turns.length} is waiting`}</span><Arrow /></button>)}
         {list.map((t) => { const s = state.sessions.find((x) => x.id === t.from); return (
-          <button key={t.from ?? t.chat} className="row" onClick={() => go(s ? (retestDue(s) ? { name: "talk", id: s.id, kind: "retest" } : { name: "know", id: s.id }) : { name: "bun", id: t.chat })}>
-            <span><b>{t.title}</b><br />{s && retestDue(s) ? "Try it in English again, no help" : s && takeOf(s, "english") ? `${saidInEnglish(s).size} of ${s.points.length} said in English` : t.said}</span><Arrow />
+          <button key={t.from ?? t.chat} className="row" onClick={() => go(s ? { name: "know", id: s.id } : { name: "bun", id: t.chat })}>
+            <span><b>{t.title}</b><br />{s && takeOf(s, "english") ? `${saidInEnglish(s).size} of ${s.points.length} said in English` : t.said}</span><Arrow />
           </button>); })}
         {state.reports.map((r) => <button key={r.id} className="row" onClick={() => go({ name: "report", report: r.id })}><span><b>{r.title}</b><br />Your document, {r.pages} {r.pages === 1 ? "page" : "pages"}</span><Arrow /></button>)}
         {empty && <p style={{ fontSize: 20 }}>Nothing here yet. Go back and tell Um your first one.</p>}
@@ -369,6 +346,7 @@ function Screen({ view, ...p }: P & { view: View }) {
   if (view.name === "viva") return <Viva key={view.id ?? view.from ?? view.chat ?? view.report} {...p} view={view} />;
   const report = view.name === "report" && p.state.reports.find((r) => r.id === view.report);
   if (report) return <ReportScreen {...p} report={report} />;
+  if (view.name === "remember") return <Remember key={view.id} {...p} id={view.id} now={view.now} />;
   if (view.name === "tell") return <Tell {...p} id={view.id} />;
   if (s) {
     if (view.name === "know") return <Know {...p} s={s} />;
