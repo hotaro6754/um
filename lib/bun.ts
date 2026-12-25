@@ -20,7 +20,7 @@ const PARTS = `"parts": the separate ideas in your friend's whole explanation, 2
 const partsOf = many(obj({ idea: must(), how: { type: "string", enum: ["clear", "thin", "lost"] }, why: must() }));
 const tidy = (l: Part[]) => l.map((p) => ({ idea: p.idea.trim().slice(0, 70), how: p.how, why: p.why.trim().slice(0, 160) })).filter((p) => p.idea).slice(0, 6);
 
-/** "So it makes the soil sour. But why?" becomes "But why?", so two questions are compared and not two whole lines. */
+/** "So the light bends. But why?" becomes "But why?", so two questions are compared and not two whole lines. */
 const onlyAsk = (line: string) => line.match(/[^.!?।]+[?？]\s*$/)?.[0].trim() ?? line;
 
 /** Bun takes the explanation apart, says what he got, and asks about the hole that matters most. */
@@ -96,7 +96,7 @@ Language of everything you write, except quotes: ${style(c.lang)}
 - ${PARTS}
 - good: 1 to 3 moments that made you understand. quote: 4 to 25 words copied exactly from a "Friend:" line. why: why it worked for you, at most 14 words.
 - lost: 0 to 3 places where someone new would get lost. idea: which part. why: what was missing there, and what to add, at most 18 words. Empty if nothing was.
-- plan: the order to tell it next time, 3 to 5 steps. Each step says the actual content from this topic, at most 14 words, like "First the hungry soil, then what urea does to it". Never general advice.
+- plan: the order to tell it next time, 3 to 5 steps. Each step says the actual content from this topic, at most 14 words, like "First why the list must be sorted, then how it is cut in half". Never general advice.
 - start: two or three sentences they could open with, built from their own best words and examples, easy to say aloud. Add no fact they did not say.
 Remember the language: ${style(c.lang)}`, { "The whole conversation": talk(c.turns) }, "review",
     obj({ parts: partsOf, good: list(obj({ quote: must(), why: must() })), lost: list(obj({ idea: must(), why: must() })), plan: many(must(5), 2), start: must(20) }), 3000, 40_000);

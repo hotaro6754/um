@@ -7,7 +7,7 @@ const SAME = 0.94;
 
 /**
  * The first question that nobody has asked yet, or "" if every one of them has been.
- * It compares meaning, not words, so "Too much urea?" and "ఎక్కువ urea వేస్తే?" are the same question.
+ * It compares meaning, not words, so "Too much heat?" and "ఎక్కువ heat ఇస్తే?" are the same question.
  */
 export async function unused(options: string[], asked: string[], strict = false): Promise<string> {
   const all = options.map((q) => q.trim().slice(0, 300)).filter(Boolean), real = all.filter((q) => /[?？]$/.test(q));

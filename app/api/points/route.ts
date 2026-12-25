@@ -29,7 +29,7 @@ List the separate ideas they gave, at most 8, in the order that tells it best. N
 For each idea:
 - own: the idea the way they would say it, tidied, 4 to 14 words. ${style(b.lang)}
 - en: the same idea as one short, simple spoken English sentence.
-title: the main subject itself in 1 to 4 plain English words, like a chapter heading: "Soil fertility", "Bus tracking app". Never "their", never the person or the place. field: the subject it belongs to, like agriculture, history or computer science.
+title: the main subject itself in 1 to 4 plain English words, like a chapter heading: "Photosynthesis", "Bus tracking app". Never "their", never the person or the place. field: the subject it belongs to, like biology, history or computer science.
 ask: the one part you would most like to hear more about, as a short friendly question of at most 14 words about something they only touched. Never call them brother, sister, sir or madam. ${style(b.lang)}`, { "What the student said": said }, "points", schema, 2500);
   let out = tidy(await ask());
   // The model sometimes stops early. If it found far less than was said, ask once more and keep the fuller one.

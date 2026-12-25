@@ -22,7 +22,7 @@ export const mix = (code: LangCode) => (code === "en" ? "English" : `${lang(code
 /** How to write in the student's language. One rule for every line the app makes up, so all three talk alike. */
 export const style = (code: LangCode) => code === "en"
   ? "Write in simple spoken English."
-  : `Write the way young people in India really speak ${lang(code).english}: ${lang(code).english} grammar and everyday words in ${lang(code).script} script, with every technical or common English word (like soil, nutrients, example, project, water, result) kept in English letters. Never use a bookish ${lang(code).english} word where people would say the English one. Never write ${lang(code).english} in English letters.`;
+  : `Write the way young people in India really speak ${lang(code).english}: ${lang(code).english} grammar and everyday words in ${lang(code).script} script, with every technical or common English word (like data, energy, example, project, water, result) kept in English letters. Never use a bookish ${lang(code).english} word where people would say the English one. Never write ${lang(code).english} in English letters.`;
 
 /** Lines that never change, so they are written once by hand. */
 type Phrases = { tell: string; bun: (title: string) => string; teach: string; got: string; lost: string };
