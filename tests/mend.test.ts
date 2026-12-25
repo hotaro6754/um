@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mend } from "../lib/mend.ts";
+import { free, mend } from "../lib/mend.ts";
 
 const shape = { required: ["question", "basis", "page"], properties: { question: { type: "string" }, basis: { type: "string" }, page: { type: "integer" } } };
 test("an answer that stopped just before its last number is still used", () => {
@@ -14,4 +14,10 @@ test("a whole answer is left alone, and one with words missing is not used", () 
   assert.equal(mend('{"question": "Why?"', shape), null);
   assert.equal(mend('{"question": "Why do pla', shape), null);
   assert.equal(mend("", shape), null);
+});
+
+const FORM = { type: "object", required: ["title", "parts", "depth"], properties: { title: { type: "string", minLength: 3, maxLength: 10 }, depth: { type: "integer" }, parts: { type: "array", minItems: 1, maxItems: 2, items: { type: "object", required: ["how"], properties: { how: { type: "string", enum: ["clear", "thin"] } } } } } };
+test("an answer written freely is checked here", () => {
+  assert.deepEqual(free('Here it is:\n```json\n{"title":"Rain formation","depth":"2","extra":1,"parts":[{"how":"clear"},{"how":"maybe"},{"how":"thin"}]}\n```', FORM), { title: "Rain forma", depth: 2, parts: [{ how: "clear" }] });
+  for (const bad of ["", "no idea", '{"title":"Rain"}', '{"title":"Rain","depth":1,"parts":[]}', '{"title":"R","depth":1,"parts":[{"how":"clear"}]}', '{"title":"Rain","depth":1,"parts":[{"how":']) assert.equal(free(bad, FORM), null, bad);
 });

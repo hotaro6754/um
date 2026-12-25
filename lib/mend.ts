@@ -18,3 +18,34 @@ export function mend<T>(content: string, shape: object): T | null {
   }
   return out;
 }
+
+type Form = { type?: string; properties?: Record<string, Form>; required?: string[]; items?: Form; enum?: string[]; minLength?: number; maxLength?: number; minItems?: number; maxItems?: number };
+/** Is this answer the right shape? What is too long is cut, and a missing or wrong part means no. */
+function fit(x: unknown, f: Form): unknown {
+  const no = undefined;
+  if (f.enum) return f.enum.includes(x as string) ? x : no;
+  if (f.type === "string") return typeof x === "string" && x.length >= (f.minLength ?? 0) ? x.slice(0, f.maxLength ?? 2000) : no;
+  if (f.type === "integer" || f.type === "number") return Number.isFinite(Number(x)) && x !== null && x !== "" ? Number(x) : no;
+  if (f.type === "boolean") return typeof x === "boolean" ? x : no;
+  if (f.type === "array") {
+    if (!Array.isArray(x)) return no;
+    const all = x.slice(0, f.maxItems ?? 50).map((v) => fit(v, f.items ?? {})).filter((v) => v !== no);
+    return all.length >= (f.minItems ?? 0) ? all : no;
+  }
+  if (f.type === "object") {
+    if (!x || typeof x !== "object" || Array.isArray(x)) return no;
+    const out: Record<string, unknown> = {};
+    for (const [k, form] of Object.entries(f.properties ?? {})) {
+      const v = fit((x as Record<string, unknown>)[k], form);
+      if (v !== no) out[k] = v; else if (f.required?.includes(k)) return no;
+    }
+    return out;
+  }
+  return x;
+}
+/** An answer written without the strict form: find the object in it and check it here. */
+export function free<T>(content: string, shape: object): T | null {
+  const a = content.indexOf("{"), b = content.lastIndexOf("}");
+  if (a < 0 || b < a) return null;
+  try { return (fit(JSON.parse(content.slice(a, b + 1)), shape as Form) as T) ?? null; } catch { return null; }
+}
