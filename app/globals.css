@@ -1,0 +1,196 @@
+@font-face { font-family: Fat; src: url(/fat.woff2) format("woff2"); font-display: block; }
+@font-face { font-family: Text; src: url(/text.woff2) format("woff2"); font-weight: 300 800; font-display: swap; }
+
+:root {
+  --ink: #17110f; --paper: #ffffff; --milk: #fff6e6; --pink: #ff6a86; --red: #c3123f; --tongue: #e8365d;
+  --green: #0e4d3d; --yellow: #ffd23f; --blue: #8ea6ff;
+  --W: 100vw; --H: 100svh;
+  /* One unit. Every picture and headline scales from it, so tall and short phones keep the same composition. */
+  --u: min(calc(var(--W) / 390), calc(var(--H) / 780), 1.12px);
+  --spring: cubic-bezier(.3, 1.5, .5, 1); --out: cubic-bezier(.2, .8, .2, 1);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; background: var(--ink); overscroll-behavior: none; }
+body { font: 500 max(16px, calc(var(--u) * 17)) / 1.35 Text, system-ui, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+button, input { font: inherit; color: inherit; background: none; border: 0; }
+button { cursor: pointer; touch-action: manipulation; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+.wall { display: none; }
+.phone { position: fixed; inset: 0; overflow: hidden; }
+
+@media (min-width: 700px) {
+  :root { --W: 390px; --H: min(844px, calc(100svh - 48px)); }
+  body { background: var(--blue); }
+  .wall { display: block; position: fixed; inset: 0; overflow: hidden; color: #7189f0; font: 400 min(62vw, 90vh)/.8 Fat; }
+  .wall span { position: absolute; white-space: nowrap; left: -4vw; top: -8vh; }
+  .wall span + span { left: -26vw; top: 52vh; }
+  .phone { inset: 50% auto auto 50%; width: var(--W); height: var(--H); translate: -50% -50%; border-radius: 52px; box-shadow: 0 0 0 11px #0c0a0a, 0 0 0 13px #6d6a68, 0 60px 70px -20px #0008; }
+}
+
+/* Screens */
+.s { position: absolute; inset: 0; overflow: hidden; background: var(--bg); color: var(--fg); }
+.s.enter { animation: iris .62s var(--out) both; }
+@keyframes iris { from { clip-path: circle(0 at var(--x, 50%) var(--y, 90%)); } to { clip-path: circle(150% at var(--x, 50%) var(--y, 90%)); } }
+.abs { position: absolute; }
+.fat { font-family: Fat; font-weight: 400; line-height: .8; white-space: nowrap; }
+h1, h2 { font-weight: 500; letter-spacing: -.045em; line-height: .95; text-wrap: balance; }
+.soft { opacity: .74; }
+.scroll { overflow-y: auto; scrollbar-width: none; }
+
+.go { position: absolute; z-index: 5; left: 22px; right: 22px; bottom: max(22px, env(safe-area-inset-bottom)); min-height: 64px; border-radius: 34px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 24px 0 28px; font-size: 20px; font-weight: 550; letter-spacing: -.01em; text-align: left; transition: scale .25s var(--spring); }
+.go:active, .card:active, .press:active { scale: .97; }
+.go:disabled { background: color-mix(in srgb, var(--ink) 68%, var(--bg)) !important; color: var(--milk); }
+.dark { background: var(--ink); color: var(--milk); }
+.round { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.dots { position: absolute; left: 28px; top: calc(max(20px, env(safe-area-inset-top)) + 6px); display: flex; gap: 6px; }
+.dots i { width: 8px; height: 8px; border-radius: 9px; background: currentColor; opacity: .3; }
+.dots .on { width: 28px; opacity: 1; }
+.top { position: absolute; z-index: 6; left: 16px; right: 24px; top: max(12px, env(safe-area-inset-top)); height: 48px; display: flex; align-items: center; justify-content: space-between; font-weight: 600; }
+
+/* The cast */
+.cast { position: absolute; background-size: 100% 100%; }
+.cast svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.pupil { transform: translate(calc(var(--gx, 0) * var(--r) * .26px), calc(var(--gy, 0) * var(--r) * .26px)); transition: transform .18s var(--out); }
+.lids { transform-box: fill-box; transform-origin: center; animation: blink 5.2s infinite; }
+@keyframes blink { 0%, 95%, 100% { transform: scaleY(1); } 97.5% { transform: scaleY(.06); } }
+.rise { animation: rise .8s .12s var(--spring) both; }
+@keyframes rise { from { transform: translateY(70%); } }
+.breathe { animation: breathe 3.6s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes breathe { 50% { transform: scale(1.012, .985); } }
+.drop > span { display: inline-block; animation: drop .6s calc(.1s + var(--i) * .05s) var(--spring) both; rotate: var(--rot, 0deg); translate: 0 calc(var(--dy, 0) * var(--u)); }
+@keyframes drop { from { transform: translateY(-60%) scale(.6); opacity: 0; } }
+.shove { animation: shove 1.9s .9s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes shove { 0%, 100% { transform: none; } 45% { transform: scale(1.04, .93); } 60% { transform: scale(.98, 1.05) translateY(-2%); } }
+.hop { animation: hop 2.2s 1s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes hop { 0%, 60%, 100% { transform: none; } 70% { transform: scale(1.06, .9); } 82% { transform: translateY(-14%) scale(.96, 1.05); } }
+
+/* Talking */
+.talk .body { transform: scale(calc(1 + var(--l, 0) * .015), calc(1 + var(--l, 0) * .03)); transform-origin: 50% 0; transition: transform .1s linear; }
+.jaw { transform-origin: 275px 200px; transition: transform .35s var(--out); }
+.chew .jaw { animation: chew .62s ease-in-out infinite; }
+@keyframes chew { 0%, 100% { transform: scaleY(.14); } 50% { transform: scaleY(.3) scaleX(.95); } }
+.bars { display: flex; align-items: center; justify-content: center; gap: 5px; height: 64px; }
+.bars i { width: 6px; height: 60px; border-radius: 6px; background: currentColor; transform: scaleY(.1); transition: transform .09s linear; }
+.mic { width: calc(var(--u) * 88); height: calc(var(--u) * 88); border-radius: 50%; background: #fff; color: var(--ink); display: grid; place-items: center; transition: scale .25s var(--spring), opacity .2s; }
+.mic:active { scale: .92; }
+.mic i { width: 28px; height: 28px; border-radius: 7px; background: currentColor; }
+.mic.wait { animation: nudge 2.4s 1s infinite; }
+@keyframes nudge { 0%, 70%, 100% { scale: 1; } 80% { scale: 1.09; } 88% { scale: .97; } }
+
+/* Ums sitting in a sentence */
+.plug { display: inline-block; position: relative; vertical-align: -.12em; height: 1em; margin: 0 .06em; border-radius: 12px; animation: pop .5s calc(.3s + var(--i, 0) * .12s) var(--spring) both; }
+.plug::after { content: ""; position: absolute; inset: -6px 0; }
+.plug[aria-pressed=true] { box-shadow: 0 0 0 5px var(--yellow); background: var(--yellow); }
+@keyframes pop { from { transform: scale(0); } }
+.fresh { background: linear-gradient(var(--yellow), var(--yellow)) 0 85% / 0 .5em no-repeat; animation: mark .7s .7s var(--out) forwards; }
+@keyframes mark { to { background-size: 100% .5em; } }
+
+.card { position: absolute; left: 10px; right: 10px; border-radius: 40px; overflow: hidden; text-align: left; transition: scale .25s var(--spring), translate .4s var(--out); }
+.card h2 { font-size: 27px; font-weight: 550; line-height: 1.02; letter-spacing: -.04em; }
+.nav { position: absolute; z-index: 9; left: 50%; translate: -50% 0; bottom: max(18px, env(safe-area-inset-bottom)); width: 208px; height: 68px; border-radius: 36px; background: var(--ink); color: var(--milk); display: flex; align-items: center; justify-content: space-between; padding: 0 8px; }
+.nav button { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; }
+.nav [aria-current] { background: var(--pink); color: var(--ink); }
+.row { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 14px; text-align: left; padding: 17px 0; border-top: 2px solid currentColor; }
+.row b { font-size: 27px; font-weight: 500; letter-spacing: -.04em; line-height: 1.05; }
+.tick { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; border-radius: 30px; padding: 10px 12px 10px 22px; text-align: left; font-size: 19px; font-weight: 550; letter-spacing: -.015em; line-height: 1.15; background: #fff; transition: background .2s, color .2s, scale .25s var(--spring); }
+.tick span:first-child { flex: 1; }
+.tick .round { width: 38px; height: 38px; border: 2.5px solid currentColor; }
+.tick[aria-pressed=true], .tick[data-on=true] { background: var(--ink); color: var(--milk); }
+.tick[aria-pressed=true] .round, .tick[data-on=true] .round { background: var(--yellow); border-color: var(--yellow); color: var(--ink); }
+.name { width: 100%; font-size: calc(var(--u) * 46); font-weight: 500; letter-spacing: -.045em; border-bottom: 4px solid currentColor; padding: 2px 0 6px; border-radius: 0; outline: 0; }
+.name::placeholder { color: inherit; opacity: .35; }
+.name:focus { border-color: var(--pink); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* ---------- Alive ---------- */
+/* --v is how open the speaker's mouth is, --l is how loud you are. Both change every frame, so only transforms use them. */
+.lip { display: none; transform: scaleY(calc(.18 + var(--v, 0) * 1.1)) scaleX(calc(1.08 - var(--v, 0) * .16)); }
+[data-speaking] .lip { display: block; }
+[data-speaking] .shut { display: none; }
+[data-speaking] .jaw { transform: scaleY(calc(.74 + var(--v, 0) * .26)); transition: none; }
+[data-speaking] .lean { animation: chat 1.5s ease-in-out infinite; }
+/* every word pushes the whole body up a little */
+[data-speaking] :is(.lean, .talk .body) { scale: calc(1 - var(--v, 0) * .014) calc(1 + var(--v, 0) * .036); }
+[data-speaking] .flick { translate: 0 calc(var(--v, 0) * -7px); }
+
+/* nobody ever stands perfectly still */
+[data-turn=idle] :is(.lean, .body) { animation: sway 4.6s ease-in-out infinite; }
+@keyframes sway { 0%, 100% { rotate: -.7deg; } 50% { rotate: .9deg; } }
+@keyframes chat { 0%, 100% { transform: rotate(-1.1deg); } 50% { transform: rotate(1.3deg) translateY(-.6%); } }
+.lean { position: absolute; inset: 0; transform-origin: 50% 100%; transition: transform .6s var(--spring); }
+.who-bun { transform-origin: 50% 0; transition: transform .85s var(--spring); }
+.ear { transform-origin: 50% 91.8%; transition: rotate .9s var(--spring); }
+.flick { transform-origin: 50% 91.8%; transform: rotate(calc(var(--l, 0) * var(--side) * 9deg)); animation: flick 7.5s calc((var(--side) + 1) * 1.7s) infinite; transition: transform .12s linear; }
+@keyframes flick { 0%, 93%, 100% { rotate: 0deg; } 95% { rotate: calc(var(--side) * 9deg); } 97% { rotate: calc(var(--side) * -4deg); } }
+.brow { transform: translateY(calc(var(--l, 0) * -11px)); transition: transform .12s linear; }
+.specs { transition: transform .6s var(--spring); }
+/* hearing you */
+[data-turn=on] .lean { transform: scale(calc(1 + var(--l, 0) * .02), calc(1 + var(--l, 0) * .035)); transition: transform .1s linear; }
+/* you stopped: they lean in */
+[data-turn=waiting] .lean { transform: scale(1.045) rotate(-2.4deg); }
+/* they hear nothing: they get bored */
+[data-turn=bored] .lean { transform: rotate(4.5deg) translateY(3%); transition-duration: 1.4s; }
+[data-turn=bored] .lids { animation: none; transform: scaleY(.42); transition: transform .8s; }
+/* thinking about what you said */
+[data-turn=chewing] .pupil { animation: ponder 1.9s ease-in-out infinite; }
+@keyframes ponder { 0%, 100% { transform: translate(-9px, -13px); } 50% { transform: translate(10px, -14px); } }
+[data-turn=chewing] .flick { animation: wag .9s calc((var(--side) + 1) * .11s) ease-in-out infinite; }
+@keyframes wag { 0%, 100% { rotate: calc(var(--side) * -5deg); } 50% { rotate: calc(var(--side) * 8deg); } }
+[data-turn=chewing] .specs { animation: specs 1.4s ease-in-out infinite; }
+@keyframes specs { 50% { transform: translateY(-7px); } }
+.cheer .lean { animation: cheer .62s var(--out) 3; }
+@keyframes cheer { 0%, 100% { transform: none; } 22% { transform: scale(1.05, .92); } 58% { transform: translateY(-7%) scale(.97, 1.05); } }
+.closer .lean { transform: scale(1.1); }
+
+/* words arrive the way they are said */
+.w { display: inline-block; animation: word .34s calc(var(--i) * 75ms) var(--out) both; }
+@keyframes word { from { opacity: 0; transform: translateY(.45em) rotate(3deg); } }
+/* an idea leaves Um's mouth and lands in its place */
+.spit { animation: spit .72s calc(.45s + var(--i) * .34s) var(--spring) both; transform-origin: 100% 50%; }
+@keyframes spit { from { transform: translate(8%, calc(var(--u) * (560 - var(--i) * 54))) rotate(9deg) scale(.05); opacity: 0; } 30% { opacity: 1; } }
+.gulp { animation: gulp .34s .45s ease-in-out var(--n) both; transform-origin: 50% 100%; }
+@keyframes gulp { 0%, 100% { transform: none; } 45% { transform: scale(1.07, .88); } }
+/* the um that sat on an idea jumps off when you say it */
+.leap { position: absolute; left: 0; top: 0; pointer-events: none; animation: leap 1s calc(.25s + var(--i) * .3s) var(--out) both; }
+@keyframes leap { 0% { transform: none; } 18% { transform: scale(1.12, .7); } 55% { transform: translate(45%, -170%) rotate(-24deg); opacity: 1; } 100% { transform: translate(110%, 260%) rotate(70deg); opacity: 0; } }
+.up { animation: up .7s .12s var(--out) both; }
+@keyframes up { from { transform: translateY(105%); } }
+.in { animation: in .5s .25s var(--out) both; }
+@keyframes in { from { opacity: 0; transform: translateY(16px); } }
+
+/* Home: three of them, waiting for you */
+.hang { position: absolute; display: block; text-align: left; transition: scale .3s var(--spring); transform-origin: 50% 80%; }
+.hang:active { scale: 1.05 .93; }
+.hang h2 { position: absolute; font-size: calc(var(--u) * 27); font-weight: 600; line-height: 1; letter-spacing: -.045em; }
+.hang p { position: absolute; font-size: max(15px, calc(var(--u) * 15.5)); line-height: 1.15; letter-spacing: -.015em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.arrive { animation: arrive .8s calc(var(--i) * .13s) var(--spring) both; }
+@keyframes arrive { from { transform: translateY(75%); } }
+.eager { animation: eager 3.4s 1.6s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes eager { 0%, 62%, 100% { transform: none; } 70% { transform: scale(1.05, .91); } 80% { transform: translateY(-7%) scale(.97, 1.04); } 89% { transform: scale(1.02, .97); } }
+
+/* You walk from one of them to the next: the same body travels, and the colour opens from where you touched. */
+@media (max-width: 699px) {
+  .who-bun:not(.stay) { view-transition-name: bun; }
+  [data-body=examiner] { view-transition-name: examiner; }
+  [data-body=big], [data-body=talk] { view-transition-name: um; }
+  [data-body=sheet] { view-transition-name: sheet; }
+}
+::view-transition-group(*) { animation-duration: .62s; animation-timing-function: cubic-bezier(.3, 1.25, .5, 1); }
+/* whoever is not coming along leaves quickly */
+::view-transition-old(*):only-child { animation: leave .18s both; }
+@keyframes leave { to { opacity: 0; transform: translateY(12%); } }
+::view-transition-old(root):only-child, ::view-transition-old(root) { animation: none; }
+::view-transition-new(root) { animation: iris .62s var(--out) both; }
+::view-transition-old(um), ::view-transition-new(um), ::view-transition-old(bun), ::view-transition-new(bun), ::view-transition-old(examiner), ::view-transition-new(examiner) { height: 100%; width: 100%; object-fit: cover; object-position: 50% 0; }
+.moving .rise, .moving .arrive { animation: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .w, .spit, .leap { opacity: 1; } .leap { display: none; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+/* the report's eyes run along the lines while it is being read */
+.reading .pupil { animation: read 1.5s steps(6) infinite; }
+@keyframes read { from { transform: translate(-13px, 12px); } to { transform: translate(13px, 12px); } }
+
