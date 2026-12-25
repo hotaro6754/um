@@ -1,4 +1,4 @@
-import type { Session, Take, Verdict } from "./types.ts";
+import type { Session, Take, Verdict, Word } from "./types.ts";
 
 export const SAID = 0.7;
 export const MISSING = 0.3;
@@ -19,6 +19,22 @@ export function splitEnglish(text: string): { english: string; slipped: string[]
     return false;
   });
   return { english: kept.join(" ").trim(), slipped };
+}
+
+/** The same word, or the same word spelled right: speech to text can write గుర్తుంచకుంటై and the model answers గుర్తుంచుకుంటాయి. */
+function sameWord(a: string, b: string): boolean {
+  const pairs = (w: string) => { const c = [...w.normalize("NFC")]; return new Set(c.slice(1).map((x, i) => c[i] + x)); };
+  const x = pairs(a), y = pairs(b), both = [...x].filter((p) => y.has(p)).length;
+  return a === b || (2 * both) / (x.size + y.size || 1) >= 0.6;
+}
+
+/** Keep only words the student really said in their own language, each once, with a plain English word next to it. */
+export function theirWords(list: Word[], from: string): Word[] {
+  const native = /[\u0900-\u0D7F]/, said = splitEnglish(from).slipped;
+  return list.map((w) => ({ own: w.own.trim().slice(0, 40), en: w.en.trim().slice(0, 40) }))
+    .filter((w, i, all) => w.en && !native.test(w.en) && native.test(w.own) && !/[a-z]/i.test(w.own)
+      && (from.includes(w.own) || w.own.split(/\s+/).every((o) => said.some((x) => sameWord(o, x))))
+      && all.findIndex((x) => x.own === w.own) === i);
 }
 
 const ENGLISH_KINDS = new Set(["english", "retry", "professor", "retest"]); // "professor" is only in things saved before the viva

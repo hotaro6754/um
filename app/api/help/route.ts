@@ -1,13 +1,11 @@
 import { isLang, lang, style } from "@/lib/languages";
+import { theirWords } from "@/lib/logic";
 import { BadInput, pointList, route } from "@/lib/route";
 import { many, must, structured } from "@/lib/sarvam";
 import type { Line, Word } from "@/lib/types";
 
 const obj = (properties: Record<string, object>) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
 const words = many(obj({ own: must(2), en: must(2) }));
-const NATIVE = /[\u0900-\u0D7F]/;
-const tidy = (l: Word[], from: string) => l.map((w) => ({ own: w.own.trim().slice(0, 40), en: w.en.trim().slice(0, 40) }))
-  .filter((w, i, all) => w.en && !NATIVE.test(w.en) && NATIVE.test(w.own) && !/[a-z]/i.test(w.own) && from.includes(w.own) && all.findIndex((x) => x.own === w.own) === i);
 
 /** What to say where they got stuck: one easy line for each idea, and the English for the words that were in the way. */
 export const POST = route(async (req) => {
@@ -20,9 +18,9 @@ export const POST = route(async (req) => {
     const out = await structured<{ words: Word[] }>(
       `A student is practising in English only, but some ${own} words slipped in. List the ${own} words or short phrases, at most 4, the most important first.
 - own: copied exactly from what they said, in ${own} script, 1 to 3 words.
-- en: the everyday English for it, 1 to 4 words, in the form that fits right there in their sentence: after "the yield" it is "goes down", not "to decrease".
+- en: the everyday English for it, 1 to 4 words, in the form that fits right there in their sentence: after "the price" it is "goes down", not "to decrease".
 Leave out names of people and places, and small words that carry no meaning.`, { "What the student said": mixed }, "words", obj({ words }), 700);
-    return Response.json({ words: tidy(out.words, mixed).slice(0, 4) });
+    return Response.json({ words: theirWords(out.words, mixed).slice(0, 4) });
   }
   const points = pointList(b.points);
   const out = await structured<{ lines: (Line & { id: string; words: Word[] })[] }>(
@@ -36,7 +34,7 @@ Do not add new facts.`, { "The ideas": points.map((p) => `${p.id}: ${p.en}${p.ow
   const by = new Map(out.lines.map((x) => [x.id, x]));
   return Response.json({
     lines: Object.fromEntries(points.map((p) => { const x = by.get(p.id); return [p.id, {
-      en: (x?.en.trim() || p.en).slice(0, 160), own: (x?.own.trim() || p.own).slice(0, 200), words: tidy(x?.words ?? [], p.own).slice(0, 3),
+      en: (x?.en.trim() || p.en).slice(0, 160), own: (x?.own.trim() || p.own).slice(0, 200), words: theirWords(x?.words ?? [], p.own).slice(0, 3),
     }]; })),
   });
 });

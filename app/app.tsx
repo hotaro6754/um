@@ -189,12 +189,12 @@ function Talk({ s, kind, idea, go, change }: P & { s: Session; kind: TakeKind; i
     // The first try is kept even when they start again, so nothing they already said is lost.
     const take: Take = { kind: slip ? "retry" : kind, text: english, at: Date.now(), verdicts, ...(slipped.length && { slipped }) };
     change(patch(s.id, (x) => ({ ...x, takes: [...x.takes, take] })));
-    if (help?.words.length) { setSlip(help.words); return; }
+    if (help) { setSlip(help.words); return; } // Even with no words to give, they still get to start again.
     go({ name: "story", id: s.id }, true);
   }, [s, kind, slip, change, go]);
   const back = () => go({ name: takeOf(s, "english") ? "story" : "know", id: s.id }, true);
   const talk = { voice: {}, hears: s.lang, onTake, back };
-  if (slip) return <TalkScreen key="again" {...talk} title={`Some ${own} slipped in. Start again, only English.`} hint="" note={<Swaps list={slip} />} line={`You mixed. No problem. ${slip.map((w) => w.en).join(", ")}. Now start again, only in English.`} />;
+  if (slip) return <TalkScreen key="again" {...talk} title={`Some ${own} slipped in. Start again, only English.`} hint="" note={slip.length > 0 && <Swaps list={slip} />} line={["You mixed. No problem.", slip.length > 0 && `${slip.map((w) => w.en).join(", ")}.`, "Now start again, only in English."].filter(Boolean).join(" ")} />;
   if (kind === "retry" && cur) {
     const l = s.lines[cur.id];
     return <TalkScreen {...talk} title={l?.en ?? "Say it in English"} hint="Say this one idea. Your own way is fine." note={l?.words?.length ? <Swaps list={l.words} /> : undefined} line="Your turn." />;

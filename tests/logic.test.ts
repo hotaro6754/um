@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { gained, known, saidNow, retestDue, splitEnglish, stuck, verdictOf } from "../lib/logic.ts";
+import { gained, known, saidNow, retestDue, splitEnglish, stuck, theirWords, verdictOf } from "../lib/logic.ts";
 import type { Session, Take } from "../lib/types.ts";
 
 const day = 86_400_000, now = new Date(2026, 11, 28, 12).getTime();
@@ -37,4 +37,12 @@ test("a point forgotten in the retest is stuck again, until it is said again", (
   assert.deepEqual([...saidNow(s)], ["p1", "p3"]);
   assert.deepEqual(stuck(s), ["p2"]);
   assert.deepEqual(stuck({ ...s, takes: [...s.takes, take("retry", "nyn")] }), []);
+});
+test("a slipped word still counts when speech to text spelled it a little wrong", () => {
+  const heard = "The memory cells గుర్తుంచకుంటై the virus";
+  const own = (list: { own: string; en: string }[]) => theirWords(list, heard).map((w) => w.own);
+  assert.deepEqual(own([{ own: "గుర్తుంచుకుంటాయి", en: "remember" }]), ["గుర్తుంచుకుంటాయి"]);
+  assert.deepEqual(own([{ own: "గుర్తుంచకుంటై", en: "remember" }]), ["గుర్తుంచకుంటై"]);
+  assert.deepEqual(own([{ own: "పోరాడుతుంది", en: "fights" }, { own: "శత్రువు", en: "enemy" }]), []);
+  assert.deepEqual(own([{ own: "గుర్తుంచుకుంటాయి", en: "గుర్తు" }, { own: "memory", en: "memory" }]), []);
 });
