@@ -83,9 +83,11 @@ export function Bring({ go, change }: P) {
     <main className={`s ${busy ? "reading" : ""}`} style={colours("red", "milk")}>
       <div className="top"><button className="round" aria-label="Back" onClick={() => history.back()}><Back /></button></div>
       <h1 className="abs" aria-live="polite" style={{ left: 26, right: 10, top: u(72), fontSize: u(58) }}>{busy ? <>Reading {pages > 1 ? `all ${pages} pages` : "your report"}.</> : <>Bring your report.</>}</h1>
-      <p className="abs" role={err ? "alert" : undefined} style={{ left: 28, right: 44, top: u(192), fontSize: 18 }}>{err || (busy ? "Looking for what they will ask you." : "I’ll find the questions before they do. The file stays on your phone. Only its words are read.")}</p>
+      <div className="abs" style={{ zIndex: 3, left: 28, right: 40, top: u(190), fontSize: "clamp(15px, calc(var(--u) * 18), 18px)", lineHeight: 1.2 }}>
+      <p role={err ? "alert" : undefined}>{err || (busy ? "Looking for what they will ask you." : "I’ll find the questions before they do. The file stays on your phone. Only its words are read.")}</p>
+      {!busy && <button onClick={() => void sample()} style={{ minHeight: 46, fontWeight: 600, textDecoration: "underline", textUnderlineOffset: 4 }}>No PDF here? Try a sample report</button>}
+      </div>
       <Cast body="sheet" face={<Sheet />} className="rise" style={at(25, 326)} />
-      {!busy && <button className="abs" onClick={() => void sample()} style={{ left: 28, top: u(270), minHeight: 46, fontWeight: 600, textDecoration: "underline", textUnderlineOffset: 4, zIndex: 3 }}>No PDF here? Try a sample report</button>}
       <input ref={input} type="file" accept=".pdf,.txt,.md,application/pdf,text/plain" className="sr" tabIndex={-1} aria-label="Your report" onChange={(e) => { void take(e.target.files?.[0]); e.target.value = ""; }} />
       <Go onClick={() => input.current?.click()} disabled={busy} icon={<Pages />}>{busy ? "Give me a few seconds" : "Choose a PDF"}</Go>
     </main>

@@ -174,16 +174,42 @@ h1, h2 { font-weight: 500; letter-spacing: -.045em; line-height: .95; text-wrap:
   .who-bun:not(.stay) { view-transition-name: bun; }
   [data-body=examiner] { view-transition-name: examiner; }
   [data-body=big], [data-body=talk] { view-transition-name: um; }
-  [data-body=sheet] { view-transition-name: sheet; }
+  /* on the picking screen the sheet is tucked into a card, so it stays there */
+  [data-body=sheet].rise { view-transition-name: sheet; }
+  /* whatever sits on top of them travels on top of them */
+  .go { view-transition-name: go; }
+  .mic { view-transition-name: mic; }
+  .hint { view-transition-name: hint; }
+  .hang:nth-child(1) h2 { view-transition-name: defend; } .hang:nth-child(1) p { view-transition-name: defend-more; }
+  .hang:nth-child(2) h2 { view-transition-name: explain; } .hang:nth-child(2) p { view-transition-name: explain-more; }
+  .hang:nth-child(3) h2 { view-transition-name: say; } .hang:nth-child(3) p { view-transition-name: say-more; }
 }
-::view-transition-group(*) { animation-duration: .62s; animation-timing-function: cubic-bezier(.3, 1.25, .5, 1); }
+::view-transition-group(*) { animation-duration: .62s; animation-timing-function: cubic-bezier(.3, 1.25, .5, 1); z-index: 5; }
+/* the same order as on the screens: Examiner at the back, Um in front */
+::view-transition-group(root) { z-index: 0; }
+::view-transition-group(examiner), ::view-transition-group(sheet) { z-index: 1; }
+::view-transition-group(bun) { z-index: 2; }
+::view-transition-group(um) { z-index: 3; }
+::view-transition-new(*):only-child { animation: seen .22s .3s both; }
+@keyframes seen { from { opacity: 0; } }
+/* whoever joins walks up from below, solid */
+::view-transition-new(um):only-child, ::view-transition-new(bun):only-child, ::view-transition-new(examiner):only-child, ::view-transition-new(sheet):only-child { animation: join .56s .04s var(--out) both; }
+@keyframes join { from { transform: translateY(110%); } }
 /* whoever is not coming along leaves quickly */
 ::view-transition-old(*):only-child { animation: leave .18s both; }
+/* words go before the body under them moves */
+::view-transition-old(explain):only-child, ::view-transition-old(explain-more):only-child, ::view-transition-old(defend):only-child, ::view-transition-old(defend-more):only-child, ::view-transition-old(say):only-child, ::view-transition-old(say-more):only-child, ::view-transition-old(hint):only-child { animation: none; opacity: 0; }
 @keyframes leave { to { opacity: 0; transform: translateY(12%); } }
 ::view-transition-old(root):only-child, ::view-transition-old(root) { animation: none; }
-::view-transition-new(root) { animation: iris .62s var(--out) both; }
+::view-transition-new(root), ::view-transition-new(root):only-child { animation: iris .62s var(--out) both; }
 ::view-transition-old(um), ::view-transition-new(um), ::view-transition-old(bun), ::view-transition-new(bun), ::view-transition-old(examiner), ::view-transition-new(examiner) { height: 100%; width: 100%; object-fit: cover; object-position: 50% 0; }
-.moving .rise, .moving .arrive { animation: none; }
+/* They already walked here. Entering again when the walk ends would be a jump. */
+.walked .cast.rise, .walked .arrive { animation: none; }
+
+/* A list slides under the button without the two reading as one. */
+.veil { position: fixed; z-index: 4; left: 0; right: 0; bottom: 0; height: 116px; pointer-events: none; background: linear-gradient(transparent, var(--bg) 34%); }
+/* Short phones, or a browser bar taking its share */
+@media (max-height: 600px) { .first { margin-top: -10px; } .gulp[data-body=peek] { display: none; } }
 
 @media (prefers-reduced-motion: reduce) {
   .w, .spit, .leap { opacity: 1; } .leap { display: none; }

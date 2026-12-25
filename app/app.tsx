@@ -42,7 +42,7 @@ function Intro({ step, go }: { step: 0 | 1 | 2; go: Goto }) {
         <div className="abs fat drop" style={{ ...at(16, 60), fontSize: u(130) }}><Letters text="Say it" /></div>
         <div className="abs fat drop" style={{ ...at(16, 169), fontSize: u(131), letterSpacing: "-.035em", color: "var(--green)" }}><Letters text="messy" from={5} tilt={[[-5, 2], [7, -4], [-9, 4], [12, 8], [17, 20]]} /></div>
         <Cast body="push" face={<Pushing />} className="shove" style={at(60, 350)} />
-        <div className="abs fat drop" style={{ ...at(16, 546), fontSize: u(134) }}><Letters text="first" from={9} tilt={[[-4, 6], [0, 2], [2, 0], [4, 3], [8, 9]]} /></div>
+        <div className="abs fat drop first" style={{ ...at(16, 546), fontSize: u(134) }}><Letters text="first" from={9} tilt={[[-4, 6], [0, 2], [2, 0], [4, 3], [8, 9]]} /></div>
       </div>
       <Go onClick={next} dark={false} style={{ background: "var(--yellow)" }}>Half sentences are fine</Go>
     </main>
@@ -90,6 +90,7 @@ function Setup({ state, go, change }: P) {
         {state.profile && <button className="row" role="switch" aria-checked={!state.quiet} onClick={() => change((s) => ({ ...s, quiet: !s.quiet }))} style={{ marginTop: 26, borderBottom: "2px solid" }}><b>Voices and sounds</b><span style={{ fontWeight: 600 }}>{state.quiet ? "Off" : "On"}</span></button>}
         {state.profile && <button onClick={wipe} style={{ minHeight: 48, marginTop: 14, fontWeight: 600, textDecoration: "underline", textUnderlineOffset: 4 }}>{sure ? "Tap again to delete everything" : "Delete everything on this phone"}</button>}
       </div>
+      <div className="veil" />
       <Go onClick={done} disabled={!name.trim()} icon={<Arrow />} style={{ position: "fixed" }}>{state.profile && name.trim() ? "Save" : name.trim() ? `Nice to meet you, ${name.trim()}` : "Type your name first"}</Go>
     </main>
   );
@@ -107,7 +108,7 @@ function TalkScreen({ title, hint, line, voice, hears, onTake, back }: { title: 
       </div>
       <h1 className="abs" style={{ left: 34, right: 34, top: u(30), height: u(92), display: "grid", placeItems: "center", textAlign: "center", fontSize: title.length > 52 ? "max(20px, calc(var(--u) * 24))" : u(30), lineHeight: 1.04, letterSpacing: "-.035em" }}><span style={{ maxWidth: u(270) }}>{title}</span></h1>
       <Cast body="talk" face={<BigMouth />} className="body" style={at(-80, 122)} />
-      <div className="abs" style={{ ...at(62, 356), width: u(266), height: u(150), display: "grid", placeItems: "center", textAlign: "center", color: "var(--milk)", fontSize: "max(17px, calc(var(--u) * 21))", letterSpacing: "-.025em", lineHeight: 1.18 }} aria-live="polite">
+      <div className="abs hint" style={{ ...at(62, 356), width: u(266), height: u(150), display: "grid", placeItems: "center", textAlign: "center", color: "var(--milk)", fontSize: "max(17px, calc(var(--u) * 21))", letterSpacing: "-.025em", lineHeight: 1.18 }} aria-live="polite">
         {t.phase === "idle" && <p><Said text={hint} /></p>}
         {t.phase === "on" && <div style={{ color: "var(--yellow)" }}>
           <div className="bars" aria-hidden="true">{Array.from({ length: 19 }, (_, i) => <i key={i} />)}</div>
@@ -346,7 +347,7 @@ function HomeScreen({ state, go }: P) {
       </button>
       <button className="hang" onClick={() => { noise("hello", "bun"); bun.on(); }} style={{ ...at(-34, 196), width: u(264), height: u(420) }}>
         <span className="arrive abs" style={{ inset: 0, "--i": 1 } as CSSProperties}><span className={`abs ${turn === 1 ? "eager" : ""}`} style={{ inset: 0 }}><span className="abs" style={{ left: 0, top: 0, width: u(390), transform: "scale(.6)", transformOrigin: "0 0" }}><Bun up={0.94} mood="listening" x={0} /></span>
-          <h2 style={{ left: u(52), top: u(292) }}>Explain it</h2><p style={{ left: u(52), right: u(40), top: u(323) }}>{bun.s}</p></span></span>
+          <h2 style={{ left: u(52), top: u(281) }}>Explain it</h2><p style={{ left: u(52), right: u(30), top: u(310) }}>{bun.s}</p></span></span>
       </button>
       <button className="hang" onClick={() => { noise("hello", "um"); um.on(); }} style={{ ...at(18, 552), width: u(356), height: u(504) }}>
         <span className="arrive abs" style={{ inset: 0, "--i": 2 } as CSSProperties}><span className={`abs ${turn === 0 ? "eager" : ""}`} style={{ inset: 0 }}><Cast body="big" face={<Worried />} scale={0.72} style={{ left: 0, top: 0 }} />
@@ -476,7 +477,8 @@ export default function App() {
     const first: View = s.profile ? { name: "home" } : { name: "intro", step: 0 };
     setState(s);
     setQuiet(!!s.quiet);
-    history.replaceState({ view: first }, "");
+    // Keep what Next stored here. Without it, coming back to this entry reloads the whole page.
+    history.replaceState({ ...history.state, view: first }, "");
     setLayers([{ key: ++count.current, view: first }]);
     const back = (e: PopStateEvent) => e.state?.view && show(e.state.view);
     let touched = 0;
@@ -510,7 +512,7 @@ export default function App() {
     <div ref={box} className="abs" style={{ inset: 0 }}>
       {layers.map((l, i) => {
         const old = i < layers.length - 1;
-        return <div key={l.key} inert={old} aria-hidden={old} className={`s ${l.key > 1 && !l.plain ? "enter" : ""}`}><Screen view={l.view} state={state} go={go} change={change} /></div>;
+        return <div key={l.key} inert={old} aria-hidden={old} className={`s ${l.plain ? "walked" : l.key > 1 ? "enter" : ""}`}><Screen view={l.view} state={state} go={go} change={change} /></div>;
       })}
     </div>
   );
