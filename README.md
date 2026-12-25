@@ -4,7 +4,7 @@
 
 **Um is where a student practises saying what they already know, before it counts.**
 
-You talk, in your own language or in English. Three characters listen, each in a different way. Sarvam's models hear you, find the idea that did not come out, and ask you for exactly that one. No typing, no score, and never a ready answer before you have tried.
+You talk for up to a minute, in your own language mixed with English. Three characters listen, each in a different way. Sarvam's models hear you, find the idea that did not come out in English, and give you the words for exactly that one. No typing, no score out of 100, and never a ready answer before you have tried. It works for any subject.
 
 Built for the Sarvam Year-End Hackathon 2026. Track: **Learn a New Skill**.
 
@@ -18,13 +18,13 @@ Built for the Sarvam Year-End Hackathon 2026. Track: **Learn a New Skill**.
 
 You built the project. You know why it works. Then the examiner asks, in English, "why did you choose this?" and what comes out is *um*.
 
-That gap is not a knowledge gap. The idea is there, often in Telugu or Hindi or Tamil. What is missing is a place to say it badly first, find the exact part that gets stuck, and say it again.
+That gap is not a knowledge gap. The idea is there, often in Telugu or Hindi or Tamil. What is missing is a place to say it badly first, find the exact part that gets stuck, and practise just that.
 
 A friend gets bored. A teacher has sixty students. A chatbot gives you *its* answer, and then you have read a good answer, not said one.
 
 So Um has one rule: **it never answers for you before you have tried.** You always speak first.
 
-**Who it is for.** First, engineering and degree students with a project viva coming, who think in one language and are examined in another. The same gap is there in a job interview, a seminar or a thesis defence, or any time you explain your work to someone outside your field. Bun and the report examiner already work for those, because they take any topic and any report with enough text in it.
+**Who it is for.** Students who think in one language and are examined in another. A project viva, a seminar, an interview, or a chapter you have to explain tomorrow. Farming, history, law and databases all work the same way, because no subject is built in.
 
 <br>
 
@@ -37,86 +37,79 @@ So Um has one rule: **it never answers for you before you have tried.** You alwa
 <td width="33%" valign="top"><img src="docs/defend.webp" width="100%" alt="Recording: the examiner listens to an answer, his eyebrows rise, and he says you held your ground."></td>
 </tr>
 <tr>
-<td valign="top"><h3>Um</h3><b>Say it.</b> Messy, in your own language. Then once in English. An Um sits on every idea that got stuck. Say that idea again and he leaves.</td>
-<td valign="top"><h3>Bun</h3><b>Explain it.</b> He knows only what you tell him. His ears fall when he is lost, and he asks about the word that lost him. Then he tells it back, so you hear what really arrived.</td>
-<td valign="top"><h3>The examiner</h3><b>Defend it.</b> A project, a subject, or your own PDF report. A thin answer gets pushed once. "We worked hard, sir" does not pass.</td>
+<td valign="top"><h3>Um</h3><b>Say it.</b> First mixed, any way it comes. Then the same thing only in English. If your language slips in, he shows the English for those words and you start again, once. An Um sits on every idea that got stuck. He gives you the line, you practise it, and he jumps off.</td>
+<td valign="top"><h3>Bun</h3><b>Explain it.</b> Um tells him what you said, so you never explain twice. Bun marks each part clear, thin or lost and asks about the main thing, three or four times. Then he tells it back, shows what worked, and gives you a better order to tell it in.</td>
+<td valign="top"><h3>The examiner</h3><b>Defend it.</b> He reads everything Um and Bun heard, or your PDF, or photos of your notes. He says what he understood before he asks. Each question comes from your last answer. Ask him something and he answers.</td>
 </tr>
 </table>
 
 <br>
 
-## Bring your report
+## Bring your notes
 
-<img src="docs/report.webp" align="right" width="32%" alt="Recording: a 14 page report is read in a few seconds and becomes 12 ideas to defend, each with its page number.">
+A PDF, a scan, or photos of your notes. A few seconds later you see the ideas in it, each with **the page it came from**, and the examiner asks about them.
 
-Give it your project report as a PDF. In a few seconds you get the questions that report invites, and every idea in the answer names **the page it came from**.
+* An idea needs a quote. If the quote is not really in your document, the idea is thrown away.
+* You can go beyond the document. He says whether a question came from your words, from page 6, or from the subject itself.
+* No PDF with you? There is a made-up sample report on that screen.
 
-* The file stays on your phone. Only its words are read.
-* An idea needs a quote. If the quote is not really in the report, the idea is thrown away.
-* Then the idea is checked against the whole page, because a real quote can still be misread.
-* Two questions stay hidden until the end. No help, no second try.
-* If you say nothing useful in English, it asks for the same answer in your language. Now you know whether to fix the idea or the English.
+<br>
 
-A locked, broken or scanned file gets a plain sentence about what to do. No PDF with you? There is a made-up sample report on that screen.
+## Eight ways to talk
 
-<br clear="right">
+Telugu, Hindi, Tamil, Kannada, Malayalam, Marathi and Odia, each mixed with English, or only English. The choice changes what you hear, read and get back, in all three characters. The examiner speaks English unless you change it, and he understands you either way.
+
+<br>
 
 ## How we use Sarvam
 
-Four Sarvam products, one job each. This is what happens in the few seconds after you stop talking:
-
-<img src="docs/turn.webp" width="100%" alt="Five steps. Your phone hears you stop. Saaras v4 writes it down. Sarvam 105B finds the gap. Prism checks it. Bulbul v4 Flash asks you.">
+Six Sarvam models and services, one job each. Take one away and a part of the app stops working.
 
 | Sarvam product | Its job in Um | Where |
 | --- | --- | --- |
-| **Saaras v4**<br>speech to text | Hears the student. `translit` writes Telugu or Hindi in English letters, `codemix` keeps mixed speech mixed. `keyterms` carry the names from your own story and report | [`transcribe`](app/api/transcribe/route.ts) |
-| **Sarvam 105B**<br>language model | Finds the ideas. It splits a messy story into separate ideas, reads a whole report into viva questions, and works out what Bun did not get. It replies in a strict JSON shape, so the app never has to guess what it meant | [`points`](app/api/points/route.ts) · [`report`](app/api/report/route.ts) · [`bun`](lib/bun.ts) |
-| **Prism**<br>yes or no, with a probability | The judge. Was this idea said? Is this sentence supported by the page? Had you finished talking? It checks what 105B wrote before you see it | [`check`](app/api/check/route.ts) · [`judge`](lib/sarvam.ts) |
-| **Bulbul v4 Flash**<br>text to speech | A voice for each character, picked by ear. The mouth on the screen opens with the real sound. The phone takes the sharp edge off first | [`voices`](lib/voices.ts) · [`soft`](lib/soft.ts) |
+| **Saaras v4**<br>speech to text | Hears the student. `codemix` keeps Telugu in Telugu letters and English in English letters, and that is how Um knows which words were missing. A one-minute answer is cut at your pauses and each piece is sent while you are still talking | [`transcribe`](app/api/transcribe/route.ts) · [`cut`](lib/cut.ts) |
+| **Sarvam 105B**<br>language model | Splits a messy story into ideas, finds the words you need, writes Bun's and the examiner's next question from your last answer, and writes the result | [`points`](app/api/points/route.ts) · [`bun`](lib/bun.ts) · [`viva`](lib/viva.ts) |
+| **Prism**<br>yes or no, with a probability | The judge. Was this idea said in English? Is that claim really wrong? Is this advice true? It checks what 105B wrote before you see it | [`check`](app/api/check/route.ts) · [`judge`](lib/sarvam.ts) |
+| **Embeddings** | Two jobs. They find the page of your document that fits your answer, even when you answer in Telugu and the page is in English. And they stop a character from asking the same question twice in other words | [`shelf`](lib/shelf.ts) · [`fresh`](lib/fresh.ts) |
+| **Document AI** | Reads photos of your notes and scanned pages | [`document`](app/api/document/route.ts) |
+| **Bulbul v4 Flash**<br>text to speech | A voice for each character, in every language. The mouth on the screen opens with the real sound | [`voices`](lib/voices.ts) |
 
-### One real run, step by step
+### One real run
 
-This is real output from the app. The voice was made by a computer, speaking Telugu.
+Real output from the app. The student's voice was made by a computer.
 
-**1. Say it messy.** Saaras v4 wrote down, in English letters:
+**1. Say it mixed.** 53 seconds of Telugu and English about a family farm. Um found eight ideas, like:
 
-> Nenu chepala cheruvuki oka alarm cheshanu. Raatri oxygen thagguthundi, appudu chepalu chanipothaayi. ESP3 to aidu nimishalaku okasaari chaduvuthundi, thakkuvaithe raithu phone moguthundi.
+> మా నాన్న urea ఎక్కువ వేస్తారు, కానీ ప్రతి సంవత్సరం yield తగ్గుతుంది.
 
-It heard "ESP3" where the voice said ESP32. That happens, so see step 3.
+**2. Now only in English.** The student said *"every year the yield తగ్గుతుంది"*. Um caught it and gave the word, **తగ్గుతుంది → decreases**. Start again, only English.
 
-**2. Find the ideas.** Sarvam 105B turned that into four things the student clearly knows:
+**3. The Ums.** Three ideas came out in English and five had an Um on them. For one of them:
 
-> I made an alarm. · The fish die when oxygen decreases at night. · It reads data every five minutes. · The farmer's phone rings if the level is low.
+> మా ఊళ్ళో అందరూ వ్యవసాయం చేస్తారు. → **Everyone in my village does agriculture.**
 
-**3. Now in English.** The student tried once. With `ESP32` given as a key term, Saaras got it right:
+After one more try, four were left.
 
-> I made an alarm for a fish pond. If oxygen is low, the ESP32 call to farmer phone.
+**4. Bun** had heard all of it from Um, and asked about the missing link:
 
-**4. What arrived?** Prism gave each idea a number. The broken grammar did not matter:
+> ఎక్కువ urea వల్ల నేల acidic గా మారడానికి అసలు కారణం ఏంటి? *(What really makes the soil acidic when there is too much urea?)*
 
-| Idea | Was it said? | On screen |
-| --- | --- | --- |
-| I made an alarm | 0.95 | Said |
-| The fish die when oxygen decreases at night | 0.04 | **An Um sits on it** |
-| It reads data every five minutes | 0.02 | **An Um sits on it** |
-| The farmer's phone rings if the level is low | 0.83 | Said |
+**5. The examiner**, in another run about soil. The student was asked how much cow dung is enough, was not sure, and asked back:
 
-So the student is asked for two ideas, not for the whole speech again.
-
-**5. Then a friend who knows nothing.** Bun heard the same sentence and said, in his Bulbul voice:
-
-> Wait. You lost me at "ESP32". What is that?
+> **Student:** Can you tell me how many kilo of cow dung is good for one bigha of land?
+> **Examiner:** The amount depends on your soil test and the crop you grow, because different soils need different nutrients. How do you check if your soil is actually healthy enough for the next season's planting?
 
 ### Why this is not a wrapper
 
 A wrapper sends your words to a model and shows you its reply. Here the models never get the last word:
 
-* **One model checks another.** 105B writes, Prism checks, and plain code throws out what fails. In a report, every idea must have a quote that is really on that page.
-* **Bun's questions are chosen by code.** It looks at what you left out, in a fixed order. A hard word comes first, because it blocks everything after it.
-* **Turn taking is ours.** A speech detector runs in your browser. While you are quiet, Prism is asked whether that sounded finished. If it did, the reply comes sooner. If you stopped halfway, Um keeps waiting.
-* **Your progress is yours.** The app remembers which ideas got stuck, and brings them back later with no help.
+* **One model checks another.** 105B writes, Prism checks, and plain code throws out what fails. A quote you never said is dropped, and so is the level that rested on it.
+* **Code decides the next move.** [`moves`](lib/topic.ts) tells the examiner what he may do now: probe, challenge, try a real case, make it simpler, or move on. So he can't sit on one topic or go easy for the whole viva.
+* **One memory.** What you told Um goes to Bun, and both go to the examiner, in the words you used.
+* **Turn taking is ours.** A speech detector runs in your browser. If you stopped halfway through a thought, it keeps waiting.
+* **We measured the model and worked around it.** On one real story, 105B handed back an empty form in 8 of 8 tries. With a smallest length on each field it was 0 of 8.
 
-**Why Sarvam?** A student starts in Telugu, drops in "oxygen sensor" and finishes in English, all in one breath. The first step has to survive that. And Prism gives a number we can set a limit on, where a chat model gives an opinion.
+**Why Sarvam?** A student starts in Telugu, drops in "soil fertility" and finishes in English, all in one breath. The first step has to survive that, in eight languages. And Prism gives a number we can set a limit on, where a chat model gives an opinion.
 
 <br>
 
@@ -128,8 +121,9 @@ A wrapper sends your words to a model and shows you its reply. Here the models n
 | --- | --- |
 | Speakers believed they had been understood and were wrong 46% of the time. The sentences were made to be ambiguous. [Keysar and Henly, 2002](http://chronicle.uchicago.edu/020509/keysarresearch.shtml) | Bun **tells it back**. You see what arrived, and what never did |
 | People who teach drift into *telling* what they know instead of *building* it, even when trained not to. [Roscoe and Chi, 2007](https://education.asu.edu/sites/default/files/lcl/rod_chi_rer_07_3.pdf) | Bun asks *why*, asks for an example, and stops you at a hard word |
-| With 40 beginners, an AI learner that asked questions brought out far more real knowledge, effect size 0.71. It did not clearly improve how people judged their own teaching. [Jin and others, CHI 2024](https://arxiv.org/abs/2309.14534) | Bun knows **only** what you told him. At the end he gives one tip, since questions alone were not enough |
-| Being tested helps on new questions too, d = 0.40 over 122 experiments. The gain shrinks a lot without the right conditions. [Pan and Rickard, 2018](https://sc-pan.github.io/pdf/PR_2018.pdf) | You say it from memory, come back to it later with no help, and face surprise questions |
+| With 40 beginners, an AI learner that asked questions brought out far more real knowledge, effect size 0.71. It did not clearly improve how people judged their own teaching. [Jin and others, CHI 2024](https://arxiv.org/abs/2309.14534) | Bun knows **only** what you told him. At the end he shows what worked and a better order, since questions alone were not enough |
+| Being tested helps on new questions too, d = 0.40 over 122 experiments. The gain shrinks a lot without the right conditions. [Pan and Rickard, 2018](https://sc-pan.github.io/pdf/PR_2018.pdf) | You say it from memory, come back to it later with no help, and face questions you did not prepare |
+| 32 learners of English gave the same talk six times. Their speed improved most over the first three. [Lambert, Kormos and Minn, 2017](https://doi.org/10.1017/S0272263116000085) | Um asks for the whole thing **three times at most**: mixed, in English, and once more only if you mixed. After that you practise single ideas |
 | Second-language speakers pause more, and longer, in the middle of a thought. [Huensch, 2023](https://doi.org/10.1017/S0272263123000323) | It waits for you. A pause halfway through a sentence is not the end of your turn |
 | In one group of Indian school students, 78% felt anxious speaking English, and named fear of mistakes. [Shashidhara and others, 2026](https://arxiv.org/abs/2601.19304) | No score out of 100. **Nothing here grades your accent, grammar or confidence.** Only: did the idea arrive? |
 
@@ -143,16 +137,12 @@ Small checks on our own test sets, using computer-made voices.
 
 | Check | Result |
 | --- | --- |
-| Time until Bun answers | **3.7 to 5 s**, down from 7.6 to 8.9 s |
+| A 37 to 53 second answer in each of the 8 languages: words spoken and words written down | **558 and 554**. A few were spelled differently |
+| Examiner noticed when the student asked him something, 11 answers in 8 languages, twice | **22 of 22** |
+| A photo of one page of notes read | **3.6 s** |
+| Bun's or the examiner's reply written | **about 1.5 to 4 s**, and he starts while you finish |
 | Finished answers it noticed were finished | **17 of 17** |
 | Unfinished answers it cut off by mistake | **1 of 19** |
-| Good and useless viva answers told apart | **10 of 10** |
-| False ideas we planted that the page check caught | **9 of 9** |
-| Its own ideas from 5 reports that the same check threw out | **3 of 65** |
-| PDFs tried through the real upload button | **5 of 5** real ones became questions in 4 to 8 s. **5 of 5** bad ones got a clear message |
-| Works with a loud fan, or a crowd behind you | Yes. A very loud crowd still beats it |
-
-The page check exists because we caught a mistake. The app had written "low accuracy when students wore masks *in the evening*". The report never connects the two.
 
 <br>
 
@@ -160,7 +150,7 @@ The page check exists because we caught a mistake. The app had written "low accu
 
 * **They are alive.** Mouths open with the actual sound. They blink, look at your finger, lean in while you talk and get bored if you go quiet. Poke one. Poke him three times and see.
 * **You can say "I didn't say that".** When it mishears, you remove the word and it never comes back.
-* **30 seconds at a time.** A viva answer is short, so practice is too.
+* **One minute at a time.** Pauses don't cut you off. Go quiet and it waits before it ends your turn.
 * **It stays with you.** Stories, recordings and results live in your browser. There is no account. Your voice goes through our server to Sarvam to be written down, and we do not store it.
 * **It keeps its budget.** A daily limit on calls, and a share per network, so one person can't use up the day.
 
@@ -179,7 +169,7 @@ npm run build && npm start     # http://localhost:3000
 The microphone needs `localhost` or `https`. It is made for a phone, so make the window narrow on a laptop.
 
 ```bash
-npm test                       # 33 tests, no key needed
+npm test                       # 46 tests, no key needed
 npm run typecheck
 ```
 
@@ -189,13 +179,17 @@ npm run typecheck
 ```
 app/app.tsx            Home, Um, the examiner, and moving between them
 app/bun.tsx            Bun
-app/report.tsx         PDF report and its viva
+app/viva.tsx           The examiner, and bringing a PDF or photos
 app/api/               One small route for each job, the key stays on the server
 components/faces.tsx   Every face, drawn live as SVG
 scripts/draw.cjs       Draws the grainy bodies, dot by dot
 lib/vad.ts             Speech detector running in the browser
 lib/ears.ts            Is it you talking, or the room?
 lib/useTake.ts         One turn: listen, notice the end, write it down early
+lib/cut.ts             Cuts a long answer at its pauses
+lib/topic.ts           The shared memory, and what the examiner may do next
+lib/viva.ts            The examiner
+lib/shelf.ts           Finds the right page of a document
 lib/voices.ts          Which voice belongs to which character
 lib/soft.ts            Takes the sharp edge off the voices
 lib/noise.ts           Hello, hmm, yay and grumble, made in code
@@ -215,7 +209,7 @@ From scratch, during the hackathon. All times are Indian time, 25 December 2026.
 | --- | --- |
 | 2:02 to 3:29 AM | The first version: Um, Bun, the examiner and PDF reports |
 | 9:21 to 10:51 AM | Faster replies, voices and sounds, tests, this README, going online |
-| After that | Softer voices on Bulbul v4 Flash, smoother moves between screens, fixes for short phones |
+| After that | Softer voices, smoother moves, a logo. Then a family member tried it and it failed them: it cut long answers, repeated itself and only knew engineering. So Um, Bun and the examiner were rebuilt |
 
 The first commits are from 10:05 AM because that is when the repo was made, so the night's work arrived there in 13 commits together.
 
@@ -225,9 +219,11 @@ The first commits are from 10:05 AM because that is when the repo was made, so t
 
 * It has not been tested with real students or a teacher yet, so we can't say it helps. That comes next.
 * It has not been tested on real iPhones and Android phones in a real corridor.
-* Telugu, Hindi, Tamil, Kannada, Malayalam, Marathi and Odia are open. Native speakers still need to check each one. Bengali, Gujarati and Punjabi are listed but closed.
-* Scanned reports are turned away. Reading them needs Document AI.
-* Slides with a few words on each page do not give enough to ask about.
+* Native speakers still need to check each language. So far only computer voices have spoken them from start to finish.
+* Photos were tested with computer-made pages, not yet with real handwriting.
+* The examiner can be wrong. His facts are checked by a second model, not by a teacher.
+* A long scan is turned away. Photos work, up to 10 at a time.
+* The demo video still shows the older version.
 
 <br>
 
