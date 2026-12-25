@@ -109,7 +109,7 @@ A wrapper sends your words to a model and shows you its reply. Here the models n
 * **Turn taking is ours.** A speech detector runs in your browser. If you stopped halfway through a thought, it keeps waiting.
 * **We measured the model and worked around it.** On one real story, 105B handed back an empty form in 8 of 8 tries. With a smallest length on each field it was 0 of 8.
 
-**Why Sarvam?** A student starts in Telugu, drops in "soil fertility" and finishes in English, all in one breath. The first step has to survive that, in eight languages. And Prism gives a number we can set a limit on, where a chat model gives an opinion.
+**Why Sarvam?** A student starts in Telugu, drops in "database" or "photosynthesis" and finishes in English, all in one breath. The first step has to survive that, in eight languages. And Prism gives a number we can set a limit on, where a chat model gives an opinion.
 
 <br>
 
