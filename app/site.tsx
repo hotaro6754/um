@@ -330,7 +330,7 @@ export default function Site() {
           <section className="tongues">
             <h2 className="sr">Eight ways to talk: {[...TALK, ...MORE].join(", ")}</h2>
             {[TALK, MORE].map((row, r) => <div key={r} className={`fat run ${r ? "b" : "a"}`} aria-hidden="true">{[...row, ...row].map((l, i) => <span key={i}>{l}<Cast body="tiny" face={<Whispering />} style={{ position: "relative" }} /></span>)}</div>)}
-            <p>Mix any of them with English, the way you talk to friends. All three answer the same way.</p>
+            <p>Mix any of them with English, the way you talk to friends. Um and Bun answer the same way. The examiner asks in English, or your way if you want.</p>
           </section>
 
           <section className="jobs">

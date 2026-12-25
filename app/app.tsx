@@ -79,7 +79,7 @@ function Setup({ state, go, change }: P) {
         <label htmlFor="name" style={{ fontSize: 20, fontWeight: 550, display: "block", marginTop: u(26) }}>I’m Um. And you are?</label>
         <input id="name" className="name" value={name} maxLength={24} autoComplete="given-name" enterKeyHint="done" placeholder="Your name" onChange={(e) => setName(e.target.value)} />
         <h1 style={{ fontSize: u(46), marginTop: u(40) }}>How do you talk with friends?</h1>
-        <p style={{ marginTop: 10, fontSize: 18 }}>All three will talk like that too.</p>
+        <p style={{ marginTop: 10, fontSize: 18, lineHeight: 1.25 }}>{code === "en" ? "All three will talk like that too." : "Um and Bun talk like that too. The examiner asks in English, until you change it."}</p>
         <div role="radiogroup" aria-label="Language" style={{ position: "relative", display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 18 }}>
           {LANGUAGES.map((l) => {
             const on = l.code === code;
@@ -112,7 +112,7 @@ function Tell({ state, go, change, id }: P & { id?: string }) {
     change((st) => ({ ...st, sessions: [next, ...st.sessions.filter((x) => x.id !== next.id)] }));
     go({ name: "know", id: next.id }, true);
   }, [change, code, go, s]);
-  return <TalkScreen title={s?.ask || "What’s on your mind?"} hint={s ? "Only the new part. I have the rest." : `Any subject. ${mix(code)} is fine. Stop, restart, go in any order.`} line={s?.ask || phrases(code).tell} voice={{ lang: code }} hears={code} onTake={onTake} back={() => go(s ? { name: "know", id: s.id } : { name: "home" }, true)} />;
+  return <TalkScreen title={s?.ask || "What’s on your mind?"} hint={s ? "Only the new part. I have the rest." : `Any subject. ${mix(code)} is fine. Go in any order. Soon you’ll teach it to Bun.`} line={s?.ask || phrases(code).tell} voice={{ lang: code }} hears={code} onTake={onTake} back={() => go(s ? { name: "know", id: s.id } : { name: "home" }, true)} />;
 }
 
 /** The ideas come out of Um's mouth one by one. Next they say the same thing once more, only in English. */
