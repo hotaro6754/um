@@ -1,15 +1,16 @@
-export type LangCode = "te" | "hi" | "ta" | "kn" | "ml" | "mr" | "bn" | "gu" | "pa" | "or";
+export type LangCode = "en" | "te" | "hi" | "ta" | "kn" | "ml" | "mr" | "or";
 
 /** One separate thing the student said: in their own words, and in plain English. */
 export type Point = {
   id: string; own: string; en: string;
-  /** For an uploaded report: the exact words in it, and the page they are on. */
-  from?: string; page?: number;
 };
 
-/** A question whose answer is in the student's own report. Cold ones stay hidden until the rest are done. */
-export type Item = { question: string; points: Point[]; cold: boolean };
-export type Report = { id: string; createdAt: number; title: string; pages: number; items: Item[] };
+/** One idea in a document, with the exact words that prove it is there. */
+export type Idea = { name: string; note: string; quote: string; page: number };
+/** Anything the student brought: a report, a chapter, a photo of notes. Its text is kept apart, see lib/client.ts. */
+export type Report = { id: string; createdAt: number; title: string; field: string; pages: number; ideas: Idea[] };
+/** A document cut into pieces, with the meaning of each piece as numbers, so an answer in Telugu finds a page in English. */
+export type Shelf = { chunks: { page: number; text: string }[]; vectors: string };
 
 export type Verdict = "said" | "unsure" | "missing";
 export type Verdicts = Record<string, Verdict>;
@@ -23,62 +24,84 @@ export type Take = {
   verdicts: Verdicts;
   /** Own-language words that slipped into an English take. */
   slipped?: string[];
-  /** Points where the answer said the opposite of the report. */
-  /** Did it hold up when the examiner pushed? */
-  held?: boolean;
-  clash?: string[];
 };
 
-/** What Bun noticed about an explanation: what good ones do, and the words that lost him. */
-export type Moves = { what: boolean; reason: boolean; example: boolean; matters: boolean; words: string[] };
-export type Gap = "what" | "word" | "reason" | "example" | "matters";
-export type Ask = { gap: Gap; word?: string; got: string; ask: string };
+/** One idea as Bun heard it. "thin": named but not explained. "lost": he could not follow. */
+export type Part = { idea: string; how: "clear" | "thin" | "lost"; why: string };
+export type Score = { clear: number; of: number };
+/** What Bun says about the explanation at the end. Every quote is really the student's. */
+export type Review = { good: { quote: string; why: string }[]; lost: { idea: string; why: string }[]; plan: string[]; start: string };
 
 /** Explaining something to Bun, who only knows what he is told. */
 export type Chat = {
   id: string;
   createdAt: number;
+  lang: LangCode;
   title: string;
-  /** The story this explains, if it came from one. Its points are what Bun should end up knowing. */
+  /** The story this explains, if it came from one. */
   from?: string;
   turns: { who: "you" | "bun"; text: string }[];
-  asked: Ask[];
-  /** Words speech recognition got wrong. Bun never asks about them. */
+  /** A word in his last question that speech recognition may have got wrong. */
+  word?: string;
+  /** Words they told him were not theirs. */
   misheard?: string[];
-  first: Moves;
-  now: Moves;
+  parts: Part[];
+  /** How many parts were clear after the first telling, and after the last. The difference is theirs. */
+  first?: Score; now?: Score;
   back?: string[];
-  /** What the student is known to know. Bun should end up knowing it too. */
-  points?: Point[];
-  question?: string;
-  /** Points that reached Bun. */
-  reached?: Verdicts;
-  /** The whole thing said once, start to end. This is what the student keeps. */
-  final?: { text: string; moves: Moves; at: number };
+  review?: Review;
+  /** The whole thing said once more, if they wanted to. */
+  final?: { text: string; at: number };
 };
 
-export type Line = { en: string; own: string };
+/** How deep they went on a topic. Naming it is not explaining it. */
+export type Depth = 0 | 1 | 2 | 3 | 4;
+export type Topic = { name: string; depth: Depth };
+export type Act = "open" | "probe" | "challenge" | "transfer" | "clarify" | "advance" | "revisit";
+export type Claim = { said: string; ok: "right" | "wrong" | "unsure"; why: string };
+export type Turn = {
+  act: Act; topic: string; question: string;
+  /** What the question rests on: their own words, a page of their document, or the wider subject. */
+  basis: "said" | "document" | "subject"; page?: number;
+  /** His short answer, when the student asked him something. */
+  reply?: string;
+  answer?: string; claims?: Claim[];
+};
+export type Mark = { name: string; level: Depth; why: string; quote: string };
+export type Result = {
+  marks: Mark[]; good: { quote: string; why: string }[]; missing: string[]; plan: string[]; next: string; talk: string;
+};
+export type Viva = {
+  id: string; createdAt: number; lang: LangCode; title: string; field: string;
+  /** Where he got it from. */
+  from?: string; chat?: string; report?: string; told?: string;
+  /** What he understood before he asked anything. */
+  heard: string[]; begun?: boolean;
+  map: Topic[]; turns: Turn[]; most: number; result?: Result;
+};
+
+/** A word they needed, and the English for it. */
+export type Word = { own: string; en: string };
+export type Line = { en: string; own: string; words?: Word[] };
 
 export type Session = {
   id: string;
   createdAt: number;
   lang: LangCode;
-  topic: "project" | "report" | Subject;
+  topic: string;
+  field?: string;
+  /** One thing Um wants to hear more about. */
+  ask?: string;
   questionId?: string;
-  reportId?: string;
-  item?: number;
   title: string;
   question: string;
   points: Point[];
   takes: Take[];
   lines: Record<string, Line>;
-  professorQuestion?: string;
 };
 
-export type Subject = "os" | "dbms" | "java";
-export type Level = 1 | 2 | 3;
-
-export type Profile = { name: string; lang: LangCode; subject: Subject; createdAt: number };
+/** `exam`: the language the examiner speaks. English, unless they choose their own. */
+export type Profile = { name: string; lang: LangCode; createdAt: number; exam?: LangCode };
 
 export type State = {
   v: 1;
@@ -86,7 +109,7 @@ export type State = {
   sessions: Session[];
   reports: Report[];
   chats: Chat[];
+  vivas: Viva[];
   /** No voices, sounds or buzzing. For a class or a bus. */
   quiet?: boolean;
-  levels: Record<Subject, Level>;
 };

@@ -1,18 +1,30 @@
 "use client";
-import type { LangCode, Session, State } from "./types.ts";
+import type { Chat, LangCode, Report, Shelf, State } from "./types.ts";
 import { isQuiet, wakeNoise } from "./noise.ts";
 import { loadEars, toWav } from "./mic.ts";
 import { soften } from "./soft.ts";
 import { pieces } from "./pieces.ts";
-import { known, saidInEnglish, takeOf } from "./logic.ts";
 
 const KEY = "um:v1";
-export const EMPTY: State = { v: 1, profile: null, sessions: [], reports: [], chats: [], levels: { os: 2, dbms: 2, java: 2 } };
+export const EMPTY: State = { v: 1, profile: null, sessions: [], reports: [], chats: [], vivas: [] };
+
+/** Things saved by an older version of the app still open. */
+function mend(s: State): State {
+  type Old = Report & { items?: { points: { en: string; from?: string; page?: number }[] }[] };
+  return {
+    ...EMPTY, ...s,
+    chats: (s.chats ?? []).map((c: Chat) => ({ ...c, lang: c.lang ?? s.profile?.lang ?? "en", parts: c.parts ?? [] })),
+    reports: (s.reports ?? []).map((r: Old) => ({
+      id: r.id, createdAt: r.createdAt, title: r.title, pages: r.pages, field: r.field ?? "",
+      ideas: r.ideas ?? (r.items ?? []).flatMap((i) => i.points.map((p) => ({ name: p.en, note: p.en, quote: p.from ?? "", page: p.page ?? 1 }))),
+    })),
+  };
+}
 
 export function load(): State {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || "null");
-    return s?.v === 1 ? { ...EMPTY, ...s } : EMPTY;
+    return s?.v === 1 ? mend(s) : EMPTY;
   } catch { return EMPTY; }
 }
 export function save(s: State) {
@@ -32,14 +44,14 @@ export const post = async <T,>(path: string, body: unknown) =>
 export const send = async <T,>(path: string, form: FormData) => read<T>(await net(path, { method: "POST", body: form }));
 
 export type Heard = { text: string; /** Sounds like a finished answer. */ done: boolean };
-export async function hear(wav: Blob, language: LangCode | "english", opt: { words?: string[]; asks?: string } = {}): Promise<Heard> {
+export async function hear(wav: Blob, language: LangCode, opt: { words?: string[]; asks?: string; /** A piece of a longer answer may be empty. */ quiet?: boolean } = {}): Promise<Heard> {
   const f = new FormData();
   f.set("audio", wav, "take.wav");
   f.set("lang", language);
   if (opt.words?.length) f.set("words", JSON.stringify(opt.words));
   if (opt.asks) f.set("asks", opt.asks.slice(0, 400));
   const r = await send<Heard>("/api/transcribe", f);
-  if (!r.text.trim()) throw new Error("I couldn't hear that. Come a little closer and try again.");
+  if (!r.text.trim() && !opt.quiet) throw new Error("I couldn't hear that. Come a little closer and try again.");
   return r;
 }
 
@@ -165,7 +177,7 @@ export async function replay(id: string) {
   return true;
 }
 
-/** The student's best 30 seconds of each explanation. Recordings never leave the phone except to be turned into words. */
+/** Their best telling of each explanation, and the text of each document. Recordings never leave the phone except to be turned into words. */
 const db = () => new Promise<IDBDatabase>((ok, no) => {
   const r = indexedDB.open("um", 1);
   r.onupgradeneeded = () => r.result.createObjectStore("audio");
@@ -179,18 +191,8 @@ const store = async <T,>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => ID
 export const keepAudio = (id: string, wav: Blob) => store("readwrite", (s) => s.put(wav, id)).catch(() => {});
 export const findAudio = (id: string) => store<Blob | undefined>("readonly", (s) => s.get(id)).catch(() => undefined);
 
+export const keepShelf = (id: string, shelf: Shelf) => store("readwrite", (s) => s.put(shelf, `shelf:${id}`)).catch(() => {});
+export const findShelf = (id?: string) => (id ? store<Shelf | undefined>("readonly", (s) => s.get(`shelf:${id}`)).catch(() => undefined) : Promise.resolve(undefined));
+
 /** Everything this app keeps on the phone. */
 export const forget = async () => { localStorage.removeItem(KEY); await store("readwrite", (s) => s.clear()).catch(() => {}); };
-
-/** Points that were stuck in the first English take and came out later. */
-export function umsGone(sessions: Session[]) {
-  let n = 0;
-  for (const s of sessions) {
-    const first = takeOf(s, "english")?.verdicts;
-    if (!first) continue;
-    const knows = new Set(known(s));
-    for (const id of saidInEnglish(s)) if (knows.has(id) && first[id] !== "said") n++;
-  }
-  return n;
-}
-export const saidCount = (sessions: Session[]) => sessions.reduce((n, s) => n + saidInEnglish(s).size, 0);

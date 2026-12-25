@@ -1,40 +1,39 @@
 import type { LangCode } from "./types.ts";
 
-export type Language = {
-  code: LangCode;
-  english: string;
-  sarvam: string;
-  /** Languages we have run the full flow in. The rest stay visible but closed. */
-  open: boolean;
-};
+export type Language = { code: LangCode; english: string; sarvam: string; script: string };
 
+/** Each of these is spoken mixed with English, the way students really talk. */
 export const LANGUAGES: Language[] = [
-  { code: "te", english: "Telugu", sarvam: "te-IN", open: true },
-  { code: "hi", english: "Hindi", sarvam: "hi-IN", open: true },
-  { code: "ta", english: "Tamil", sarvam: "ta-IN", open: true },
-  { code: "kn", english: "Kannada", sarvam: "kn-IN", open: true },
-  { code: "ml", english: "Malayalam", sarvam: "ml-IN", open: true },
-  { code: "mr", english: "Marathi", sarvam: "mr-IN", open: true },
-  { code: "or", english: "Odia", sarvam: "od-IN", open: true },
-  { code: "bn", english: "Bengali", sarvam: "bn-IN", open: false },
-  { code: "gu", english: "Gujarati", sarvam: "gu-IN", open: false },
-  { code: "pa", english: "Punjabi", sarvam: "pa-IN", open: false },
+  { code: "te", english: "Telugu", sarvam: "te-IN", script: "Telugu" },
+  { code: "hi", english: "Hindi", sarvam: "hi-IN", script: "Devanagari" },
+  { code: "ta", english: "Tamil", sarvam: "ta-IN", script: "Tamil" },
+  { code: "kn", english: "Kannada", sarvam: "kn-IN", script: "Kannada" },
+  { code: "ml", english: "Malayalam", sarvam: "ml-IN", script: "Malayalam" },
+  { code: "mr", english: "Marathi", sarvam: "mr-IN", script: "Devanagari" },
+  { code: "or", english: "Odia", sarvam: "od-IN", script: "Odia" },
+  { code: "en", english: "English", sarvam: "en-IN", script: "Latin" },
 ];
 
-export const lang = (code: LangCode) => LANGUAGES.find((l) => l.code === code)!;
-export const isLang = (x: unknown): x is LangCode => LANGUAGES.some((l) => l.code === x && l.open);
+export const lang = (code: LangCode) => LANGUAGES.find((l) => l.code === code) ?? LANGUAGES.at(-1)!;
+export const isLang = (x: unknown): x is LangCode => LANGUAGES.some((l) => l.code === x);
+/** "Telugu + English", or just "English". */
+export const mix = (code: LangCode) => (code === "en" ? "English" : `${lang(code).english} + English`);
 
-/** What the app says aloud before a student talks. Never shown on screen. */
-type Phrases = { projectQuestion: string; subjectLead: string };
+/** How to write in the student's language. One rule for every line the app makes up, so all three talk alike. */
+export const style = (code: LangCode) => code === "en"
+  ? "Write in simple spoken English."
+  : `Write the way young people in India really speak ${lang(code).english}: ${lang(code).english} grammar and everyday words in ${lang(code).script} script, with every technical or common English word (like soil, nutrients, example, project, water, result) kept in English letters. Never use a bookish ${lang(code).english} word where people would say the English one. Never write ${lang(code).english} in English letters.`;
 
-const PHRASES: Partial<Record<LangCode, Phrases>> = {
-  te: { projectQuestion: "మీరు చేసిన ఒక project గురించి చెప్పండి. మీ భాషలోనే చెప్పండి, English పదాలు కలిపినా పర్వాలేదు.", subjectLead: "ఈ ప్రశ్నకు మీ భాషలో జవాబు చెప్పండి." },
-  hi: { projectQuestion: "अपने किसी एक project के बारे में बताइए। अपनी भाषा में बोलिए, English के शब्द मिलाना ठीक है।", subjectLead: "इस सवाल का जवाब अपनी भाषा में दीजिए।" },
-  ta: { projectQuestion: "நீங்கள் செய்த ஒரு project பற்றி சொல்லுங்கள். உங்கள் மொழியிலேயே பேசுங்கள், English வார்த்தைகள் கலந்தாலும் பரவாயில்லை.", subjectLead: "இந்தக் கேள்விக்கு உங்கள் மொழியில் பதில் சொல்லுங்கள்." },
-  kn: { projectQuestion: "ನೀವು ಮಾಡಿದ ಒಂದು project ಬಗ್ಗೆ ಹೇಳಿ. ನಿಮ್ಮ ಭಾಷೆಯಲ್ಲೇ ಮಾತನಾಡಿ, English ಪದಗಳನ್ನು ಸೇರಿಸಿದರೂ ಪರವಾಗಿಲ್ಲ.", subjectLead: "ಈ ಪ್ರಶ್ನೆಗೆ ನಿಮ್ಮ ಭಾಷೆಯಲ್ಲಿ ಉತ್ತರ ಹೇಳಿ." },
-  ml: { projectQuestion: "നിങ്ങൾ ചെയ്ത ഒരു project നെക്കുറിച്ച് പറയൂ. നിങ്ങളുടെ ഭാഷയിൽ തന്നെ സംസാരിക്കൂ, English വാക്കുകൾ ചേർത്താലും കുഴപ്പമില്ല.", subjectLead: "ഈ ചോദ്യത്തിന് നിങ്ങളുടെ ഭാഷയിൽ ഉത്തരം പറയൂ." },
-  mr: { projectQuestion: "तुम्ही केलेल्या एका project बद्दल सांगा. तुमच्या भाषेतच बोला, English शब्द वापरले तरी चालेल.", subjectLead: "या प्रश्नाचे उत्तर तुमच्या भाषेत सांगा." },
-  or: { projectQuestion: "ଆପଣ କରିଥିବା ଗୋଟିଏ project ବିଷୟରେ କୁହନ୍ତୁ। ନିଜ ଭାଷାରେ କୁହନ୍ତୁ, English ଶବ୍ଦ ମିଶାଇଲେ ବି ଚଳିବ।", subjectLead: "ଏହି ପ୍ରଶ୍ନର ଉତ୍ତର ନିଜ ଭାଷାରେ କୁହନ୍ତୁ।" },
+/** Lines that never change, so they are written once by hand. */
+type Phrases = { tell: string; bun: (title: string) => string; teach: string; got: string; lost: string };
+const PHRASES: Record<LangCode, Phrases> = {
+  en: { tell: "What do you want to talk about today? Say it any way it comes out.", bun: (t) => `What is ${t}? I know nothing about it. Tell me simply.`, teach: "Teach me something new!", got: "So here’s what I got.", lost: "I’m still lost. Can you start again, slowly?" },
+  te: { tell: "ఈరోజు ఏ topic గురించి చెప్తారు? ఎలా వస్తే అలా చెప్పండి, English కలిపినా పర్వాలేదు.", bun: (t) => `${t} అంటే ఏంటి? నాకు అసలు ఏమీ తెలియదు, simple గా చెప్పు.`, teach: "నాకు ఏదైనా కొత్త విషయం నేర్పించు!", got: "నాకు అర్థమైంది ఇది.", lost: "నాకు ఇంకా అర్థం కాలేదు. మళ్ళీ మొదటి నుంచి, మెల్లగా చెప్తావా?" },
+  hi: { tell: "आज किस topic के बारे में बताएँगे? जैसे आए वैसे बोलिए, English मिलाना ठीक है।", bun: (t) => `${t} क्या होता है? मुझे कुछ नहीं पता, simple करके बताओ।`, teach: "मुझे कुछ नया सिखाओ!", got: "मुझे ये समझ आया।", lost: "मुझे अभी भी समझ नहीं आया। फिर से, धीरे धीरे बताओगे?" },
+  ta: { tell: "இன்று எந்த topic பற்றி சொல்லப் போகிறீர்கள்? எப்படி வருகிறதோ அப்படியே சொல்லுங்கள், English கலந்தாலும் பரவாயில்லை.", bun: (t) => `${t} என்றால் என்ன? எனக்கு ஒன்றுமே தெரியாது, simple ஆக சொல்லு.`, teach: "எனக்கு ஏதாவது புதுசா சொல்லிக் கொடு!", got: "எனக்குப் புரிந்தது இது.", lost: "எனக்கு இன்னும் புரியவில்லை. மறுபடியும் மெதுவாக சொல்கிறாயா?" },
+  kn: { tell: "ಇವತ್ತು ಯಾವ topic ಬಗ್ಗೆ ಹೇಳುತ್ತೀರಿ? ಹೇಗೆ ಬರುತ್ತದೋ ಹಾಗೆ ಹೇಳಿ, English ಸೇರಿಸಿದರೂ ಪರವಾಗಿಲ್ಲ.", bun: (t) => `${t} ಅಂದರೆ ಏನು? ನನಗೆ ಏನೂ ಗೊತ್ತಿಲ್ಲ, simple ಆಗಿ ಹೇಳು.`, teach: "ನನಗೆ ಏನಾದರೂ ಹೊಸದು ಕಲಿಸು!", got: "ನನಗೆ ಅರ್ಥವಾಗಿದ್ದು ಇದು.", lost: "ನನಗೆ ಇನ್ನೂ ಅರ್ಥವಾಗಿಲ್ಲ. ಮತ್ತೆ ಮೊದಲಿಂದ, ನಿಧಾನವಾಗಿ ಹೇಳುತ್ತೀಯಾ?" },
+  ml: { tell: "ഇന്ന് ഏത് topic നെക്കുറിച്ചാണ് പറയുന്നത്? വരുന്നതുപോലെ പറയൂ, English ചേർത്താലും കുഴപ്പമില്ല.", bun: (t) => `${t} എന്നാൽ എന്താ? എനിക്ക് ഒന്നും അറിയില്ല, simple ആയി പറഞ്ഞുതാ.`, teach: "എനിക്ക് പുതിയ എന്തെങ്കിലും പഠിപ്പിച്ചുതാ!", got: "എനിക്ക് മനസ്സിലായത് ഇതാണ്.", lost: "എനിക്ക് ഇപ്പോഴും മനസ്സിലായില്ല. ഒന്നുകൂടി പതുക്കെ പറയാമോ?" },
+  mr: { tell: "आज कोणत्या topic बद्दल सांगणार? जसं येईल तसं बोला, English मिसळलं तरी चालेल.", bun: (t) => `${t} म्हणजे काय? मला काहीच माहीत नाही, simple करून सांग.`, teach: "मला काहीतरी नवीन शिकव!", got: "मला हे समजलं.", lost: "मला अजून समजलं नाही. पुन्हा पहिल्यापासून, हळू सांगशील का?" },
+  or: { tell: "ଆଜି କେଉଁ topic ବିଷୟରେ କହିବେ? ଯେମିତି ଆସୁଛି ସେମିତି କୁହନ୍ତୁ, English ମିଶାଇଲେ ବି ଚଳିବ।", bun: (t) => `${t} ମାନେ କ’ଣ? ମୋତେ କିଛି ଜଣା ନାହିଁ, simple କରି କୁହ।`, teach: "ମୋତେ କିଛି ନୂଆ ଶିଖାଅ!", got: "ମୁଁ ଏହା ବୁଝିଲି।", lost: "ମୁଁ ଏବେ ବି ବୁଝିପାରିଲି ନାହିଁ। ପୁଣି ଥରେ ଧୀରେ ଧୀରେ କହିବ?" },
 };
-
-export const phrases = (code: LangCode) => PHRASES[code] ?? PHRASES.hi!;
+export const phrases = (code: LangCode) => PHRASES[code] ?? PHRASES.en;
