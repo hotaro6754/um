@@ -261,7 +261,7 @@ export default function Site() {
     <LazyMotion features={domAnimation}><MotionConfig reducedMotion="user">
       <div className="site" ref={box}>
         <header className="bar">
-          <a href="#top" className="fat mark" aria-label="Um, back to the top">um</a>
+          <a href="#top" className="mark" aria-label="Um, back to the top"><img src="/icons/um-192.png" width={52} height={52} alt="" /></a>
           <nav><a href={REPO} className="code">GitHub</a><Start>Start</Start></nav>
         </header>
 
