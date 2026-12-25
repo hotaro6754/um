@@ -4,7 +4,9 @@
 
 Built for the Sarvam Year-End Hackathon 2026. Track: **Learn a New Skill**.
 
-[Watch the 2 minute demo, sound on](docs/um-demo.mp4) · [Run it](#run-it) · [The research](#the-research-behind-it) · [What we measured](#what-we-measured) · [What it can't do yet](#what-it-cant-do-yet)
+[Run it](#run-it) · [The research](#the-research-behind-it) · [What we measured](#what-we-measured) · [What it can't do yet](#what-it-cant-do-yet)
+
+<a href="docs/um-demo.mp4"><img src="docs/play.webp" width="100%" alt="Play the demo video. Um with his mouth wide open and a play button on his tongue. 2 minutes, sound on."></a>
 
 <br>
 
@@ -151,6 +153,19 @@ lib/ground.ts          Finds which page a quote is really on
 
 Next.js 16, React 19, TypeScript and plain CSS. No UI kit. The speech detector is [Silero VAD](https://github.com/snakers4/silero-vad), rewritten to run without a machine learning library.
 </details>
+
+<br>
+
+## How it was built
+
+From scratch, during the hackathon. All times are Indian time, 25 December 2026.
+
+| When | What |
+| --- | --- |
+| 2:02 to 3:29 AM | The first version: Um, Bun, the examiner and PDF reports |
+| 9:21 to 10:51 AM | Faster replies, voices and sounds, tests, this README, going online |
+
+The first commits are from 10:05 AM because that is when the repo was made, so the night's work arrived there in 13 commits together.
 
 <br>
 
