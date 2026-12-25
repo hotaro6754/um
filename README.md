@@ -2,9 +2,11 @@
 
 **Um is where a student practises saying what they already know, before it counts.**
 
+You talk, in your own language or in English. Three characters listen, each in a different way. Sarvam's models hear you, find the idea that did not come out, and ask you for exactly that one. No typing, no score, and never a ready answer before you have tried.
+
 Built for the Sarvam Year-End Hackathon 2026. Track: **Learn a New Skill**.
 
-[Run it](#run-it) · [The research](#the-research-behind-it) · [What we measured](#what-we-measured) · [What it can't do yet](#what-it-cant-do-yet)
+[The problem](#the-problem) · [How it solves it](#one-idea-three-listeners) · [How we use Sarvam](#how-we-use-sarvam) · [Run it](#run-it) · [The research](#the-research-behind-it) · [What we measured](#what-we-measured) · [What it can't do yet](#what-it-cant-do-yet)
 
 <a href="docs/um-demo.mp4"><img src="docs/play.webp" width="100%" alt="Moving demo of the app: an Um sits on each stuck idea and jumps off when you say it, Bun gets lost and asks why, and the examiner reads a report. Tap for the full 2 minute video with sound."></a>
 
@@ -19,6 +21,8 @@ That gap is not a knowledge gap. The idea is there, often in Telugu or Hindi or 
 A friend gets bored. A teacher has sixty students. A chatbot gives you *its* answer, and then you have read a good answer, not said one.
 
 So Um has one rule: **it never answers for you before you have tried.** You always speak first.
+
+**Who it is for.** First, engineering and degree students with a project viva coming, who think in one language and are examined in another. The same gap is there in a job interview, a seminar or a thesis defence, or any time you explain your work to someone outside your field. Bun and the report examiner already work for those, because they take any topic and any report with enough text in it.
 
 <br>
 
@@ -55,18 +59,62 @@ A locked, broken or scanned file gets a plain sentence about what to do. No PDF 
 
 <br clear="right">
 
-## What happens when you stop talking
+## How we use Sarvam
 
-<img src="docs/turn.webp" width="100%" alt="Five steps. Your phone hears you stop. Saaras v4 writes it down. Sarvam 105B finds the gap. Prism checks it. Bulbul v3 asks you.">
+Four Sarvam products, one job each. This is what happens in the few seconds after you stop talking:
 
-| Sarvam product | What it does here | Where |
+<img src="docs/turn.webp" width="100%" alt="Five steps. Your phone hears you stop. Saaras v4 writes it down. Sarvam 105B finds the gap. Prism checks it. Bulbul v4 Flash asks you.">
+
+| Sarvam product | Its job in Um | Where |
 | --- | --- | --- |
-| **Saaras v4** | Writes your own language in English letters, or mixed speech as you mixed it. `keyterms` carry the names in your report, so "ESP32" arrives as ESP32 | [`transcribe`](app/api/transcribe/route.ts) |
-| **Sarvam 105B** | Splits a messy story into ideas, reads the report, works out what Bun did not get | [`points`](app/api/points/route.ts) · [`report`](app/api/report/route.ts) · [`bun`](lib/bun.ts) |
-| **Prism** | Answers yes or no questions with a probability: was this idea said, is this supported, had you finished talking? | [`check`](app/api/check/route.ts) · [`judge`](lib/sarvam.ts) |
-| **Bulbul v3** | One voice for each character. We then bend it in the browser so Um and Bun sound like cartoons | [`speak`](app/api/speak/route.ts) · [`toon`](lib/toon.ts) |
+| **Saaras v4**<br>speech to text | Hears the student. `translit` writes Telugu or Hindi in English letters, `codemix` keeps mixed speech mixed. `keyterms` carry the names from your own story and report | [`transcribe`](app/api/transcribe/route.ts) |
+| **Sarvam 105B**<br>language model | Finds the ideas. It splits a messy story into separate ideas, reads a whole report into viva questions, and works out what Bun did not get. It replies in a strict JSON shape, so the app never has to guess what it meant | [`points`](app/api/points/route.ts) · [`report`](app/api/report/route.ts) · [`bun`](lib/bun.ts) |
+| **Prism**<br>yes or no, with a probability | The judge. Was this idea said? Is this sentence supported by the page? Had you finished talking? It checks what 105B wrote before you see it | [`check`](app/api/check/route.ts) · [`judge`](lib/sarvam.ts) |
+| **Bulbul v4 Flash**<br>text to speech | A voice for each character, picked by ear. The mouth on the screen opens with the real sound. The phone takes the sharp edge off first | [`voices`](lib/voices.ts) · [`soft`](lib/soft.ts) |
 
-**Why Sarvam and not one big chatbot?** A student starts in Telugu, drops in "oxygen sensor", and finishes in English, in one breath. The first step has to survive that. And Prism gives a number we can set a limit on, where a chat model gives an opinion.
+### One real run, step by step
+
+This is real output from the app. The voice was made by a computer, speaking Telugu.
+
+**1. Say it messy.** Saaras v4 wrote down, in English letters:
+
+> Nenu chepala cheruvuki oka alarm cheshanu. Raatri oxygen thagguthundi, appudu chepalu chanipothaayi. ESP3 to aidu nimishalaku okasaari chaduvuthundi, thakkuvaithe raithu phone moguthundi.
+
+It heard "ESP3" where the voice said ESP32. That happens, so see step 3.
+
+**2. Find the ideas.** Sarvam 105B turned that into four things the student clearly knows:
+
+> I made an alarm. · The fish die when oxygen decreases at night. · It reads data every five minutes. · The farmer's phone rings if the level is low.
+
+**3. Now in English.** The student tried once. With `ESP32` given as a key term, Saaras got it right:
+
+> I made an alarm for a fish pond. If oxygen is low, the ESP32 call to farmer phone.
+
+**4. What arrived?** Prism gave each idea a number. The broken grammar did not matter:
+
+| Idea | Was it said? | On screen |
+| --- | --- | --- |
+| I made an alarm | 0.95 | Said |
+| The fish die when oxygen decreases at night | 0.04 | **An Um sits on it** |
+| It reads data every five minutes | 0.02 | **An Um sits on it** |
+| The farmer's phone rings if the level is low | 0.83 | Said |
+
+So the student is asked for two ideas, not for the whole speech again.
+
+**5. Then a friend who knows nothing.** Bun heard the same sentence and said, in his Bulbul voice:
+
+> Wait. You lost me at "ESP32". What is that?
+
+### Why this is not a wrapper
+
+A wrapper sends your words to a model and shows you its reply. Here the models never get the last word:
+
+* **One model checks another.** 105B writes, Prism checks, and plain code throws out what fails. In a report, every idea must have a quote that is really on that page.
+* **Bun's questions are chosen by code.** It looks at what you left out, in a fixed order. A hard word comes first, because it blocks everything after it.
+* **Turn taking is ours.** A speech detector runs in your browser. While you are quiet, Prism is asked whether that sounded finished. If it did, the reply comes sooner. If you stopped halfway, Um keeps waiting.
+* **Your progress is yours.** The app remembers which ideas got stuck, and brings them back later with no help.
+
+**Why Sarvam?** A student starts in Telugu, drops in "oxygen sensor" and finishes in English, all in one breath. The first step has to survive that. And Prism gives a number we can set a limit on, where a chat model gives an opinion.
 
 <br>
 
@@ -129,7 +177,7 @@ npm run build && npm start     # http://localhost:3000
 The microphone needs `localhost` or `https`. It is made for a phone, so make the window narrow on a laptop.
 
 ```bash
-npm test                       # 30 tests, no key needed
+npm test                       # 33 tests, no key needed
 npm run typecheck
 ```
 
@@ -146,7 +194,8 @@ scripts/draw.cjs       Draws the grainy bodies, dot by dot
 lib/vad.ts             Speech detector running in the browser
 lib/ears.ts            Is it you talking, or the room?
 lib/useTake.ts         One turn: listen, notice the end, write it down early
-lib/toon.ts            Turns a normal voice into a cartoon one
+lib/voices.ts          Which voice belongs to which character
+lib/soft.ts            Takes the sharp edge off the voices
 lib/noise.ts           Hello, hmm, yay and grumble, made in code
 lib/ground.ts          Finds which page a quote is really on
 ```
@@ -164,6 +213,7 @@ From scratch, during the hackathon. All times are Indian time, 25 December 2026.
 | --- | --- |
 | 2:02 to 3:29 AM | The first version: Um, Bun, the examiner and PDF reports |
 | 9:21 to 10:51 AM | Faster replies, voices and sounds, tests, this README, going online |
+| After that | Softer voices on Bulbul v4 Flash, smoother moves between screens, fixes for short phones |
 
 The first commits are from 10:05 AM because that is when the repo was made, so the night's work arrived there in 13 commits together.
 
@@ -171,7 +221,7 @@ The first commits are from 10:05 AM because that is when the repo was made, so t
 
 ## What it can't do yet
 
-* It has not been used by enough students, or any teacher, to say it helps. That comes next.
+* It has not been tested with real students or a teacher yet, so we can't say it helps. That comes next.
 * It has not been tested on real iPhones and Android phones in a real corridor.
 * Telugu, Hindi, Tamil, Kannada, Malayalam, Marathi and Odia are open. Native speakers still need to check each one. Bengali, Gujarati and Punjabi are listed but closed.
 * Scanned reports are turned away. Reading them needs Document AI.
