@@ -6,7 +6,7 @@ Built for the Sarvam Year-End Hackathon 2026. Track: **Learn a New Skill**.
 
 [Run it](#run-it) · [The research](#the-research-behind-it) · [What we measured](#what-we-measured) · [What it can't do yet](#what-it-cant-do-yet)
 
-<a href="docs/um-demo.mp4"><img src="docs/play.webp" width="100%" alt="Play the demo video. Um with his mouth wide open and a play button on his tongue. 2 minutes, sound on."></a>
+<a href="docs/um-demo.mp4"><img src="docs/play.webp" width="100%" alt="Moving demo of the app: an Um sits on each stuck idea and jumps off when you say it, Bun gets lost and asks why, and the examiner reads a report. Tap for the full 2 minute video with sound."></a>
 
 <br>
 
