@@ -66,7 +66,7 @@ function Setup({ state, go, change }: P) {
   const wipe = async () => {
     if (!sure) return setSure(true);
     await forget();
-    location.assign("/");
+    location.assign("/talk");
   };
   const done = () => {
     change((s) => ({ ...s, profile: { createdAt: Date.now(), ...s.profile, name: name.trim(), lang: code } }));

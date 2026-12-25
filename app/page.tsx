@@ -1,5 +1,6 @@
-import App from "./app";
+import "./site.css";
+import Site from "./site";
 
 export default function Page() {
-  return <App />;
+  return <Site />;
 }

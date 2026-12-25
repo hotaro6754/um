@@ -10,7 +10,9 @@
   --spring: cubic-bezier(.3, 1.5, .5, 1); --out: cubic-bezier(.2, .8, .2, 1);
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { height: 100%; overflow: hidden; background: var(--ink); overscroll-behavior: none; }
+html { background: var(--ink); }
+/* the app never scrolls as a page, the front page does */
+:is(html, body):has(.phone) { height: 100%; overflow: hidden; overscroll-behavior: none; }
 body { font: 500 max(16px, calc(var(--u) * 17)) / 1.35 Text, system-ui, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
 button, input { font: inherit; color: inherit; background: none; border: 0; }
 button { cursor: pointer; touch-action: manipulation; }
@@ -21,7 +23,7 @@ button:disabled { cursor: default; }
 
 @media (min-width: 700px) {
   :root { --W: 390px; --H: min(844px, calc(100svh - 48px)); }
-  body { background: var(--blue); }
+  body:has(.phone) { background: var(--blue); }
   .wall { display: block; position: fixed; inset: 0; overflow: hidden; color: #7189f0; font: 400 min(62vw, 90vh)/.8 Fat; }
   .wall span { position: absolute; white-space: nowrap; left: -4vw; top: -8vh; }
   .wall span + span { left: -26vw; top: 52vh; }

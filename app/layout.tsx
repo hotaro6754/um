@@ -10,10 +10,7 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>
-        <div className="wall" aria-hidden="true"><span>um um</span><span>um um</span></div>
-        <div className="phone">{children}</div>
-      </body>
+      <body>{children}</body>
     </html>
   );
 }
