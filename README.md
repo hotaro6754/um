@@ -76,28 +76,34 @@ Six Sarvam models and services, one job each. Take one away and a part of the ap
 
 ### One real run
 
-Real output from the app. The student's voice was made by a computer.
+Real output from one go through the whole app, start to end. The student was played by a computer: a made voice, and answers written by a model.
 
-**1. Say it mixed.** 53 seconds of Telugu and English about a family farm. Um found eight ideas, like:
+**1. Say it mixed.** 47 seconds of Telugu and English about how vaccines work. Um heard every word and found eight ideas, like:
 
-> మా నాన్న urea ఎక్కువ వేస్తారు, కానీ ప్రతి సంవత్సరం yield తగ్గుతుంది.
+> Memory cells ఆ virus-ని చాలా కాలం గుర్తుంచుకుంటాయి. *(Memory cells remember that virus for a long time.)*
 
-**2. Now only in English.** The student said *"every year the yield తగ్గుతుంది"*. Um caught it and gave the word, **తగ్గుతుంది → decreases**. Start again, only English.
+**2. Now only in English.** Three ideas came out in English and five still had an Um on them. For one of them:
 
-**3. The Ums.** Three ideas came out in English and five had an Um on them. For one of them:
+> మా చెల్లికి చిన్నప్పుడు vaccine వేస్తే 2 రోజులు fever వచ్చింది. → **My sister got a fever after vaccine.**
 
-> మా ఊళ్ళో అందరూ వ్యవసాయం చేస్తారు. → **Everyone in my village does agriculture.**
+After one more try, three were left.
 
-After one more try, four were left.
+**3. Bun** had heard all of it from Um, and asked about the missing link:
 
-**4. Bun** had heard all of it from Um, and asked about the missing link:
+> antibodies special proteins అని చెప్పావు, అవి viruses ని ఎలా గుర్తిస్తాయి? *(You said antibodies are special proteins. How do they recognise viruses?)*
 
-> ఎక్కువ urea వల్ల నేల acidic గా మారడానికి అసలు కారణం ఏంటి? *(What really makes the soil acidic when there is too much urea?)*
+**4. The examiner** started from the student's own words, and did not let a wrong idea pass:
 
-**5. The examiner**, in another run about soil. The student was asked how much cow dung is enough, was not sure, and asked back:
+> **Student:** They store the mark by keeping a small copy of the virus in their own cell.<br>
+> **Examiner:** If memory cells do not hold the virus itself, what exactly do they keep to recognise the invader next time?<br>
+> **Student:** They keep only the shape and design of the virus, not the live virus itself.
 
-> **Student:** Can you tell me how many kilo of cow dung is good for one bigha of land?
-> **Examiner:** The amount depends on your soil test and the crop you grow, because different soils need different nutrients. How do you check if your soil is actually healthy enough for the next season's planting?
+And when the student was not sure and asked back, he answered:
+
+> **Student:** What part of the virus is actually dangerous, sir?<br>
+> **Examiner:** The dangerous part is usually the genetic material like RNA or DNA that lets the virus copy itself inside your cells, so leaving it out keeps the vaccine safe.
+
+**What this run got wrong.** Um let one Telugu word pass in the English round, and the examiner's result praised a line he had marked wrong. Both are fixed, and [the tests](tests) now check for the second one.
 
 ### Why this is not a wrapper
 
