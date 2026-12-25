@@ -72,7 +72,7 @@ function Setup({ state, go, change }: P) {
   };
   const done = () => {
     change((s) => ({ ...s, profile: { name: name.trim(), lang: code, subject: "os", createdAt: Date.now(), ...(s.profile && { subject: s.profile.subject }) } }));
-    go(state.sessions.length ? { name: "home" } : { name: "tell" });
+    go({ name: "home" }, true);
   };
   return (
     <main className="s scroll" style={colours("blue")}>
@@ -472,7 +472,8 @@ export default function App() {
 
   useEffect(() => {
     const s = load();
-    const first: View = history.state?.view ?? (s.profile ? { name: "home" } : { name: "intro", step: 0 });
+    // Opening the app always starts at home, never in the middle of something. Unfinished work waits there.
+    const first: View = s.profile ? { name: "home" } : { name: "intro", step: 0 };
     setState(s);
     setQuiet(!!s.quiet);
     history.replaceState({ view: first }, "");
