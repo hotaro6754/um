@@ -1,4 +1,4 @@
-const bare = (s: string) => s.toLowerCase().replace(/ﬁ/g, "fi").replace(/ﬂ/g, "fl").replace(/[^\p{L}\p{N}]/gu, "");
+const bare = (s: string) => s.toLowerCase().replace(/ﬁ/g, "fi").replace(/ﬂ/g, "fl").replace(/[^\p{L}\p{M}\p{N}]/gu, "");
 
 /** The page a quote is really on, or 0. This is how invented quotes are thrown away. */
 export function pageOf(quote: string, pages: string[]): number {
@@ -18,7 +18,10 @@ export function trim(pages: string[], max = 60_000): string {
   return text.length <= max ? text : `${text.slice(0, max * 0.65)}\n\n[...]\n\n${text.slice(-max * 0.35)}`;
 }
 
-const words = (s: string) => new Set(s.toLowerCase().match(/[a-z0-9]{4,}/g) ?? []);
+/** Is this really something they said? Looser than a page of print, because the model tidies commas and spaces. */
+export const theirs = (quote: string, said: string) => { const q = bare(quote); return q.length >= 6 && bare(said).includes(q); };
+
+const words = (s: string) => new Set(s.toLowerCase().match(/[\p{L}\p{M}\p{N}]{4,}/gu) ?? []);
 
 /** Do two texts talk about the same thing? Share of the shorter one's words found in the other. */
 export function alike(a: string, b: string): number {
