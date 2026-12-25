@@ -6,7 +6,7 @@ import { findShelf, keepShelf, post, prepare, send } from "@/lib/client";
 import { mix } from "@/lib/languages";
 import { noise } from "@/lib/noise";
 import { LEVEL, QUESTIONS, told as toldOf, vivaOf } from "@/lib/topic";
-import type { Claim, LangCode, Report, Result, Shelf, Topic, Turn, Viva as Exam } from "@/lib/types";
+import type { Claim, Depth, LangCode, Report, Result, Shelf, Topic, Turn, Viva as Exam } from "@/lib/types";
 import { useLine, useTake } from "@/lib/useTake";
 import { listenFor } from "@/lib/words";
 
@@ -48,7 +48,7 @@ function Stand({ t, title, size, before, note, look = "unmoved", ready, back, sa
 }
 
 const BASIS = (q: Turn, doc: boolean, spoke: boolean) => (doc && !spoke && q.act === "open" ? "From your document" : q.basis === "document" ? `From page ${q.page} of your document` : q.basis === "said" ? "From what you said" : doc ? "Beyond your document" : "About the subject");
-type Step = { claims: Claim[]; map: Topic[]; turn: Turn } & Partial<{ result: Result }>;
+type Step = { claims: Claim[]; depth?: Depth; map: Topic[]; turn: Turn } & Partial<{ result: Result }>;
 
 /** He reads everything first, says what he understood, then asks about it. Every question comes from the last answer. */
 export function Viva({ state, go, change, view }: P & { view: Extract<View, { name: "viva" }> }) {
@@ -107,7 +107,7 @@ export function Viva({ state, go, change, view }: P & { view: Extract<View, { na
     if (!v) { setWords(text); await open(`Told to you, the examiner:\n${text}`, lang, text); return; }
     const r = await think(text);
     thought.current = null;
-    change(patchViva(v.id, (x) => ({ ...x, map: r.map ?? x.map, ...(r.result && { result: r.result }), turns: [...x.turns.slice(0, -1), { ...x.turns.at(-1)!, answer: text, claims: r.claims ?? [] }, ...(r.turn ? [r.turn] : [])] })));
+    change(patchViva(v.id, (x) => ({ ...x, map: r.map ?? x.map, ...(r.result && { result: r.result }), turns: [...x.turns.slice(0, -1), { ...x.turns.at(-1)!, answer: text, claims: r.claims ?? [], ...(r.depth !== undefined && { depth: r.depth }) }, ...(r.turn ? [r.turn] : [])] })));
     if (r.result) noise(r.result.marks.some((m) => m.level > 1) ? "happy" : "sad", "professor");
   }, [v, lang, open, think, change]), { who: "professor", lang: own, words: listenFor(report), asks: q?.question, ...(q && { ahead: think }) });
   const line = q ? `${q.reply ?? ""} ${q.question}`.trim() : "";
@@ -144,6 +144,9 @@ export function Viva({ state, go, change, view }: P & { view: Extract<View, { na
 
 /** What they showed, with their own words as the proof. No marks out of a hundred: nobody has checked such a number against real examiners. */
 function Outcome({ v, r, back, home, more }: { v: Exam; r: Result; back: () => void; home: () => void; more: () => void }) {
+  // What he never tested is said out loud, so a short bar is not read as a failure.
+  const pushed = (name: string) => v.turns.some((t) => t.topic === name && t.answer && (t.act === "challenge" || t.act === "transfer"));
+  const left = v.map.filter((m) => !r.marks.some((x) => x.name === m.name)).map((m) => m.name);
   const held = r.marks.filter((m) => m.level > 1).length, all = held === r.marks.length, wrong = v.turns.flatMap((t) => t.claims ?? []).filter((c) => c.ok === "wrong");
   return (
     <main className="s" style={colours("green", "milk")}>
@@ -156,7 +159,9 @@ function Outcome({ v, r, back, home, more }: { v: Exam; r: Result; back: () => v
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}><b style={{ fontWeight: 650 }}><Own>{m.name}</Own></b><span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 15, flex: "none" }}>{LEVEL[m.level]}<span aria-hidden="true" style={{ display: "flex", gap: 3 }}>{[1, 2, 3, 4].map((k) => <i key={k} style={{ width: 9, height: 18, borderRadius: 5, background: k <= m.level ? "var(--green)" : "#17110f24" }} />)}</span></span></div>
             {m.quote && <p style={{ marginTop: 6, fontSize: 16 }}>“<Own>{m.quote}</Own>”</p>}
             {m.why && <p style={{ marginTop: 4, fontSize: 16, opacity: 0.78 }}><Own>{m.why}</Own></p>}
+            {m.level === 2 && !pushed(m.name) && <p style={{ marginTop: 4, fontSize: 16, fontWeight: 600 }}>He did not push you on this one.</p>}
           </div>)}
+          {left.length > 0 && <p style={{ padding: "13px 0 0", borderTop: "2px solid #17110f1f", fontSize: 16 }}>Not asked this time: <Own>{left.join(", ")}</Own>.</p>}
         </Block>
         {r.good.length > 0 && <Block title="You explained this well">{r.good.map((g) => <Quote key={g.quote} {...g} />)}</Block>}
         {(r.missing.length > 0 || wrong.length > 0) && <Block title="Wrong or missing">

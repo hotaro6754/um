@@ -4,6 +4,10 @@ import type { Point, Recall, Session, State } from "./types.ts";
 /** How many Um asks for in one go. More than this feels like homework. */
 export const SITTING = 4;
 
+/** Late at night and early next morning are two dates but not two days. There has to be a night's sleep in between. */
+const REST = 8 * 3_600_000;
+const rested = (from: number, to: number) => daysAgo(from, to) > 0 && to - from >= REST;
+
 /** Something that did not come out in English the first time, kept until it does. */
 export type Um = {
   session: Session; point: Point;
@@ -37,7 +41,7 @@ export function umsOf(s: Session): Um[] {
     const before = (r: Recall) => Math.max(first.at, ...worked.filter((t) => t < r.at), ...asked.filter((x) => x.at < r.at).map((x) => x.at));
     return [{
       session: s, point: p, cue, since: first.at, last: Math.max(first.at, ...worked, ...asked.map((r) => r.at)),
-      gone: asked.some((r) => r.said && daysAgo(before(r), r.at) > 0),
+      gone: asked.some((r) => r.said && rested(before(r), r.at)),
     }];
   });
 }
@@ -46,7 +50,7 @@ export function umsOf(s: Session): Um[] {
 export function waiting(state: State, now = Date.now(), id?: string): Um[] {
   return state.sessions.filter((s) => !id || s.id === id).flatMap((s) => {
     const left = new Set(stuck(s));
-    return umsOf(s).filter((x) => !x.gone && daysAgo(x.last, now) > 0).map((x) => ({ x, hard: left.has(x.point.id) }));
+    return umsOf(s).filter((x) => !x.gone && rested(x.last, now)).map((x) => ({ x, hard: left.has(x.point.id) }));
   }).sort((a, b) => Number(b.hard) - Number(a.hard) || a.x.since - b.x.since).map(({ x }) => x);
 }
 

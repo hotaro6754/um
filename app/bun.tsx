@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Arrow, Back, Bun, Check, Cross, Mic, Play, Sound, u, type Mood } from "@/components/faces";
 import { Block, Dots, Go, HOW, Own, Quote, Said, Steps, colours, fit, newId, patchChat, type P, type View } from "@/components/kit";
 import { reallyLost } from "@/lib/ground";
+import { heardByUm as everything } from "@/lib/topic";
 import { hush, keepAudio, post, prepare, replay, speak } from "@/lib/client";
 import { phrases } from "@/lib/languages";
 import { isQuiet, noise } from "@/lib/noise";
@@ -54,7 +55,7 @@ export function Explain({ state, go, change, view }: P & { view: Extract<View, {
   }, [c, lang, title]);
 
   /** Um already heard this. Bun gets every word of it, so nobody explains the same thing twice. */
-  const heardByUm = c ? "" : s?.takes.filter((x) => x.kind === "own").map((x) => x.text).join("\n").slice(-2900) ?? "";
+  const heardByUm = c ? "" : everything(s);
   const begun = useRef(false);
   const begin = useCallback(async () => {
     setErr("");

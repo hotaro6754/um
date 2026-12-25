@@ -10,15 +10,18 @@ export const maxDuration = 90;
 const ACTS = new Set(["open", "probe", "challenge", "transfer", "clarify", "advance", "revisit"]);
 const cut = (x: unknown, n: number) => (typeof x === "string" ? x.trim().slice(0, n) : "");
 
+const depthOf = (x: unknown) => Math.max(0, Math.min(4, Math.round(Number(x) || 0))) as Depth;
+
 const turnsOf = (x: unknown): Turn[] => {
   if (!Array.isArray(x) || !x.length || x.length > 16) throw new BadInput("Start the viva again.");
   return x.map((t) => ({
     act: (ACTS.has(t?.act) ? t.act : "probe") as Act, topic: cut(t?.topic, 60) || "The topic", question: text(t?.question, 400, "question"), basis: "said",
     ...(typeof t?.answer === "string" && { answer: cut(t.answer, 3000) }),
-    ...(Array.isArray(t?.claims) && { claims: t.claims.slice(0, 4).map((c: Claim) => ({ said: cut(c?.said, 200), ok: c?.ok === "wrong" || c?.ok === "right" ? c.ok : "unsure", why: cut(c?.why, 160) })) }),
+    ...(typeof t?.depth === "number" && { depth: depthOf(t.depth) }),
+    ...(Array.isArray(t?.claims) && { claims: t.claims.slice(0, 4).map((c: Claim) => ({ said: cut(c?.said, 200), ok: c?.ok === "wrong" || c?.ok === "right" ? c.ok : "unsure", why: cut(c?.why, 160), ...(c?.doubt === true && { doubt: true as const }) })) }),
   }));
 };
-const mapOf = (x: unknown): Topic[] => (Array.isArray(x) ? x : []).slice(0, 14).map((t) => ({ name: cut(t?.name, 60), depth: Math.max(0, Math.min(4, Math.round(Number(t?.depth) || 0))) as Depth })).filter((t) => t.name);
+const mapOf = (x: unknown): Topic[] => (Array.isArray(x) ? x : []).slice(0, 14).map((t) => ({ name: cut(t?.name, 60), depth: depthOf(t?.depth) })).filter((t) => t.name);
 
 /** The parts of their document that fit what they just said. The document stays on the phone and comes along only for this. */
 async function pagesFor(shelf: Partial<Shelf> | undefined, said: string): Promise<Page[]> {

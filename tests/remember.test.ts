@@ -16,9 +16,12 @@ test("what did not come out waits for the next day, even if it was practised aft
   assert.deepEqual(ids(s, now + 2000), []);
   assert.deepEqual(ids(s, now + day), ["p3", "p2"]); // the one that never came out is asked first
 });
-test("the next day starts at midnight, not 24 hours later", () => {
-  const late = new Date(2026, 11, 26, 23, 50).getTime();
-  assert.deepEqual(ids(story([take("english", "yyn", late)]), late + 20 * 60_000), ["p3"]);
+test("twenty minutes past midnight is not the next day, but the next morning is", () => {
+  const late = new Date(2026, 11, 26, 23, 50).getTime(), s = story([take("english", "yyn", late)]);
+  assert.deepEqual(ids(s, late + 20 * 60_000), []);
+  assert.deepEqual(ids(s, late + 9 * 3_600_000), ["p3"]);
+  assert.equal(umsOf({ ...s, recalls: [recall("p3", true, late + 20 * 60_000)] })[0].gone, false);
+  assert.equal(umsOf({ ...s, recalls: [recall("p3", true, late + 9 * 3_600_000)] })[0].gone, true);
 });
 test("saying it with no help on a later day clears it for good", () => {
   const s = story([take("english", "yyn")], [recall("p3", true, now + day)]);

@@ -58,7 +58,9 @@ export type Chat = {
 export type Depth = 0 | 1 | 2 | 3 | 4;
 export type Topic = { name: string; depth: Depth };
 export type Act = "open" | "probe" | "challenge" | "transfer" | "clarify" | "advance" | "revisit";
-export type Claim = { said: string; ok: "right" | "wrong" | "unsure"; why: string };
+export type Claim = { said: string; ok: "right" | "wrong" | "unsure"; why: string;
+  /** Only one of the two checks thinks it is wrong. He pushes on it and never calls it wrong. */
+  doubt?: true };
 export type Turn = {
   act: Act; topic: string; question: string;
   /** What the question rests on: their own words, a page of their document, or the wider subject. */
@@ -66,6 +68,8 @@ export type Turn = {
   /** His short answer, when the student asked him something. */
   reply?: string;
   answer?: string; claims?: Claim[];
+  /** How deep that one answer went, checked twice. The level at the end rests on this. */
+  depth?: Depth;
 };
 export type Mark = { name: string; level: Depth; why: string; quote: string };
 export type Result = {

@@ -1,6 +1,7 @@
 import { listen, review, tellBack } from "@/lib/bun";
 import { isLang } from "@/lib/languages";
 import { BadInput, route, text } from "@/lib/route";
+import { HEARD } from "@/lib/topic";
 import { warm } from "@/lib/voices";
 
 export const maxDuration = 60;
@@ -11,7 +12,7 @@ export const POST = route(async (req) => {
   const b = await req.json();
   if (!isLang(b.lang)) throw new BadInput("Pick a language first.");
   if (!Array.isArray(b.turns) || !b.turns.length || b.turns.length > 24) throw new BadInput("Start again from the top.");
-  const turns: { who: "you" | "bun"; text: string }[] = b.turns.map((t: { who?: string; text?: unknown }) => ({ who: t?.who === "bun" ? "bun" : "you", text: text(t?.text, 3000, "answer") }));
+  const turns: { who: "you" | "bun"; text: string }[] = b.turns.map((t: { who?: string; text?: unknown }) => ({ who: t?.who === "bun" ? "bun" : "you", text: text(t?.text, HEARD + 100, "answer") }));
   const not = (Array.isArray(b.not) ? b.not : []).slice(0, 6).map((w: unknown) => String(w).slice(0, 40));
   const title = typeof b.title === "string" ? b.title.slice(0, 80) : undefined;
   if (b.do === "review") return Response.json(await review({ lang: b.lang, title: title ?? "This topic", turns }));

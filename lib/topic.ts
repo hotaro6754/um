@@ -1,5 +1,5 @@
 import { saidInEnglish } from "./logic.ts";
-import type { Act, Chat, Depth, Report, Session, State, Topic, Turn, Viva } from "./types.ts";
+import type { Act, Chat, Claim, Depth, Report, Session, State, Topic, Turn, Viva } from "./types.ts";
 
 export const LEVEL = ["Not reached", "Mentioned", "Explained", "Applied", "Defended"] as const;
 export const QUESTIONS = 6;
@@ -16,6 +16,7 @@ export function told(state: State, from: { from?: string; chat?: string; report?
       return texts.length ? `${head}:\n${texts.join("\n")}` : "";
     }).filter(Boolean).join("\n\n"),
     chat && `Explained to Bun, who asked questions:\n${chat.turns.map((t) => `${t.who === "you" ? "Student" : "Bun"}: ${t.text}`).join("\n")}${chat.final ? `\nStudent, all of it once more: ${chat.final.text}` : ""}`,
+    chat && !chat.final && chat.parts.some((p) => p.how !== "clear") && `Still not clear to Bun at the end:\n${chat.parts.filter((p) => p.how !== "clear").map((p) => `- ${p.idea}: ${p.why}`).join("\n")}`,
     report && `Ideas in the document they brought ("${report.title}"):\n${report.ideas.map((i) => `- ${i.name}: ${i.note} (page ${i.page})`).join("\n")}`,
   ].filter(Boolean).join("\n\n");
 }
@@ -51,24 +52,57 @@ export function moves(turns: Turn[], map: Topic[], most: number): { may: Act[]; 
   const weak = map.filter((t) => t.depth > 0 && t.depth < 2 && t.name !== last.topic).map((t) => t.name);
   const wrong = last.claims?.some((c) => c.ok === "wrong");
   const empty = (last.answer ?? "").trim().split(/\s+/).length < 5;
+  const doubt = last.claims?.find((c) => c.doubt);
   if (wrong && same < 3) return { may: ["challenge"], note: "Part of the last answer is wrong. Do not say so. Ask something that lets them find it." };
+  if (doubt && same < 3) return { may: ["challenge"], note: `They said "${doubt.said}". It may not be right, but you are not sure. Push on exactly that, and do not say it is wrong.` };
   if (empty && last.act !== "clarify") return { may: ["clarify"], note: "They could not answer. Ask the same idea in a much simpler, everyday way." };
   if (empty || same >= 2) {
     if (left === 1 && weak.length) return { may: ["revisit"], note: `Go back to one of these, asked in a new way: ${weak.join(", ")}.` };
     if (fresh.length) return { may: ["advance"], note: `Leave "${last.topic}" now. Move to one of these: ${fresh.join(", ")}.` };
     return { may: ["transfer", "revisit"], note: `Leave "${last.topic}" now.` };
   }
+  // A topic that was only named gets one more chance, but not at the cost of the real situation later.
+  if (last.depth !== undefined && last.depth < 2 && (did("transfer") || turns.length < most - 2)) return { may: ["probe"], note: "They only named it. Ask for the how or why that is missing." };
   if (!did("transfer") && turns.length >= Math.min(3, most - 2)) return { may: ["transfer"], note: "Give one small real situation and ask what would happen or what they would do." };
   if (!did("challenge") && turns.length >= 2) return { may: ["challenge"], note: "Take one thing they claimed and push on it: a limit, an exception, or an opposite case." };
   return { may: ["probe", "challenge", "transfer"], note: "" };
 }
 
-/** A level is only as high as what happened. Nobody has defended an idea that was never challenged. */
-export function cap(level: number, topic: string, turns: Turn[], quote: string): Depth {
-  const mine = turns.filter((t) => t.topic === topic && t.answer);
-  const best = !quote ? 0 : mine.some((t) => t.act === "challenge") ? 4 : mine.some((t) => t.act === "transfer" || t.act === "probe") ? 3 : 2;
-  return Math.max(0, Math.min(level, best)) as Depth;
+/**
+ * Is a claim wrong? Only when both checks say so. If the second one says it alone, that is a doubt:
+ * he pushes on it, but nobody is told they are wrong. The second check reads the question too.
+ * Without it, "the interest is becoming less" looked wrong. With it, 14 test claims split at 0.29 and 0.40.
+ */
+export function opinion(first: Claim["ok"], wrong = 0): Pick<Claim, "ok" | "doubt"> {
+  if (first === "wrong") return { ok: wrong >= 0.6 ? "wrong" : "unsure" };
+  return wrong >= 0.75 ? { ok: "unsure", doubt: true } : { ok: first };
 }
+
+/** How sure the second check is that the answer says why, uses the idea on a real case, and holds up when pushed. */
+export type Proof = { why?: number; used?: number; held?: number };
+
+/** How deep one answer really went. Being asked a hard question proves nothing. The answer has to show it. */
+export function proven(read: number, act: Act, p: Proof, wrong: boolean): Depth {
+  if (read < 2 || (p.why ?? 1) < 0.5) return Math.max(0, Math.min(1, read)) as Depth;
+  // With something wrong in it, it still counts as explained if the answer to his question was right.
+  if (wrong) return (p.held ?? 0) >= 0.5 ? 2 : 1;
+  if (act === "challenge" && (p.held ?? 0) >= (read === 4 ? 0.6 : 0.8)) return 4;
+  return (p.used ?? 0) >= (read >= 3 ? 0.6 : 0.8) ? 3 : 2;
+}
+
+/** The level for a topic is the best answer they gave on it, and that answer is the proof. */
+export function best(topic: string, turns: Turn[]): { level: Depth; proof?: Turn } {
+  const of = (t: Turn) => t.depth ?? (t.answer ? 1 : 0);
+  const proof = turns.filter((t) => t.topic === topic && t.answer).sort((a, b) => of(b) - of(a))[0];
+  return { level: proof ? of(proof) : 0, proof };
+}
+
+/** One question at a time. If he wrote two in one go, only the first is asked. */
+export const single = (q: string) => { const s = q.trim(), i = s.search(/[?？]/); return i > 8 ? s.slice(0, i + 1) : s; };
+
+/** Everything they told Um in their own words. It has room for more than ten minutes of talking, and drops the oldest after that. */
+export const heardByUm = (s?: Session) => s?.takes.filter((t) => t.kind === "own").map((t) => t.text).join("\n").slice(-HEARD) ?? "";
+export const HEARD = 12_000;
 
 /** Ideas they have got out of their head so far. */
 export const ideasOut = (state: State) =>

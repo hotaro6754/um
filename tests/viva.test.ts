@@ -5,7 +5,7 @@ import { cutAt, cuts, FRAME } from "../lib/cut.ts";
 import { theirs } from "../lib/ground.ts";
 import { LANGUAGES, mix, phrases, style } from "../lib/languages.ts";
 import { chunk, nearest, pack } from "../lib/shelf.ts";
-import { cap, moves, told, topics, turnOf } from "../lib/topic.ts";
+import { best, heardByUm, moves, opinion, proven, single, told, topics, turnOf } from "../lib/topic.ts";
 import type { Chat, Session, State, Topic, Turn, Viva } from "../lib/types.ts";
 import { unzip } from "../lib/unzip.ts";
 import { hanging } from "../lib/words.ts";
@@ -42,10 +42,44 @@ test("he never stays on one topic for more than two good answers", () => {
   assert.match(m.note, /Water, Yield/);
 });
 test("every viva has a real situation in it", () => assert.deepEqual(moves([turn("Soil"), turn("Water"), turn("Yield")], map, 6).may, ["transfer"]));
-test("nobody defended an idea that was never challenged, and no quote means no level", () => {
-  assert.equal(cap(4, "Soil", [turn("Soil")], "their words"), 3);
-  assert.equal(cap(4, "Soil", [turn("Soil", { act: "challenge" })], "their words"), 4);
-  assert.equal(cap(3, "Soil", [turn("Soil")], ""), 0);
+test("only two checks together call something wrong, and one alone is a doubt he pushes on", () => {
+  assert.deepEqual(opinion("wrong", 0.8), { ok: "wrong" });
+  assert.deepEqual(opinion("wrong", 0.4), { ok: "unsure" });
+  assert.deepEqual(opinion("right", 0.3), { ok: "right" });
+  assert.deepEqual(opinion("right", 0.96), { ok: "unsure", doubt: true });
+  assert.deepEqual(opinion("wrong"), { ok: "unsure" }, "when the second check is down, nobody is called wrong");
+  const m = moves([turn("Soil", { claims: [{ said: "salt is secret", ok: "unsure", why: "", doubt: true }] })], map, 6);
+  assert.deepEqual(m.may, ["challenge"]);
+  assert.match(m.note, /"salt is secret".*do not say it is wrong/);
+});
+test("being challenged is not defending: only the answer can earn a level", () => {
+  assert.equal(proven(4, "challenge", { why: 0.9, held: 0.2 }, false), 2);
+  assert.equal(proven(4, "challenge", { why: 0.9, held: 0.9 }, false), 4);
+  assert.equal(proven(4, "challenge", { why: 0.9, held: 0.9 }, true), 2, "not with a wrong claim in it");
+  assert.equal(proven(2, "transfer", { why: 0.9, held: 0.1 }, true), 1, "wrong, and it did not answer him");
+  assert.equal(proven(4, "probe", { why: 0.9, held: 0.9, used: 0.1 }, false), 2, "nobody pushed");
+  assert.equal(proven(3, "probe", { why: 0.9, used: 0.7 }, false), 3, "an example they brought themselves counts");
+  assert.equal(proven(2, "transfer", { why: 0.9, used: 0.3 }, false), 2);
+  assert.equal(proven(3, "transfer", { why: 0.2, used: 0.9 }, false), 1, "no reason given");
+  assert.equal(proven(3, "transfer", {}, false), 2, "when the second check is down, nothing high is given");
+  assert.equal(proven(0, "challenge", { held: 0.9 }, false), 0);
+});
+test("a topic is as deep as its best answer, and that answer is the proof", () => {
+  const turns = [turn("Soil", { act: "challenge", depth: 1 }), turn("Soil", { depth: 2 }), turn("Water", { depth: 4 })];
+  assert.deepEqual(best("Soil", turns), { level: 2, proof: turns[1] });
+  assert.equal(best("Water", turns).level, 4);
+  assert.equal(best("Yield", turns).level, 0);
+  assert.equal(best("Soil", [turn("Soil", { act: "challenge" })]).level, 1, "an old viva with nothing checked gets no high level");
+});
+test("something they only named gets one more question about the how", () => {
+  assert.match(moves([turn("Soil", { depth: 1 })], map, 6).note, /only named/);
+  assert.deepEqual(moves([turn("Soil", { depth: 1 }), turn("Soil", { depth: 1 })], map, 6).may, ["advance"]);
+  assert.deepEqual(moves([turn("Soil"), turn("Soil"), turn("Water"), turn("Yield", { depth: 1 })], map, 6).may, ["transfer"]);
+});
+test("he asks one thing at a time", () => {
+  assert.equal(single("Why does it turn sour? And who told you?"), "Why does it turn sour?");
+  assert.equal(single(" ఎందుకు sour అవుతుంది? "), "ఎందుకు sour అవుతుంది?");
+  assert.equal(single("Tell me why."), "Tell me why.");
 });
 
 /* One memory for all three */
@@ -55,6 +89,19 @@ const state = (x: Partial<State>): State => ({ v: 1, profile: null, sessions: []
 test("the examiner reads what Um and Bun heard, in the words it was said", () => {
   const text = told(state({ sessions: [s], chats: [c] }), { from: "s" });
   assert.ok(text.includes("నేల సారం ముఖ్యం") && text.includes("Urea ఎక్కువ") && text.includes("Bun: ఎందుకు?"));
+});
+test("what Bun never understood goes to the examiner, unless they told it all again", () => {
+  const parts = [{ idea: "Salt", how: "thin", why: "you only named it" }, { idea: "Hash", how: "clear", why: "good" }] as Chat["parts"];
+  const text = told(state({ chats: [{ ...c, parts }] }), { chat: "c" });
+  assert.match(text, /Still not clear[^]*Salt: you only named it/);
+  assert.ok(!text.includes("Hash: good"));
+  assert.ok(!told(state({ chats: [{ ...c, parts, final: { text: "all of it", at: 3 } }] }), { chat: "c" }).includes("Still not clear"));
+});
+test("Bun gets everything Um heard, also when it was long", () => {
+  const long = Array.from({ length: 8 }, (_, i) => ({ kind: "own" as const, text: `idea ${i} ${"నేల ".repeat(225)}`, at: i, verdicts: {} }));
+  const text = heardByUm({ ...s, takes: [...long, { kind: "english", text: "in English", at: 9, verdicts: {} }] });
+  assert.ok(text.length > 7000 && text.startsWith("idea 0") && text.includes("idea 7") && !text.includes("in English"));
+  assert.equal(heardByUm(undefined), "");
 });
 test("one topic is one line, and the next one waves", () => {
   assert.deepEqual(topics(state({ sessions: [s], chats: [c] })).map((t) => t.chat), ["c"]);
