@@ -1,172 +1,176 @@
 "use client";
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Arrow, Back, Bun, Check, Cross, Home, Mic, Play, Sound, u, type Mood } from "@/components/faces";
-import { Go, Said, colours, newId, type P, type View } from "@/components/kit";
-import { hush, keepAudio, post, prepare, replay } from "@/lib/client";
-import { lang } from "@/lib/languages";
-import { click, following } from "@/lib/logic";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Arrow, Back, Bun, Check, Cross, Mic, Play, Sound, u, type Mood } from "@/components/faces";
+import { Block, Dots, Go, HOW, Own, Quote, Said, Steps, colours, fit, newId, patchChat, type P, type View } from "@/components/kit";
+import { hush, keepAudio, post, prepare, replay, speak } from "@/lib/client";
+import { phrases } from "@/lib/languages";
 import { isQuiet, noise } from "@/lib/noise";
-import { QUESTIONS } from "@/lib/questions";
-import type { Ask, Chat, Moves, Point, State, Verdicts } from "@/lib/types";
+import type { Chat, Part, Review, Score } from "@/lib/types";
 import { useLine, useTake } from "@/lib/useTake";
 import { listenFor } from "@/lib/words";
-import { Recorder } from "./report";
+import { Recorder } from "./viva";
 
-const change1 = (id: string, fn: (c: Chat) => Chat) => (st: State): State => ({ ...st, chats: st.chats.map((c) => (c.id === id ? fn(c) : c)) });
 /** What do you want to explain? */
 export function Ears({ state, go }: P) {
-  const stories = state.sessions.filter((s) => s.topic === "project");
-  const subject = state.profile!.subject;
+  const loose = state.chats.filter((c) => !state.sessions.some((s) => s.id === c.from));
   return (
     <main className="s" style={colours("yellow")}>
       <Bun up={0.95} mood="listening" y={640} scale={0.92} />
       <div className="abs scroll" style={{ left: 0, right: 0, top: 0, bottom: "calc(var(--u) * 100 + 60px)", padding: "calc(max(12px, env(safe-area-inset-top)) + 58px) 24px 20px" }}>
         <h1 style={{ fontSize: u(50) }}>What do you want to explain?</h1>
-        <p style={{ fontSize: 19, margin: "12px 40px 24px 2px" }}>Bun knows nothing. Tell him whatever is on your mind, or pick one.</p>
-        {stories.map((s) => <button key={s.id} className="row" onClick={() => { noise("hello", "bun"); go({ name: "bun", from: s.id }); }}><b>{s.title}</b><Arrow /></button>)}
-        {QUESTIONS.filter((q) => q.subject === subject).slice(0, stories.length ? 3 : 5).map((q) => <button key={q.id} className="row" onClick={() => go({ name: "bun", question: q.id })}><b>{q.title}</b><Arrow /></button>)}
+        <p style={{ fontSize: 19, margin: "12px 40px 24px 2px" }}>Any subject. Bun knows nothing, so he will ask.</p>
+        {state.sessions.filter((s) => s.topic !== "report").map((s) => { const c = state.chats.find((x) => x.from === s.id); return <button key={s.id} className="row" onClick={() => { noise("hello", "bun"); go(c ? { name: "bun", id: c.id } : { name: "bun", from: s.id }); }}><b>{s.title}</b><Arrow /></button>; })}
+        {loose.map((c) => <button key={c.id} className="row" onClick={() => go({ name: "bun", id: c.id })}><b>{c.title}</b><Arrow /></button>)}
       </div>
       <div className="top"><button className="round" aria-label="Home" onClick={() => go({ name: "home" })} style={{ background: "var(--yellow)" }}><Back /></button></div>
-      <Go onClick={() => go({ name: "bun" })} icon={<Mic />}>Something else</Go>
+      <Go onClick={() => go({ name: "bun" })} icon={<Mic />}>Something new</Go>
     </main>
   );
 }
 
-type Reply = { moves: Moves; title?: string; lines?: string[] } & Partial<Ask>;
-const START: Moves = { what: false, reason: false, example: false, matters: false, words: [] };
-
-/** "Fish pond alarm" becomes "What’s your fish pond alarm?" */
-const opening = (title: string | undefined, theirs: boolean) => {
-  if (!title) return "Teach me something.";
-  const name = /^[A-Z][a-z]/.test(title) ? title.charAt(0).toLowerCase() + title.slice(1) : title;
-  return `What’s ${!theirs || /^(the|a|an|your|my)\b/i.test(title) ? "" : "your "}${name}?`;
-};
+type Reply = { title: string; parts: Part[]; got: string; ask: string; word?: string; lines?: string[] };
+const score = (parts: Part[]): Score => ({ clear: parts.filter((p) => p.how === "clear").length, of: parts.length });
 
 export function Explain({ state, go, change, view }: P & { view: Extract<View, { name: "bun" }> }) {
   const [id, setId] = useState(view.id);
-  const c = state.chats.find((x) => x.id === id);
-  const s = state.sessions.find((x) => x.id === (c?.from ?? view.from)), q = QUESTIONS.find((x) => x.id === view.question);
-  const title = c?.title ?? s?.title ?? q?.title;
-  const own = state.profile!.lang;
-  const [tongue, setTongue] = useState<"english" | typeof own>("english");
+  const c = state.chats.find((x) => x.id === id), s = state.sessions.find((x) => x.id === (c?.from ?? view.from));
+  const lang = c?.lang ?? s?.lang ?? state.profile!.lang, say = phrases(lang), title = c?.title ?? s?.title;
   const [wrong, setWrong] = useState<number[]>([]);
   const [last, setLast] = useState(false);
   const [gone, setGone] = useState(false);
+  const [reading, setReading] = useState(false);
+  const [err, setErr] = useState("");
   const home = () => go({ name: "home" });
 
-  /** One turn: hear it, let Bun think, and keep everything in one update. */
-  const thought = useRef<{ text: string; reply: Promise<Reply> } | null>(null);
   /** He starts thinking as soon as an answer sounds finished, so the reply is ready when the turn ends. */
-  const think = useCallback((text: string) => {
-    if (thought.current?.text === text) return thought.current.reply;
-    const reply = post<Reply>("/api/bun", { turns: [...(c?.turns ?? []), { who: "you", text }], asked: c?.asked ?? [], not: c?.misheard, name: !title, quiet: isQuiet(), do: c?.back ? "back" : undefined });
-    thought.current = { text, reply };
-    reply.then((r) => { if (r.ask) prepare(`${r.got ?? ""} ${r.ask}`.trim(), "bun"); }, () => { thought.current = null; });
+  const thought = useRef<{ text: string; reply: Promise<Reply> } | null>(null);
+  const think = useCallback((heard: string) => {
+    if (thought.current?.text === heard) return thought.current.reply;
+    const reply = post<Reply>("/api/bun", { lang, title, turns: [...(c?.turns ?? []), { who: "you", text: heard }], not: c?.misheard, quiet: isQuiet(), do: c?.back ? "back" : undefined });
+    thought.current = { text: heard, reply };
+    reply.then((r) => { if (r.ask) prepare(`${r.got} ${r.ask}`.trim(), "bun", lang); }, () => { thought.current = null; });
     return reply;
-  }, [c, title]);
+  }, [c, lang, title]);
 
-  const t = useTake(useCallback(async (wav: Blob, text: string) => {
+  /** Um already heard this. Bun gets every word of it, so nobody explains the same thing twice. */
+  const heardByUm = c ? "" : s?.takes.filter((x) => x.kind === "own").map((x) => x.text).join("\n").slice(-2900) ?? "";
+  const begun = useRef(false);
+  const begin = useCallback(async () => {
+    setErr("");
+    try {
+      const r = await think(heardByUm);
+      thought.current = null;
+      const next: Chat = { id: newId(), createdAt: Date.now(), lang, title: s!.title, from: s!.id, first: score(r.parts), parts: r.parts, word: r.word, back: r.lines, turns: [{ who: "you", text: heardByUm }, ...(r.lines ? [] : [{ who: "bun" as const, text: `${r.got} ${r.ask}`.trim() }])] };
+      change((st) => ({ ...st, chats: [next, ...st.chats.filter((x) => x.from !== next.from)] }));
+      setId(next.id);
+      history.replaceState({ ...history.state, view: { name: "bun", id: next.id } }, "");
+    } catch (e) { setErr((e as Error).message); }
+  }, [heardByUm, think, lang, s, change]);
+  useEffect(() => { if (heardByUm && !begun.current) { begun.current = true; void begin(); } }, [heardByUm, begin]);
+
+  const t = useTake(useCallback(async (wav: Blob, heard: string) => {
     if (c && last) {
-      const [{ moves }, reached] = await Promise.all([
-        post<{ moves: Moves }>("/api/bun", { do: "look", turns: [{ who: "you", text }] }),
-        c.points && post<{ verdicts: Verdicts }>("/api/check", { points: c.points, question: c.question, text }).then((r) => r.verdicts),
-      ]);
+      const r = await post<{ parts: Part[]; review: Review }>("/api/bun", { do: "review", lang, title, turns: [{ who: "you", text: heard }] });
       await keepAudio(c.id, wav);
-      change(change1(c.id, (x) => ({ ...x, reached, final: { text, moves, at: Date.now() } })));
+      change(patchChat(c.id, (x) => ({ ...x, parts: r.parts, now: score(r.parts), review: r.review, final: { text: heard, at: Date.now() } })));
       noise("happy", "bun");
       setLast(false);
       return;
     }
-    const turns: Chat["turns"] = [...(c?.turns ?? []), { who: "you", text }];
+    // If they tapped a line he got wrong, he is told which one.
+    const off = c?.back?.filter((_, i) => wrong.includes(i)) ?? [];
+    const text = off.length ? `(Bun got this wrong: ${off.join(" ")}) ${heard}` : heard;
     const r = await think(text);
     thought.current = null;
-    const points: Point[] | undefined = c ? c.points : s?.points ?? q?.ideas.map((en, i) => ({ id: `p${i + 1}`, own: "", en }));
-    const question = c?.question ?? s?.question ?? q?.text;
+    const turns: Chat["turns"] = [...(c?.turns ?? []), { who: "you", text }], parts = r.parts.length ? r.parts : c?.parts ?? [];
     const next: Chat = {
-      ...(c ?? { id: newId(), createdAt: Date.now(), title: title ?? r.title ?? "Something new", from: s?.id, asked: [], first: r.moves, points, question }),
-      turns, now: r.moves,
+      ...(c ?? { id: newId(), createdAt: Date.now(), lang, title: title ?? (r.title || "Something new"), from: s?.id, first: score(parts) }),
+      parts, turns: r.lines ? turns : [...turns, { who: "bun", text: `${r.got} ${r.ask}`.trim() }], word: r.word, back: r.lines, review: undefined,
     };
-    if (r.lines) {
-      next.back = r.lines;
-      // "What I never got" means what they never told him, not what he left out of his own short version.
-      if (points && r.lines.length) next.reached = (await post<{ verdicts: Verdicts }>("/api/check", { points, question, text: turns.filter((x) => x.who === "you").map((x) => x.text).join(" ").slice(-2000) })).verdicts;
-    } else {
-      const ask = { gap: r.gap!, word: r.word, got: r.got ?? "", ask: r.ask! };
-      next.asked = [...next.asked, ask];
-      next.turns = [...turns, { who: "bun", text: `${ask.got} ${ask.ask}`.trim() }];
-    }
     setWrong([]);
     change((st) => ({ ...st, chats: [next, ...st.chats.filter((x) => x.id !== next.id)] }));
-    if (!c) { setId(next.id); history.replaceState({ view: { name: "bun", id: next.id } }, ""); }
-  }, [c, s, q, title, think, last, change]), {
-    who: "bun", lang: last ? "english" : tongue, words: listenFor(),
+    if (!c) { setId(next.id); history.replaceState({ ...history.state, view: { name: "bun", id: next.id } }, ""); }
+  }, [c, s, lang, title, think, last, wrong, change]), {
+    who: "bun", lang, words: listenFor(),
     // Only an answer to his question gets a quick reply. Nobody hurries a whole explanation.
-    ...(last ? {} : { ahead: think }),
-    ...(c && !last && !c.back ? { asks: c.asked.at(-1)?.ask } : { patience: last ? 4.5 : 3.5 }),
+    ...(last || wrong.length ? {} : { ahead: think }), ...(c && !last && !c.back ? { asks: c.turns.at(-1)?.text } : {}),
   });
 
   /** Speech recognition got a word wrong and he is asking about it. Forget the word and ask the next thing. */
   const [skipping, setSkipping] = useState(false);
   const notMine = async () => {
-    if (!c) return;
+    if (!c?.word) return;
     hush(); setSkipping(true);
-    const misheard = [...(c.misheard ?? []), c.asked.at(-1)!.word!], asked = c.asked.slice(0, -1), turns = c.turns.slice(0, -1);
+    const misheard = [...(c.misheard ?? []), c.word], turns = c.turns.slice(0, -1);
     try {
-      const r = await post<Reply>("/api/bun", { turns, asked, not: misheard, quiet: isQuiet() });
-      const next = r.ask ? { gap: r.gap!, word: r.word, got: r.got ?? "", ask: r.ask } : null;
-      change(change1(c.id, (x) => ({ ...x, misheard, now: r.moves, ...(c.asked.length === 1 && { first: r.moves }), asked: next ? [...asked, next] : asked, turns: next ? [...turns, { who: "bun", text: `${next.got} ${next.ask}`.trim() }] : turns, ...(!next && { back: r.lines ?? [] }) })));
+      const r = await post<Reply>("/api/bun", { lang, title, turns, not: misheard, quiet: isQuiet() });
+      change(patchChat(c.id, (x) => ({ ...x, misheard, word: r.word, parts: r.parts, back: r.lines, turns: r.lines ? turns : [...turns, { who: "bun", text: `${r.got} ${r.ask}`.trim() }] })));
     } catch { noise("sad", "bun"); }
     setSkipping(false);
   };
 
-  const at = c?.final && !last ? "done" : c && last ? "last" : c?.back ? "back" : "ask";
-  const ask = c?.asked.at(-1);
-  const fix = at === "back" && (wrong.length > 0 || !c!.back!.length);
-  const said = at === "ask" ? (ask ? `${ask.got} ${ask.ask}`.trim() : `${opening(title, !q)} Tell me like I’ve never heard of it.`)
-    : at === "last" ? "Now all of it. Start to end."
-    : at === "back" ? (c!.back!.length ? `So here’s what I got. ${c!.back!.join(" ")}` : "I’m still lost. Can you start again, slowly?") : "";
-  useLine(t, said, at === "back" && c!.back!.length ? {} : { then: "listen" });
+  /** He understood. Now he says what worked, where he got lost, and how to tell it better. */
+  const finish = async () => {
+    if (!c) return;
+    hush(); setReading(true); setErr("");
+    try {
+      const r = await post<{ parts: Part[]; review: Review }>("/api/bun", { do: "review", lang, title, turns: c.turns });
+      const parts = r.parts.length ? r.parts : c.parts;
+      change(patchChat(c.id, (x) => ({ ...x, parts, now: score(parts), review: r.review })));
+      noise("happy", "bun");
+    } catch (e) { setErr((e as Error).message); }
+    setReading(false);
+  };
 
-  const missed = c?.points?.filter((p) => c.reached?.[p.id] !== "said") ?? [];
-  const busy = t.phase === "on" || t.phase === "chewing";
-  const up = at === "done" ? following(c!.final!.moves) : c ? following(c.now) * 0.9 + 0.05 : 0.5;
-  const mood: Mood = at === "done" ? (up >= 0.8 ? "happy" : "listening") : fix ? "lost" : at === "back" ? "happy" : at === "last" || busy || !ask ? "listening" : "lost";
-  const place = { ask: { y: 214, scale: 0.92 }, last: { y: 232, scale: 0.92 }, back: { y: (c?.back?.length ?? 0) + missed.length > 4 ? 662 : 548, scale: 0.92 }, done: { y: 40, scale: 0.62 } }[at];
+  const at = c?.review && !last ? "done" : c && last ? "last" : c?.back ? "back" : "ask";
+  const ask = at === "ask" ? c?.turns.at(-1)?.text : undefined, fix = at === "back" && (wrong.length > 0 || !c!.back!.length);
+  const opening = title ? say.bun(title) : say.teach;
+  const wait = !!heardByUm;
+  const line = wait ? "" : ask ?? (at === "ask" ? opening : at === "back" ? (c!.back!.length ? `${say.got} ${c!.back!.join(" ")}` : say.lost) : "");
+  useLine(t, line, at === "back" && c!.back!.length ? { lang } : { lang, then: "listen" });
 
-  const swap = <button aria-label={`Speaking ${tongue === "english" ? "English" : lang(own).english}. Tap to change.`} onClick={() => setTongue(tongue === "english" ? own : "english")} style={{ minHeight: 46, padding: "0 18px", borderRadius: 24, background: "var(--ink)", color: "var(--milk)", fontWeight: 550, fontSize: 16 }}>{tongue === "english" ? "English" : lang(own).english}</button>;
-  const again = said && !busy && <button className="round" aria-label="Hear Bun again" onClick={() => void t.say(said, at === "back" ? {} : { then: "listen" })}><Sound /></button>;
+  // What he got is small, what he asks is big.
+  const q = ask?.match(/[^.!?।]+[?？]\s*$/)?.[0] ?? "", got = q && ask!.length > q.length + 3 ? ask!.slice(0, -q.length).trimEnd() : "";
+  const busy = t.phase === "on" || t.phase === "chewing", n = c ? score(c.parts) : { clear: 0, of: 0 }, up = n.of ? 0.15 + (n.clear / n.of) * 0.85 : 0.5;
+  const mood: Mood = wait ? "listening" : at === "done" ? (up >= 0.8 ? "happy" : "listening") : fix ? "lost" : at === "back" ? "happy" : at === "last" || busy || !ask ? "listening" : "lost";
+  const place = { ask: { y: 230, scale: 0.92 }, last: { y: 300, scale: 0.92 }, back: { y: 640, scale: 0.92 }, done: { y: 40, scale: 0.62 } }[at];
 
   let body: ReactNode;
-  if (at === "done") body = <Done c={c!} missed={missed} home={home} gone={gone} play={async () => setGone(!(await replay(c!.id)))} again={() => setLast(true)} exam={s ? () => go({ name: "examiner", id: s.id }) : undefined} />;
+  if (wait) body = <>
+    <div className="abs" style={{ left: 26, right: 24, top: u(72) }} aria-live="polite">
+      <h1 style={{ fontSize: u(err ? 32 : 46), lineHeight: 1.05 }}><Said text={err || "Um told me what you said. Let me think."} /></h1>
+      {!err && <p className="in" style={{ marginTop: 12, fontSize: 18 }}>No need to say it again. I’ll just ask what I didn’t get.</p>}
+    </div>
+    <Go disabled={!err} onClick={() => void begin()}>{err ? "Try again" : "Bun is thinking"}</Go>
+  </>;
+  else if (at === "done") body = <Done c={c!} gone={gone} play={async () => setGone(!(await replay(c!.id)))} again={() => { hush(); setLast(true); }} home={home} exam={() => go({ name: "viva", from: s?.id, chat: c!.id })} />;
   else if (at === "last") body = <>
-    <h1 className="abs" style={{ left: 26, right: 20, top: u(74), fontSize: u(50) }}><Said text="Now all of it, start to end." /></h1>
-    <p className="abs in" style={{ left: 28, right: 40, top: u(184), fontSize: 18 }}>I’ll keep this one for you.</p>
+    <div className="abs scroll" style={{ left: 26, right: 24, top: u(72), height: u(270) }}>
+      <h1 style={{ fontSize: u(46) }}><Said text="Tell me again, your way." /></h1>
+      {!busy && c!.review && <div className="in" style={{ marginTop: 10, fontSize: 17 }}><Steps list={c!.review.plan} /></div>}
+    </div>
     <Recorder t={t} ready label="Tell me" />
   </>;
   else if (at === "back") body = <>
-    <div className="abs scroll" style={{ left: 0, right: 0, top: u(70), bottom: "calc(var(--u) * 110 + 40px)", padding: "0 24px 10px" }}>
-      <h1 style={{ fontSize: u(44), marginBottom: 16 }}><Said text={c!.back!.length ? "So here’s what I got." : "I’m still lost. Start again, slowly?"} /></h1>
+    <div className="abs scroll" style={{ left: 0, right: 0, top: u(70), bottom: "calc(var(--u) * 110 + 30px)", padding: "0 24px 10px" }}>
+      <h1 style={{ fontSize: u(42), marginBottom: 6 }}><Said text={c!.back!.length ? say.got : say.lost} /></h1>
+      {c!.back!.length > 0 && <p className="in" style={{ marginBottom: 14, fontSize: 17 }}>Tap anything I got wrong.</p>}
       <div style={{ display: "grid", gap: 7 }}>
         {c!.back!.map((l, i) => { const x = wrong.includes(i); return (
-          <button key={l} aria-pressed={x} aria-label={`${l} Tap if this is wrong.`} onClick={() => { noise("tap"); setWrong(x ? wrong.filter((n) => n !== i) : [...wrong, i]); }} className="press in" style={{ animationDelay: `${0.6 + i * 0.45}s`, background: x ? "var(--ink)" : "#fff", color: x ? "var(--milk)" : "var(--ink)", borderRadius: 26, padding: "11px 12px 11px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, textAlign: "left", fontSize: 18, lineHeight: 1.2, letterSpacing: "-.02em", textDecoration: x ? "line-through" : "none" }}>{l}<span style={{ opacity: x ? 1 : 0.55, display: "flex" }}><Cross /></span></button>); })}
+          <button key={l} aria-pressed={x} aria-label={`${l} Tap if this is wrong.`} onClick={() => { noise("tap"); setWrong(x ? wrong.filter((k) => k !== i) : [...wrong, i]); }} className="press in" style={{ animationDelay: `${0.5 + i * 0.35}s`, background: x ? "var(--ink)" : "#fff", color: x ? "var(--milk)" : "var(--ink)", borderRadius: 26, padding: "11px 12px 11px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, textAlign: "left", fontSize: 17.5, lineHeight: 1.2, letterSpacing: "-.02em", textDecoration: x ? "line-through" : "none" }}><Own>{l}</Own><span style={{ opacity: x ? 1 : 0.55, display: "flex" }}><Cross /></span></button>); })}
       </div>
-      {!fix && (missed.length > 0 || c!.now.words.length > 0) && <div className="in" style={{ margin: "20px 2px 0", animationDelay: `${0.8 + c!.back!.length * 0.45}s` }}>
-        <p style={{ fontWeight: 650 }}>What I never got</p>
-        {missed.map((p) => <p key={p.id} style={{ marginTop: 6 }}>{p.en}</p>)}
-        {c!.now.words.map((w) => <p key={w} style={{ marginTop: 6 }}>What “{w}” means.</p>)}
-      </div>}
+      {err && <p role="alert" style={{ marginTop: 14, fontWeight: 600 }}>{err}</p>}
     </div>
-    {fix || busy ? <Recorder t={t} ready label="No, let me fix that" /> : <Go onClick={() => setLast(true)}>Yes, that’s it</Go>}
+    {fix || busy || t.phase === "error" ? <Recorder t={t} ready label="Let me fix that" /> : <Go onClick={finish} disabled={reading}>{reading ? "Thinking about how you told it" : "Yes, that’s it"}</Go>}
   </>;
-  else { const line = ask?.ask ?? opening(title, !q); body = <>
-    <div className="abs" style={{ left: 26, right: 24, top: u(72) }} aria-live="polite">
-      {ask?.got && <p style={{ fontSize: 19, lineHeight: 1.2, marginBottom: 10 }}><Said text={ask.got} /></p>}
-      <h1 style={{ fontSize: u(line.length > 52 ? 34 : line.length > 30 ? 41 : 50) }}><Said text={line} from={ask?.got ? ask.got.split(" ").length + 3 : 0} /></h1>
-      {!ask && <p className="in" style={{ fontSize: 18, marginTop: 12, marginRight: 40 }}>Tell me like I’ve never heard of it.</p>}
-      {ask?.word && !busy && <button className="in" disabled={skipping} onClick={notMine} style={{ minHeight: 46, marginTop: 6, fontSize: 17, fontWeight: 600, textDecoration: "underline", textUnderlineOffset: 4 }}>{skipping ? "Oh, sorry!" : `I didn’t say “${ask.word}”`}</button>}
+  else body = <>
+    <div className="abs scroll" style={{ left: 26, right: 24, top: u(72), maxHeight: u(240), paddingBottom: 8 }} aria-live="polite">
+      {got && <p className="in" style={{ fontSize: 17, lineHeight: 1.25, marginBottom: 10 }}><Own>{got}</Own></p>}
+      <h1 key={line} style={{ fontSize: u(fit(line.slice(got.length), got ? 40 : 50)), lineHeight: 1.05 }}><Said text={line.slice(got.length).trim()} /></h1>
+      {c?.word && !busy && <button className="in link" disabled={skipping} onClick={notMine}>{skipping ? "Oh, sorry!" : `I didn’t say “${c.word}”`}</button>}
     </div>
     <Recorder t={t} ready label={ask ? "Answer Bun" : "Explain it"} />
-  </>; }
+  </>;
 
   return (
     <main ref={t.box} {...t.mood} className="s" style={colours("yellow")}>
@@ -174,55 +178,49 @@ export function Explain({ state, go, change, view }: P & { view: Extract<View, {
       {body}
       <div className="top" style={{ right: 16 }}>
         <button className="round" aria-label="Home" onClick={home}><Back /></button>
-        {at !== "done" && <span style={{ display: "flex", gap: 6 }}>{again}{!busy && (at === "ask" || fix) && swap}</span>}
+        {at !== "done" && c && c.parts.length > 0 && <span style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 15 }}><Dots parts={c.parts} />{n.clear} of {n.of} clear</span>}
+        {at !== "done" && line && !busy ? <button className="round" aria-label="Hear Bun again" onClick={() => void t.say(line, at === "back" ? { lang } : { lang, then: "listen" })}><Sound /></button> : at !== "done" && <span className="round" />}
       </div>
     </main>
   );
 }
 
-const MOVES: { key: keyof Omit<Moves, "words" | "what"> | "words"; label: string }[] = [
-  { key: "words", label: "Easy words" }, { key: "matters", label: "Why it matters" }, { key: "reason", label: "A reason" }, { key: "example", label: "An example" },
-];
-const did = (m: Moves, k: (typeof MOVES)[number]["key"]) => (k === "words" ? !m.words.length : m[k]);
-
-/** One thing to do next time. Never a list. */
-function tip(m: Moves, missed: Point[]): string {
-  if (m.words.length) return `Say what “${m.words[0]}” is before you use it.`;
-  if (!m.matters) return "Start with who needs it. Then how it works.";
-  if (missed.length) return `Don’t forget this part: ${missed[0].en}`;
-  if (!m.reason) return "Add one “because”.";
-  if (!m.example) return "Add one example from normal life.";
-  return "Nothing. Say it to someone real.";
-}
-
-function Done({ c, missed, home, again, exam, gone, play }: { c: Chat; missed: Point[]; home: () => void; again: () => void; exam?: () => void; gone: boolean; play: () => void }) {
-  const f = c.final!, up = following(f.moves), quote = click(c);
-  useEffect(() => { MOVES.forEach((m, i) => did(f.moves, m.key) && noise("pop", "bun", 0.9 + i * 0.16)); }, [f]);
+function Done({ c, home, again, exam, gone, play }: { c: Chat; home: () => void; again: () => void; exam: () => void; gone: boolean; play: () => void }) {
+  const r = c.review!, now = c.now ?? score(c.parts), share = now.of ? now.clear / now.of : 0, first = c.first;
+  useEffect(() => { c.parts.forEach((p, i) => p.how === "clear" && noise("pop", "bun", 0.9 + i * 0.12)); }, [c.parts]);
   return (
     <>
-      <div className="abs scroll up" style={{ left: 0, right: 0, top: u(286), bottom: 0, background: "#fff", borderRadius: "44px 44px 0 0", padding: "26px 24px 116px" }}>
-        <h1 style={{ fontSize: u(46) }}>{up >= 0.8 ? "Now I get it." : up >= 0.5 ? "I nearly get it." : "I’m still a bit lost."}</h1>
-        <table style={{ width: "100%", borderCollapse: "collapse", margin: "18px 0 24px", fontSize: 18 }}>
-          <thead><tr style={{ fontSize: 15 }}><th style={{ textAlign: "left", fontWeight: 500 }}><span className="sr" style={{ animation: "none" }}>What you did</span></th><th style={{ fontWeight: 500, width: 74 }}>First</th><th style={{ fontWeight: 500, width: 74 }}>Now</th></tr></thead>
-          <tbody>{MOVES.map((m) => <tr key={m.key} style={{ borderTop: "2px solid var(--ink)" }}>
-            <th scope="row" style={{ textAlign: "left", fontWeight: 550, padding: "11px 0" }}>{m.label}</th>
-            {[c.first, f.moves].map((x, i) => <td key={i} style={{ textAlign: "center" }}>{did(x, m.key) ? <span role="img" aria-label="yes" className="plug" style={{ "--i": i ? MOVES.indexOf(m) + 5 : 0, margin: 0, display: "inline-grid", placeItems: "center", width: 34, height: 34, borderRadius: 17, background: i ? "var(--green)" : "var(--blue)", color: i ? "#fff" : "var(--ink)" } as CSSProperties}><Check /></span> : <span role="img" aria-label="not yet" style={{ display: "inline-block", width: 34, height: 34, borderRadius: 17, border: "2px solid #17110f55" }} />}</td>)}
-          </tr>)}</tbody>
-        </table>
-        {quote && <><p style={{ fontWeight: 650 }}>This is what made me get it</p><p style={{ fontSize: 23, lineHeight: 1.15, letterSpacing: "-.03em", margin: "6px 0 24px" }}>“{quote.length > 150 ? `${quote.slice(0, 148)}…` : quote}”</p></>}
-        <p style={{ fontWeight: 650 }}>One thing for next time</p>
-        <p style={{ fontSize: 23, lineHeight: 1.15, letterSpacing: "-.03em", margin: "6px 0 24px" }}>{tip(f.moves, missed)}</p>
-        <section className="dark" style={{ borderRadius: 34, padding: 20 }}>
+      <div className="scroll up sheet" style={{ top: u(286) }}>
+        <h1 style={{ fontSize: u(46) }}>{share >= 0.8 ? "Now I get it." : share >= 0.5 ? "I nearly get it." : "I’m still a bit lost."}</h1>
+        <p style={{ marginTop: 10, fontSize: 18 }}>{first && first.of > 0 && now.clear > first.clear ? `At first, ${first.clear} of ${first.of} parts were clear. Now ${now.clear} of ${now.of}.` : `${now.clear} of ${now.of} parts are clear to me.`}</p>
+        <Block title="Your explanation, part by part">
+          {c.parts.map((p) => <div key={p.idea} style={{ display: "grid", gridTemplateColumns: "30px 1fr", gap: 12, padding: "11px 0", borderTop: "2px solid #17110f1f" }}>
+            <span aria-hidden="true" style={{ display: "grid", placeItems: "center", width: 30, height: 30, borderRadius: 15, background: p.how === "clear" ? "var(--green)" : p.how === "thin" ? "var(--yellow)" : "var(--pink)", color: p.how === "clear" ? "#fff" : "var(--ink)" }}>{p.how === "clear" ? <Check /> : <b>{p.how === "thin" ? "…" : "?"}</b>}</span>
+            <span><b style={{ fontWeight: 650 }}><Own>{p.idea}</Own></b> <span style={{ fontSize: 15, opacity: 0.72 }}>{HOW[p.how]}</span><br /><span style={{ fontSize: 16 }}><Own>{p.why}</Own></span></span>
+          </div>)}
+        </Block>
+        {r.good.length > 0 && <Block title="This made me get it">{r.good.map((g) => <Quote key={g.quote} {...g} />)}</Block>}
+        {r.lost.length > 0 && <Block title="Here I got lost">{r.lost.map((l) => <p key={l.idea} style={{ margin: "10px 0" }}><b style={{ fontWeight: 650 }}><Own>{l.idea}</Own></b><br /><Own>{l.why}</Own></p>)}</Block>}
+        <Block title="Tell it like this next time"><Steps list={r.plan} /></Block>
+        {r.start && <section className="dark" style={{ borderRadius: 34, padding: 20, marginTop: 14 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-            <button className="round" aria-label="Play your 30 seconds" onClick={play} style={{ width: 56, height: 56, borderRadius: 28, background: "var(--yellow)", color: "var(--ink)" }}><Play /></button>
-            <p style={{ fontSize: 21, fontWeight: 550, letterSpacing: "-.03em" }}>{gone ? "This recording is not on this phone" : "Your 30 seconds, ready"}</p>
+            <button className="round" aria-label="Hear this opening" onClick={() => void speak(r.start, { voice: "um", lang: c.lang })} style={{ width: 56, height: 56, borderRadius: 28, background: "var(--yellow)", color: "var(--ink)" }}><Sound /></button>
+            <p style={{ fontSize: 21, fontWeight: 550, letterSpacing: "-.03em" }}>You could start with your own words</p>
           </div>
-          <p style={{ marginTop: 14, lineHeight: 1.4 }}>{f.text}</p>
-        </section>
-        <button onClick={again} style={{ minHeight: 50, marginTop: 10, fontWeight: 600, textDecoration: "underline", textUnderlineOffset: 4 }}>Say it better</button>
+          <p style={{ marginTop: 14, lineHeight: 1.4 }}><Own>{r.start}</Own></p>
+        </section>}
+        {c.final && <section style={{ borderRadius: 34, padding: 20, marginTop: 14, background: "var(--yellow)" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+            <button className="round" aria-label="Play your last telling" onClick={play} style={{ width: 56, height: 56, borderRadius: 28, background: "var(--ink)", color: "var(--milk)" }}><Play /></button>
+            <p style={{ fontSize: 21, fontWeight: 550, letterSpacing: "-.03em" }}>{gone ? "This recording is not on this phone" : "Your last telling"}</p>
+          </div>
+          <p style={{ marginTop: 14, lineHeight: 1.4 }}><Own>{c.final.text}</Own></p>
+        </section>}
+        <button className="link" onClick={again} style={{ marginTop: 14 }}>{c.final ? "Tell it once more" : "Try telling it this way"}</button><br />
+        <button className="link" onClick={home}>Done for today</button>
       </div>
       <div className="veil" style={{ background: "linear-gradient(transparent, var(--paper) 34%)" }} />
-      {exam ? <Go onClick={exam}>Now face the examiner</Go> : <Go onClick={home} icon={<Home />}>Done</Go>}
+      <Go onClick={exam}>Now face the examiner</Go>
     </>
   );
 }
