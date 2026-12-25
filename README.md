@@ -12,7 +12,7 @@ Built for the Sarvam Year-End Hackathon 2026. Track: **Learn a New Skill**.
 
 <a href="docs/um-demo.mp4"><img src="docs/play.webp" width="100%" alt="Moving preview of the demo. The word um stretches across the hills. On a phone, a student talks about vaccines in Telugu and English, Um gives the one missing word, Bun asks what is missing, and the examiner pushes on a wrong idea. Tap for the full 2 minute video with sound."></a>
 
-<p align="center"><sub>Tap for the 2 minute video with sound. It replays <a href="#one-real-run">a real run on vaccines</a> in the app as it is now, with the waiting cut out. The student's voice is made by Bulbul.</sub></p>
+<p align="center"><sub>Tap for the 2 minute video with sound. It replays <a href="#one-real-run">a real run on vaccines</a> in the app as it is now, shortened: the waiting and some of the questions are cut. The student's voice is made by Bulbul.</sub></p>
 
 <br>
 
