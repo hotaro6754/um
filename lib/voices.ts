@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 import { isLang, lang as langOf } from "./languages.ts";
 import { pieces } from "./pieces.ts";
 import { speak } from "./sarvam.ts";
@@ -21,5 +22,11 @@ export function voiceOf(line: string, who: unknown, lang?: unknown): Promise<Buf
   }
   return audio;
 }
-/** Start recording a line the moment it is written. The phone asks for the same pieces a little later. */
-export const warm = (text: string, who: Voice) => { for (const p of pieces(text)) voiceOf(p, who).catch(() => {}); };
+/**
+ * Start recording a line the moment it is written. The phone asks for the same pieces a little later.
+ * after() keeps the server awake until they are done, because some hosts pause it once the reply is sent.
+ */
+export const warm = (text: string, who: Voice) => {
+  const all = pieces(text).map((p) => voiceOf(p, who));
+  after(Promise.allSettled(all));
+};
