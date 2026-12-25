@@ -1,4 +1,5 @@
 import "server-only";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { joinNumbers } from "./words.ts";
 
 const BASE = "https://api.sarvam.ai";
@@ -12,12 +13,24 @@ export class SarvamError extends Error {
   }
 }
 
+/** The network a request came from, so every Sarvam call it causes is counted against that network. */
+export const caller = new AsyncLocalStorage<string>();
+export const NETWORK_CAP = "network cap";
+export const DAILY_CAP = "daily cap";
+
 let day = "";
 let calls = 0;
+const byNetwork = new Map<string, number>();
 function spend() {
   const d = new Date().toISOString().slice(0, 10);
-  if (d !== day) [day, calls] = [d, 0];
-  if (++calls > Number(process.env.DAILY_CALL_CAP || 3000)) throw new SarvamError(429, "daily cap");
+  if (d !== day) { [day, calls] = [d, 0]; byNetwork.clear(); }
+  const cap = Number(process.env.DAILY_CALL_CAP || 3000);
+  if (calls >= cap) throw new SarvamError(429, DAILY_CAP);
+  // One network can use half of the day's calls, so nobody can empty it for everyone.
+  const who = caller.getStore() ?? "local", used = byNetwork.get(who) ?? 0;
+  if (used >= cap / 2) throw new SarvamError(429, NETWORK_CAP);
+  byNetwork.set(who, used + 1);
+  calls++;
 }
 
 async function call(path: string, init: RequestInit, timeout = 25_000): Promise<any> {

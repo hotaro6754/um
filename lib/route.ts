@@ -1,5 +1,5 @@
 import "server-only";
-import { SarvamError } from "./sarvam.ts";
+import { caller, DAILY_CAP, NETWORK_CAP, SarvamError } from "./sarvam.ts";
 import type { Point } from "./types.ts";
 
 type Hits = Map<string, { n: number; until: number }>;
@@ -18,9 +18,6 @@ function limited(hits: Hits, who: string, max: number, ms: number) {
   if (!h || h.until < now) return hits.set(who, { n: 1, until: now + ms }), false;
   return ++h.n > max;
 }
-/** One network can use a third of the day's calls, so nobody can empty it for everyone. */
-const today: Hits = new Map();
-const share = () => Math.ceil(Number(process.env.DAILY_CALL_CAP || 3000) / 3);
 
 /** Only this app's own pages may use the voice credits. It stops other sites, not a determined script. */
 function ours(req: Request) {
@@ -39,12 +36,13 @@ export function route<A extends unknown[]>(fn: (req: Request, ...rest: A) => Pro
     if (!ours(req)) return say(403, "Open the app to use this.");
     const who = from(req);
     if (limited(hits, who, max, 60_000)) return say(429, "That was a lot in one minute. Wait a moment and try again.");
-    if (limited(today, who, share(), 86_400_000)) return say(429, "That’s all for today on this network. Your work is saved. Come back tomorrow.");
     try {
-      return await fn(req, ...rest);
+      return await caller.run(who, () => fn(req, ...rest));
     } catch (e) {
       if (e instanceof BadInput) return say(400, e.message);
       if (e instanceof SarvamError && e.status === 402) return say(503, "The app has used up its voice credits for now. Your work is saved.");
+      if (e instanceof SarvamError && e.message === NETWORK_CAP) return say(429, "That’s all for today on this network. Your work is saved. Come back tomorrow.");
+      if (e instanceof SarvamError && e.message === DAILY_CAP) return say(503, "Um has talked enough for one day. Your work is saved. Come back tomorrow.");
       if (e instanceof SarvamError && e.status === 429) return say(503, "Too many people are talking right now. Try again in a minute.");
       console.error(e);
       return say(502, "We couldn't reach the voice service. Your recording is still here. Try again.");
