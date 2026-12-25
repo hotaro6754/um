@@ -166,7 +166,7 @@ cp .env.example .env.local     # put your key in it
 npm run build && npm start     # http://localhost:3000
 ```
 
-The microphone needs `localhost` or `https`. It is made for a phone, so make the window narrow on a laptop.
+The microphone needs `localhost` or `https`. The front page is at `/` and the app is at `/talk`. On a laptop the app is drawn inside a phone.
 
 ```bash
 npm test                       # 46 tests, no key needed
@@ -177,6 +177,7 @@ npm run typecheck
 <summary><b>Where things are</b></summary>
 
 ```
+app/site.tsx           The front page, one scroll story drawn in the same style
 app/app.tsx            Home, Um, the examiner, and moving between them
 app/bun.tsx            Bun
 app/viva.tsx           The examiner, and bringing a PDF or photos
@@ -196,7 +197,7 @@ lib/noise.ts           Hello, hmm, yay and grumble, made in code
 lib/ground.ts          Finds which page a quote is really on
 ```
 
-Next.js 16, React 19, TypeScript and plain CSS. No UI kit. The speech detector is [Silero VAD](https://github.com/snakers4/silero-vad), rewritten to run without a machine learning library.
+Next.js 16, React 19, TypeScript and plain CSS. No UI kit. The front page moves with [GSAP](https://gsap.com), [Motion](https://motion.dev) and [Lenis](https://lenis.dev), and its hills, sun and paper cut-outs are drawn by [`scripts/draw.cjs`](scripts/draw.cjs), like the characters. The speech detector is [Silero VAD](https://github.com/snakers4/silero-vad), rewritten to run without a machine learning library.
 </details>
 
 <br>
