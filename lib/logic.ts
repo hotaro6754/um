@@ -44,13 +44,19 @@ export function saidInEnglish(s: Session): Set<string> {
   const out = new Set<string>();
   for (const t of s.takes)
     if (ENGLISH_KINDS.has(t.kind)) for (const [id, v] of Object.entries(t.verdicts)) if (v === "said") out.add(id);
+  for (const r of s.recalls ?? []) if (r.said) out.add(r.id);
   return out;
 }
 
-/** What still comes out today. A retest starts the count again, so yesterday's success can't hide what was forgotten. */
+/** What still comes out today. Yesterday's success can't hide what was forgotten when Um asked again. */
 export function saidNow(s: Session): Set<string> {
-  const i = s.takes.findLastIndex((t) => t.kind === "retest");
-  return saidInEnglish(i < 0 ? s : { ...s, takes: s.takes.slice(i) });
+  const i = s.takes.findLastIndex((t) => t.kind === "retest"); // only in things saved before Um asked for ums one by one
+  const out = saidInEnglish(i < 0 ? s : { ...s, takes: s.takes.slice(i) });
+  for (const p of s.points) {
+    const last = s.recalls?.findLast((r) => r.id === p.id);
+    if (last && !last.said && !s.takes.some((t) => t.at > last.at && t.kind !== "own" && t.verdicts[p.id] === "said")) out.delete(p.id);
+  }
+  return out;
 }
 
 export const takeOf = (s: Session, kind: Take["kind"]) => s.takes.findLast((t) => t.kind === kind);
@@ -71,11 +77,4 @@ export function stuck(s: Session): string[] {
 export function gained(s: Session, take: Take): string[] {
   const first = takeOf(s, "english")?.verdicts ?? {};
   return Object.entries(take.verdicts).filter(([id, v]) => v === "said" && first[id] !== "said").map(([id]) => id);
-}
-
-const startOfDay = (t: number) => new Date(t).setHours(0, 0, 0, 0);
-
-export function retestDue(s: Session, now = Date.now()): boolean {
-  const first = takeOf(s, "english");
-  return !!first && !takeOf(s, "retest") && startOfDay(now) > startOfDay(first.at);
 }

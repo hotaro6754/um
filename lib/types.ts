@@ -98,7 +98,11 @@ export type Session = {
   points: Point[];
   takes: Take[];
   lines: Record<string, Line>;
+  recalls?: Recall[];
 };
+
+/** One time Um asked for an old um again, with no help. An empty text means they asked for the words instead. */
+export type Recall = { id: string; at: number; said: boolean; text: string };
 
 /** `exam`: the language the examiner speaks. English, unless they choose their own. */
 export type Profile = { name: string; lang: LangCode; createdAt: number; exam?: LangCode };

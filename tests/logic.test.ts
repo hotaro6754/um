@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { gained, known, saidNow, retestDue, splitEnglish, stuck, theirWords, verdictOf } from "../lib/logic.ts";
+import { gained, known, saidNow, splitEnglish, stuck, theirWords, verdictOf } from "../lib/logic.ts";
 import type { Session, Take } from "../lib/types.ts";
 
 const day = 86_400_000, now = new Date(2026, 11, 28, 12).getTime();
@@ -25,12 +25,6 @@ test("a retry adds to what came out, and a worse retry takes nothing away", () =
   const retry = take("retry", "nyn"), s = story([take("own", "yyy"), take("english", "ynn"), retry]);
   assert.deepEqual(gained(s, retry), ["p2"]);
   assert.deepEqual(stuck(s), ["p3"]);
-});
-test("the no-help test opens the next day, once", () => {
-  const s = story([take("english", "yyy")]);
-  assert.equal(retestDue(s, now), false);
-  assert.equal(retestDue(s, now + day), true);
-  assert.equal(retestDue({ ...s, takes: [...s.takes, take("retest", "yyy", now + day)] }, now + 2 * day), false);
 });
 test("a point forgotten in the retest is stuck again, until it is said again", () => {
   const s = story([take("english", "yyy", now - day), take("retry", "yyy", now - day), take("retest", "yny")]);
