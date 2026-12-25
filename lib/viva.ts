@@ -1,6 +1,6 @@
 import "server-only";
 import { onWrong, pageOf, theirs } from "./ground.ts";
-import { style } from "./languages.ts";
+import { polite } from "./languages.ts";
 import { unused } from "./fresh.ts";
 import { judge, many, must, structured } from "./sarvam.ts";
 import { best, opinion, LEVEL, moves, proven, single, type Proof } from "./topic.ts";
@@ -27,10 +27,10 @@ export async function open(c: { lang: LangCode; told: string }): Promise<{ title
 Before the viva you read everything the student has already said or brought, and prepare. Put real content in every field.
 
 1. title: the topic in 1 to 4 plain words. field: the subject it belongs to, like agriculture, history, physics, law, cooking, computer science.
-2. heard: the 2 to 4 main ideas the student gave. quote: 3 to 14 words copied exactly from the text. idea: the same thing as one short, full sentence about the subject itself, like "Two programs wait for each other, so both stop." Add nothing they did not say, not even something true. Never "you said", "you think" or "they". ${style(c.lang)}
+2. heard: the 2 to 4 main ideas the student gave. quote: 3 to 14 words copied exactly from the text. idea: the same thing as one short, full sentence about the subject itself, like "Two programs wait for each other, so both stop." Add nothing they did not say, not even something true. Never "you said", "you think" or "they". ${polite(c.lang)}
 3. topics: 4 to 6 parts of this topic to examine, 1 to 4 plain English words each, most important first. Take most from what the student said or brought, and always include what is listed as still not clear. mentioned: true only if they already talked about it. You may add 1 or 2 important ones they left out.
 4. question: your first question, about something they said or brought. Start from their own idea and ask how or why. One short sentence with one question in it, at most 18 words, spoken to them as "you". Do not ask for a definition they already gave. first_topic: the exact name of the topic it is about.
-Language of question and idea: ${style(c.lang)}`, { "What the student already said or brought": c.told.slice(0, 14_000) }, "ingest",
+Language of question and idea: ${polite(c.lang)}`, { "What the student already said or brought": c.told.slice(0, 14_000) }, "ingest",
     obj({ title: must(), field: must(), heard: many(obj({ quote: must(), idea: must(5) })), topics: many(obj({ name: must(), mentioned: { type: "boolean" } }), 3), first_topic: must(), question: must(10) }), 2500, undefined, (o) => o.topics.length > 1 && o.question.trim().length > 8);
   const map: Topic[] = [];
   for (const t of r.topics) if (t.name.trim() && !map.some((m) => m.name.toLowerCase() === t.name.trim().toLowerCase())) map.push({ name: t.name.trim().slice(0, 50), depth: t.mentioned ? 1 : 0 });
@@ -74,7 +74,7 @@ Take the next step of the viva. Put real content in every field.
 - question: ${plan.may.includes("transfer") ? "one short sentence with one question in it, at most 20 words. Only for \"transfer\", two short sentences: first the small situation, then the question, together at most 32 words. Always" : "one short sentence with one question in it, at most 20 words,"} spoken to them as "you". A 15 year old must understand every word you add. Unless you move to a new topic, start from something they said in the last answer, using their own words for it. It must need thinking, not a definition. Never repeat or reword an earlier question. Do not give away the answer, do not slip the right fact into the question, and do not say that they were wrong.${asked ? " Your reply is your knowledge, not theirs: do not ask about it and do not say they said it. Go on from what they said themselves." : ""} End with a question mark.
 - spare: a different question on a different part of the topic, same rules, in case the first is too close to an earlier one.
 - basis: "said" if it comes from their words, "document" if it comes from a page above, "subject" if it comes from general knowledge of the subject. page: that page number, or 0.
-Language of reply, question and spare: ${style(c.lang)}`,
+Language of reply, question and spare: ${polite(c.lang)}`,
     { "What the student told others before the viva": c.told.slice(0, 14_000), "Pages of their document that fit the last answer": sheets(c.pages), "The viva so far": talk(turns) }, "next",
     obj({ reply: asked ? must(15) : str, act: { type: "string", enum: plan.may }, topic: must(), question: must(10), spare: must(10), basis: { type: "string", enum: ["said", "document", "subject"] }, page: { type: "integer" } }), 1600, undefined, (o) => o.question.trim().length > 8);
   const drafts = [single(r.question), single(r.spare)];
@@ -141,7 +141,7 @@ export async function finish(c: Case): Promise<{ result: Result; claims?: Claim[
     `${WHO(c)}
 
 The viva on ${c.title} is over. Tell the student what they showed and how to get better. Speak to them as "you" in every field, like "You explained why, but not how". Never "they" or "the student". Be kind and plain. Now you may explain. Put real content in every field.
-Language of everything you write, except quotes and topic names: ${style(c.lang)}
+Language of everything you write, except quotes and topic names: ${polite(c.lang)}
 ${wrong.length ? `Checked and wrong: ${wrong.map((x) => `"${x.said}" (${x.why})`).join("; ")}.` : "Nothing was found to be wrong. Do not call anything wrong."}
 
 - marks: one for each of these topics. The level is already decided from their best answer, so never argue with it:
@@ -152,7 +152,7 @@ ${seen.map((name) => { const b = levels.get(name)!; return `  ${name}: ${["no re
 - plan: a better way to tell this, 3 to 5 steps in order. Each step names the actual content to say from this topic, at most 14 words. Never general advice like "speak clearly".
 - talk: one sentence on how it was to follow: order, examples, unexplained words. Never accent, grammar, language or speed.
 - next: one harder question for next time, at most 22 words.
-Remember the language: ${style(c.lang)}`, { "What they told others before": c.told.slice(0, 14_000), "The viva": talk(done) }, "result",
+Remember the language: ${polite(c.lang)}`, { "What they told others before": c.told.slice(0, 14_000), "The viva": talk(done) }, "result",
     obj({ marks: many(obj({ name: must(), why: must(), quote: str }), seen.length, seen.length), good: list(obj({ quote: must(), why: must() })), missing: list(must(5)), plan: many(must(5), 2, 5), next: must(10), talk: must(5) }), 2600, 45_000);
   const marks: Mark[] = seen.map((name) => {
     const { level, proof } = levels.get(name)!, m = r.marks.find((x) => x.name.trim().toLowerCase() === name.toLowerCase());

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { hanging, hasWord, joinNumbers, listenFor } from "../lib/words.ts";
+import { hanging, hasWord, joinNumbers, listenFor, opener, without } from "../lib/words.ts";
 import type { Report } from "../lib/types.ts";
 
 test("spelled out part numbers are joined", () => {
@@ -20,4 +20,12 @@ test("report names come first, plain words never, and at most 50", () => {
 test("a hard word must be a whole word", () => {
   assert.ok(!hasWord("raitu phone ki alert", "pH"));
   assert.ok(hasWord("We checked the pH.", "pH") && hasWord("made in Node.js, fast", "Node.js") && hasWord("Mutual exclusion, hold", "mutual exclusion"));
+});
+test("a word of their own language is taken out whole, and nothing else changes", () => {
+  assert.equal(without("The body veganga fights, veganga.", ["veganga"]), "The body fights,.");
+  assert.equal(without("The cat is in the category", ["cat"]), "The is in the category");
+});
+test("saying what you will talk about is not an idea, talking about yourself is", () => {
+  for (const s of ["I am talking about photosynthesis.", "I will tell you how the ball swings in cricket.", "Today I'm going to explain what deadlock is.", "Let me tell you about rain."]) assert.ok(opener(s), s);
+  for (const s of ["I will use a sensor to check water.", "I will tell the farmer by SMS.", "We tell the server which row to lock.", "The judge explains the law.", "I tested it in our field."]) assert.ok(!opener(s), s);
 });

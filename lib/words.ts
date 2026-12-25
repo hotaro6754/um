@@ -27,3 +27,11 @@ export const hanging = (text: string) =>
 /** Was this said as a word of its own? "pH" is not in "phone". */
 export const hasWord = (text: string, word: string) =>
   new RegExp(`(?<![\\p{L}\\p{N}])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "iu").test(text);
+
+/** The same text with these words taken out. */
+export const without = (text: string, words: string[]) =>
+  words.reduce((t, w) => t.replace(new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "giu"), " "), text).replace(/\s+([,.!?])/g, "$1").replace(/\s+/g, " ").trim();
+
+/** "I will tell you how the ball swings" is how people start, not an idea. */
+export const opener = (en: string) =>
+  /^(?:(?:so|ok|okay|today|now|well|first|here),?\s+)*(?:i(?:['’]m| am| will|['’]ll| want to| would like to| have to)|let me|we(?: will|['’]ll| are))\s+(?:now |going to |gonna |here to )*(?:(?:talk|speak|explain|describe)(?:ing)?|(?:tell|say)(?:ing)? (?:you|about|what|how|why))\b/i.test(en.trim());

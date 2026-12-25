@@ -1,6 +1,7 @@
 import { isLang, style } from "@/lib/languages";
 import { BadInput, route, text } from "@/lib/route";
 import { judge, many, must, structured } from "@/lib/sarvam";
+import { opener } from "@/lib/words";
 
 const schema = {
   type: "object", additionalProperties: false, required: ["title", "field", "points", "ask"],
@@ -14,7 +15,7 @@ const tidy = (o: Out): Out => {
   const seen = new Set<string>();
   return { ...o, points: o.points.filter((p) => {
     const k = p.en.toLowerCase().replace(/[^a-z0-9]/g, "");
-    return k && p.own.trim() && !seen.has(k) && seen.add(k);
+    return k && !opener(p.en) && p.own.trim() && !seen.has(k) && seen.add(k);
   }) };
 };
 
@@ -25,7 +26,7 @@ export const POST = route(async (req) => {
   const said = text(b.text, 9000, "answer");
   const ask = () => structured<Out>(
     `A student talked freely about something they know. It can be any subject, a project, a chapter, a hobby or an experience. Their words come from speech recognition, so quietly fix a word that was clearly misheard.
-List the separate ideas they gave, at most 8, in the order that tells it best. Never list the same idea twice, join ideas that overlap. Leave out "um", restarts and small talk. Add nothing they did not say.
+List the separate ideas they gave, at most 8, in the order that tells it best. Never list the same idea twice, join ideas that overlap. Leave out "um", restarts, small talk and saying what they are going to talk about. Add nothing they did not say.
 For each idea:
 - own: the idea the way they would say it, tidied, 4 to 14 words. ${style(b.lang)}
 - en: the same idea as one short, simple spoken English sentence.

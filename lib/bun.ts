@@ -103,9 +103,9 @@ export async function tellBack(c: { lang: LangCode; turns: Said; not: string[] }
   const r = await structured<{ lines: string[] }>(
     `${BUN}
 
-Your friend explained something to you. Tell it back to them: 3 to 6 lines, each one short sentence of at most 15 words. Cover all their main ideas, in the order that makes sense, with their reasons and examples. Use only what they said. If something was unclear, leave it out.${c.not.length ? ` Never use these misheard words: ${c.not.join(", ")}.` : ""} No ending or moral of your own. Do not say "you said".
+Your friend explained something to you. Tell it back to them: 3 to 6 lines, each one short sentence of at most 15 words. Cover all their main ideas, in the order that makes sense, with their reasons and examples. Use only what they said. If something was unclear, leave it out.${c.not.length ? ` Never use these misheard words: ${c.not.join(", ")}.` : ""} No ending or moral of your own. Never a question. Do not say "you said".
 ${style(c.lang)}`, { "The whole conversation": talk(c.turns) }, "back", obj({ lines: many(must(5), 2, 6) }), 1500);
-  const lines = [...new Set(r.lines.map((l) => l.trim().slice(0, 240)).filter(Boolean))].slice(0, 6);
+  const lines = [...new Set(r.lines.map((l) => l.trim().slice(0, 240)).filter((l) => l && !/[?？]$/.test(l)))].slice(0, 6); // his own question is not something they said
   if (!lines.length) return [];
   const p = await judge(`A friend said: ${said.slice(-14_000)}`, Object.fromEntries(lines.map((l, i) => [`l${i}`, `Is this supported by what the friend said, in any language or grammar: ${l}?`])));
   return lines.filter((_, i) => p[`l${i}`] >= 0.6);

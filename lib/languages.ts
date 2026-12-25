@@ -24,6 +24,10 @@ export const style = (code: LangCode) => code === "en"
   ? "Write in simple spoken English."
   : `Write the way young people in India really speak ${lang(code).english}: ${lang(code).english} grammar and everyday words in ${lang(code).script} script, with every technical or common English word (like data, energy, example, project, water, result) kept in English letters. Never use a bookish ${lang(code).english} word where people would say the English one. Never write ${lang(code).english} in English letters.`;
 
+const POLITE: Partial<Record<LangCode, string>> = { te: "మీరు", hi: "आप", ta: "நீங்கள்", kn: "ನೀವು", ml: "നിങ്ങൾ", mr: "तुम्ही", or: "ଆପଣ" };
+/** The examiner is strict, and speaks to them with respect. */
+export const polite = (code: LangCode) => `${style(code)}${POLITE[code] ? ` Say "you" only in the respectful way: ${POLITE[code]}, with the verb forms that go with it, never the informal way.` : ""}`;
+
 /** Lines that never change, so they are written once by hand. */
 type Phrases = { tell: string; bun: (title: string) => string; teach: string; got: string; lost: string };
 const PHRASES: Record<LangCode, Phrases> = {

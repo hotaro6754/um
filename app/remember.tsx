@@ -40,7 +40,7 @@ export function Remember({ state, go, change, id, now = false }: P & { id?: stri
   }, [x, i, change]);
   const judge = useCallback(async (heard: string) => {
     const { english } = splitEnglish(heard);
-    const r = english ? await post<{ verdicts: Verdicts }>("/api/check", { points: [x.point], question: x.session.question, text: english }) : { verdicts: {} as Verdicts };
+    const r = english ? await post<{ verdicts: Verdicts }>("/api/check", { points: [x.point], question: x.session.question, text: english, lang: x.session.lang }) : { verdicts: {} as Verdicts };
     return { english, verdicts: r.verdicts, ok: r.verdicts[x.point.id] === "said", close: r.verdicts[x.point.id] === "unsure" };
   }, [x]);
   const onAsk = useCallback(async (_: Blob, heard: string) => { 
