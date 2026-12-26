@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { hanging, hasWord, joinNumbers, listenFor, opener, without } from "../lib/words.ts";
+import { hanging, hasWord, joinNumbers, listenFor, opener, unread, without } from "../lib/words.ts";
 import type { Report } from "../lib/types.ts";
 
 test("spelled out part numbers are joined", () => {
@@ -28,4 +28,8 @@ test("a word of their own language is taken out whole, and nothing else changes"
 test("saying what you will talk about is not an idea, talking about yourself is", () => {
   for (const s of ["I am talking about photosynthesis.", "I will tell you how the ball swings in cricket.", "Today I'm going to explain what deadlock is.", "Let me tell you about rain."]) assert.ok(opener(s), s);
   for (const s of ["I will use a sensor to check water.", "I will tell the farmer by SMS.", "We tell the server which row to lock.", "The judge explains the law.", "I tested it in our field."]) assert.ok(!opener(s), s);
+});
+test("pages that could not be read are named", () => {
+  assert.match(unread([4]), /on page 4\./);
+  assert.match(unread([2, 5, 9]), /on pages 2, 5 and 9\./);
 });

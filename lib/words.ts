@@ -35,3 +35,7 @@ export const without = (text: string, words: string[]) =>
 /** "I will tell you how the ball swings" is how people start, not an idea. */
 export const opener = (en: string) =>
   /^(?:(?:so|ok|okay|today|now|well|first|here),?\s+)*(?:i(?:['’]m| am| will|['’]ll| want to| would like to| have to)|let me|we(?: will|['’]ll| are))\s+(?:now |going to |gonna |here to )*(?:(?:talk|speak|explain|describe)(?:ing)?|(?:tell|say)(?:ing)? (?:you|about|what|how|why))\b/i.test(en.trim());
+
+/** Which pages he could not read, so nobody thinks he will ask about them. */
+export const unread = (pages: number[]) =>
+  `I found no words on page${pages.length > 1 ? "s" : ""} ${pages.length > 1 ? `${pages.slice(0, -1).join(", ")} and ${pages.at(-1)}` : pages[0]}. If something is written there, bring a clearer photo of it.`;

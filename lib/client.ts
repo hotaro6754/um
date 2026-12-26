@@ -15,7 +15,7 @@ function mend(s: State): State {
     ...EMPTY, ...s,
     chats: (s.chats ?? []).map((c: Chat) => ({ ...c, lang: c.lang ?? s.profile?.lang ?? "en", parts: c.parts ?? [] })),
     reports: (s.reports ?? []).map((r: Old) => ({
-      id: r.id, createdAt: r.createdAt, title: r.title, pages: r.pages, field: r.field ?? "",
+      id: r.id, createdAt: r.createdAt, title: r.title, pages: r.pages, field: r.field ?? "", ...(r.missed && { missed: r.missed }),
       ideas: r.ideas ?? (r.items ?? []).flatMap((i) => i.points.map((p) => ({ name: p.en, note: p.en, quote: p.from ?? "", page: p.page ?? 1 }))),
     })),
   };

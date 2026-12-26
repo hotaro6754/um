@@ -9,7 +9,7 @@ import { LEVEL, QUESTIONS, told as toldOf, vivaOf } from "@/lib/topic";
 import type { Claim, Depth, LangCode, Report, Result, Shelf, Topic, Turn, Viva as Exam } from "@/lib/types";
 import type { PDFDocumentProxy } from "unpdf/pdfjs";
 import { useLine, useTake } from "@/lib/useTake";
-import { listenFor } from "@/lib/words";
+import { listenFor, unread } from "@/lib/words";
 
 export const Bars = ({ n = 19 }: { n?: number }) => <div className="bars" aria-hidden="true">{Array.from({ length: n }, (_, i) => <i key={i} />)}</div>;
 
@@ -189,7 +189,7 @@ function Outcome({ v, r, back, home, more }: { v: Exam; r: Result; back: () => v
 /* ---------- Bringing a document ---------- */
 const MAX_MB = 60, SCAN_MB = 4.2, MOST = 30;
 type Tell = (words: string) => void;
-type File1 = { pages: string[]; scan?: boolean };
+type File1 = { pages: string[]; scan?: boolean; /** Pages of a scan that gave no words, counted from 1. */ missed?: number[] };
 /** A phone photo is far bigger than reading needs. */
 async function shrink(file: File): Promise<File> {
   const img = await createImageBitmap(file).catch(() => { throw new Error("I can’t open that picture. Take a new photo or a screenshot of it."); });
@@ -205,9 +205,10 @@ async function scan(file: File, lang: LangCode): Promise<string[]> {
   return (await send<{ pages: string[] }>("/api/document", f)).pages;
 }
 /** A scan too big to send in one go is drawn here, on the phone, and sent page by page. */
-async function scanPages(pdf: PDFDocumentProxy, lang: LangCode, tell: Tell): Promise<string[]> {
+async function scanPages(pdf: PDFDocumentProxy, lang: LangCode, tell: Tell): Promise<{ pages: string[]; missed: number[] }> {
   const { renderPageAsImage } = await import("unpdf"), n = Math.min(pdf.numPages, MOST), pages: string[] = Array(n).fill("");
-  let next = 0, done = 0, lost = 0, why: unknown;
+  const missed: number[] = [];
+  let next = 0, done = 0, why: unknown;
   const say = () => tell(`Reading page ${Math.min(done + 1, n)} of ${pdf.numPages > n ? `the first ${n}` : n}.`);
   say();
   // Three at a time: faster than one, and a small phone still has room.
@@ -216,12 +217,12 @@ async function scanPages(pdf: PDFDocumentProxy, lang: LangCode, tell: Tell): Pro
       try {
         const picture = await renderPageAsImage(pdf, i + 1, { width: 1500, format: "jpeg", quality: 0.8 });
         pages[i] = (await scan(new File([new Uint8Array(picture)], "page.jpg", { type: "image/jpeg" }), lang)).join("\n\n");
-      } catch (e) { lost++; why = e; } // an empty page, or one that would not open
+      } catch (e) { missed.push(i + 1); why = e; } // an empty page, or one that would not open
       done++; say();
     }
   }));
-  if (lost === n) throw why;
-  return pages;
+  if (missed.length === n) throw why;
+  return { pages, missed: missed.sort((a, b) => a - b) };
 }
 async function readFile(file: File, lang: LangCode, tell: Tell): Promise<File1> {
   if (file.type.startsWith("image/")) return { pages: [(await scan(await shrink(file), lang)).join("\n\n")], scan: true };
@@ -238,7 +239,7 @@ async function readFile(file: File, lang: LangCode, tell: Tell): Promise<File1> 
   }
   // Pages with almost no words are pictures of pages, so someone has to look at them.
   if (pages.join("").replace(/\s/g, "").length > 60 * pages.length) return { pages };
-  if (file.size > SCAN_MB * 1e6 || pages.length > 10) return { pages: await scanPages(pdf, lang, tell), scan: true };
+  if (file.size > SCAN_MB * 1e6 || pages.length > 10) return { ...(await scanPages(pdf, lang, tell)), scan: true };
   return { pages: await scan(new File([file], "scan.pdf", { type: "application/pdf" }), lang), scan: true };
 }
 
@@ -253,9 +254,11 @@ export function Bring({ state, go, change }: P) {
       const lang = state.profile!.lang, read: File1[] = [];
       for (let i = 0; i < Math.min(files.length, 10); i += 3) read.push(...await Promise.all(files.slice(i, Math.min(i + 3, 10)).map((f) => readFile(f, lang, setBusy))));
       const pages = read.flatMap((r) => r.pages);
+      let before = 0;
+      const missed = read.flatMap((r) => { const from = before; before += r.pages.length; return (r.missed ?? []).map((n) => n + from); });
       setBusy(pages.length > 1 ? `Reading all ${pages.length} pages.` : "Reading it.");
       const { shelf, ...r } = await post<{ title: string; field: string; ideas: Report["ideas"]; shelf: Shelf }>("/api/document", { pages });
-      const report: Report = { id: newId(), createdAt: Date.now(), title: r.title || files[0].name.replace(/\.\w+$/, ""), field: r.field, pages: pages.length, ideas: r.ideas };
+      const report: Report = { id: newId(), createdAt: Date.now(), title: r.title || files[0].name.replace(/\.\w+$/, ""), field: r.field, pages: pages.length, ideas: r.ideas, ...(missed.length && { missed }) };
       await keepShelf(report.id, shelf);
       change((s) => ({ ...s, reports: [report, ...s.reports] }));
       go({ name: "report", report: report.id }, true);
@@ -289,6 +292,7 @@ export function ReportScreen({ state, go, report }: P & { report: Report }) {
           <p style={{ fontSize: u(29), letterSpacing: "-.04em", lineHeight: 1.02, paddingBottom: 6 }}>ideas he can<br />ask about</p>
         </div>
         <h1 style={{ fontSize: 24, letterSpacing: "-.03em", lineHeight: 1.1, margin: "20px 0 16px" }}><Own>{report.title}</Own></h1>
+        {!!report.missed?.length && <p style={{ margin: "-6px 0 16px" }}>{unread(report.missed)}</p>}
         {past.filter((v) => v.result).map((v) => <button key={v.id} className="row" onClick={() => go({ name: "viva", id: v.id })}><span><b>Last viva</b><br />{v.result!.marks.filter((m) => m.level > 1).length} of {v.result!.marks.length} parts held up</span><Arrow /></button>)}
         {report.ideas.map((i) => <div key={i.name} className="row" style={{ alignItems: "flex-start" }}><span><span style={{ fontSize: 21, fontWeight: 600, letterSpacing: "-.03em" }}><Own>{i.name}</Own></span><br /><Own>{i.note}</Own></span><span style={{ flex: "none", fontSize: 15, paddingTop: 4 }}>page {i.page}</span></div>)}
       </div>

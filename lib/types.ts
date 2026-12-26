@@ -8,7 +8,7 @@ export type Point = {
 /** One idea in a document, with the exact words that prove it is there. */
 export type Idea = { name: string; note: string; quote: string; page: number };
 /** Anything the student brought: a report, a chapter, a photo of notes. Its text is kept apart, see lib/client.ts. */
-export type Report = { id: string; createdAt: number; title: string; field: string; pages: number; ideas: Idea[] };
+export type Report = { id: string; createdAt: number; title: string; field: string; pages: number; ideas: Idea[]; /** Pages of a scan that gave no words. */ missed?: number[] };
 /** A document cut into pieces, with the meaning of each piece as numbers, so an answer in Telugu finds a page in English. */
 export type Shelf = { chunks: { page: number; text: string }[]; vectors: string };
 
