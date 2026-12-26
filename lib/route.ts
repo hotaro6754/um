@@ -1,5 +1,5 @@
 import "server-only";
-import { caller, DAILY_CAP, NETWORK_CAP, SarvamError } from "./sarvam.ts";
+import { BAD_ANSWER, caller, DAILY_CAP, NETWORK_CAP, SarvamError } from "./sarvam.ts";
 import type { Point } from "./types.ts";
 
 type Hits = Map<string, { n: number; until: number }>;
@@ -44,6 +44,7 @@ export function route<A extends unknown[]>(fn: (req: Request, ...rest: A) => Pro
       if (e instanceof SarvamError && e.message === NETWORK_CAP) return say(429, "That’s all for today on this network. Your work is saved. Come back tomorrow.");
       if (e instanceof SarvamError && e.message === DAILY_CAP) return say(503, "Um has talked enough for one day. Your work is saved. Come back tomorrow.");
       if (e instanceof SarvamError && e.status === 429) return say(503, "Too many people are talking right now. Try again in a minute.");
+      if (e instanceof SarvamError && e.message === BAD_ANSWER) return say(502, "I heard you, but lost my train of thought. Nothing is lost. Try again.");
       console.error(e);
       return say(502, "We couldn't reach the voice service. Your recording is still here. Try again.");
     }

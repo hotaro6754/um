@@ -22,6 +22,7 @@ export class SarvamError extends Error {
 export const caller = new AsyncLocalStorage<string>();
 export const NETWORK_CAP = "network cap";
 export const DAILY_CAP = "daily cap";
+export const BAD_ANSWER = "bad answer";
 
 /** On Vercel every copy of the server in the region shares this. Anywhere else there is one server, so its own memory is enough. */
 const memory = new Map<string, unknown>();
@@ -117,7 +118,7 @@ export async function structured<T>(rules: string, data: Record<string, string>,
     if (out && !hollow(out) && (whole(out) || n === 2)) return out;
     // Why it failed, and never what the student said.
     console.warn("105b", name, "try", n + 1, r.choices?.[0]?.finish_reason, r.usage?.completion_tokens, said.length);
-    if (n === 2) throw new SarvamError(502, "bad answer");
+    if (n === 2) throw new SarvamError(502, BAD_ANSWER);
   }
 }
 
