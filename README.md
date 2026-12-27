@@ -6,6 +6,10 @@
 
 You talk for up to a minute, in your own language mixed with English. Three characters listen, each in a different way. Sarvam's models hear you, find the idea that did not come out in English, and give you the words for exactly that one. No typing, no score out of 100, and never a ready answer before you have tried. It works for any subject.
 
+### [Open Um: um-pink.vercel.app](https://um-pink.vercel.app)
+
+No login and nothing to install. No microphone right now? [See it in 35 seconds](https://um-pink.vercel.app/talk#show).
+
 Built for the Sarvam Year-End Hackathon 2026. Track: **Learn a New Skill**. &nbsp;[![check](https://github.com/hotaro6754/um/actions/workflows/check.yml/badge.svg)](https://github.com/hotaro6754/um/actions/workflows/check.yml)
 
 [The problem](#the-problem) · [How it solves it](#one-idea-three-listeners) · [How we use Sarvam](#how-we-use-sarvam) · [Run it](#run-it) · [The research](#the-research-behind-it) · [What we measured](#what-we-measured) · [What it can't do yet](#what-it-cant-do-yet)
@@ -209,7 +213,7 @@ npm run build && npm start     # http://localhost:3000
 The microphone needs `localhost` or `https`. The front page is at `/` and the app is at `/talk`. On a laptop the app is drawn inside a phone.
 
 ```bash
-npm test                       # 79 tests, no key needed
+npm test                       # 92 tests, no key needed
 npm run typecheck
 ```
 

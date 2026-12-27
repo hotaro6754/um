@@ -38,6 +38,11 @@ export const fit = (text: string, big = 50) => { const n = text.length * (INDIC.
 export const Said = ({ text, from = 0 }: { text: string; from?: number }) =>
   <span key={text} className={INDIC.test(text) ? "ind" : undefined}>{text.split(" ").map((w, i) => <span key={i}><span className="w" style={{ "--i": Math.min(i, 24) + from } as CSSProperties}>{w}</span>{" "}</span>)}</span>;
 
+/** Which Sarvam model is at work right now. */
+export const By = ({ children }: { children: string }) => <small className="by">{children}</small>;
+/** What speech recognition wrote down from their last answer, so they can see it before he goes on. */
+export const Heard = ({ text }: { text?: string }) => text ? <p className="in heard">I heard: “<Own>{text.length > 90 ? `${text.slice(0, 90).replace(/\s+\S*$/, "")}…` : text}</Own>”</p> : null;
+
 export const HOW: Record<Part["how"], string> = { clear: "Clear", thin: "Named, not explained", lost: "Lost me", wrong: "Not right" };
 /** One dot for each part of what they explained: full when Bun gets it. */
 export const Dots = ({ parts }: { parts: Part[] }) => <span role="img" aria-label={`${parts.filter((p) => p.how === "clear").length} of ${parts.length} parts clear`} style={{ display: "flex", gap: 6 }}>{parts.map((p, i) => <i key={i} className={`dot ${p.how}`} />)}</span>;

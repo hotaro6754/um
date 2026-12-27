@@ -1,11 +1,11 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Arrow, Back, Cast, Mic, Pages, Sheet, Sound, Strict, u, type Verdict } from "@/components/faces";
-import { Block, Go, Letters, Own, Quote, Said, Steps, at, colours, fit, newId, patchViva, type P, type View } from "@/components/kit";
+import { Block, By, Go, Heard, Letters, Own, Quote, Said, Steps, at, colours, fit, newId, patchViva, type P, type View } from "@/components/kit";
 import { findShelf, keepShelf, post, prepare, send } from "@/lib/client";
 import { mix } from "@/lib/languages";
 import { noise } from "@/lib/noise";
-import { LEVEL, QUESTIONS, told as toldOf, vivaOf } from "@/lib/topic";
+import { LEVEL, QUESTIONS, pushedOn, told as toldOf, vivaOf } from "@/lib/topic";
 import type { Claim, Depth, LangCode, Report, Result, Shelf, Topic, Turn, Viva as Exam } from "@/lib/types";
 import type { PDFDocumentProxy } from "unpdf/pdfjs";
 import { useLine, useTake } from "@/lib/useTake";
@@ -20,8 +20,8 @@ export function Recorder({ t, ready, label }: { t: ReturnType<typeof useTake>; r
   const again = t.phase === "error" && t.again;
   return <>
     <Oops t={t} />
-    <Go onClick={again || t.tap} disabled={!ready || t.phase === "chewing" || t.asking} label={t.phase === "on" ? "I’m done" : undefined} icon={t.phase === "on" ? <><span style={{ flex: 1, color: "var(--yellow)", scale: "1 .62" }}><Bars n={t.waiting || !t.heard ? 5 : 13} /></span><i style={{ width: 24, height: 24, borderRadius: 6, background: "var(--pink)" }} /></> : <Mic />}>
-      {t.phase === "on" ? <span><span data-clock>0:00</span>{t.waiting ? " Tap if done" : t.heard ? "" : " Take your time"}</span> : t.phase === "chewing" ? "Thinking about that" : again ? "Send it again" : label}</Go>
+    <Go onClick={again || t.tap} disabled={!ready || t.phase === "chewing" || t.asking} label={t.phase === "on" ? "I’m done" : undefined} icon={t.phase === "on" ? <><span style={{ flex: 1, color: "var(--yellow)", scale: "1 .62" }}><Bars n={t.waiting || !t.heard ? 5 : 11} /></span><i style={{ flex: "none", width: 24, height: 24, borderRadius: 6, background: "var(--pink)" }} /></> : <Mic />}>
+      {t.phase === "on" ? <span><span data-clock>0:00</span>{t.waiting ? " Tap if done" : t.heard ? "" : " Take your time"}<By>Saaras v4</By></span> : t.phase === "chewing" ? <span>Thinking about that<By>Sarvam 105B and Prism</By></span> : again ? "Send it again" : label}</Go>
   </>;
 }
 
@@ -140,15 +140,14 @@ export function Viva({ state, go, change, view }: P & { view: Extract<View, { na
   return <Stand t={t} back={back} lang={lang} look="asking" ready sayit={line} closer={q!.act === "challenge"} title={q!.question}
     bar={<>{idle && n > 2 && <button className="link" style={{ padding: "0 8px" }} onClick={() => void end()}>Stop here</button>}<span aria-label={`Question ${n} of ${v.most}`} style={{ padding: "0 6px" }}>{n} of {v.most}</span></>}
     before={q!.reply ? <p className="in" style={{ background: "#ffffff1f", borderRadius: 20, padding: "10px 16px", marginBottom: 12, fontSize: 16, lineHeight: 1.25 }}><Own>{q!.reply}</Own></p> : undefined}
-    note={err || BASIS(q!, !!report, !!(v.from || v.chat))} />;
+    note={err || <>{BASIS(q!, !!report, !!(v.from || v.chat))}{idle && <Heard text={v.turns.at(-2)?.answer} />}</>} />;
 }
 
 /** What they showed, with their own words as the proof. No marks out of a hundred: nobody has checked such a number against real examiners. */
 function Outcome({ v, r, back, home, more }: { v: Exam; r: Result; back: () => void; home: () => void; more: () => void }) {
   // What he never tested is said out loud, so a short bar is not read as a failure.
-  const pushed = (name: string) => v.turns.some((t) => t.topic === name && t.answer && (t.act === "challenge" || t.act === "transfer"));
   const left = v.map.filter((m) => !r.marks.some((x) => x.name === m.name)).map((m) => m.name);
-  const held = r.marks.filter((m) => m.level > 1).length, all = held === r.marks.length, wrong = v.turns.flatMap((t) => t.claims ?? []).filter((c) => c.ok === "wrong");
+  const held = r.marks.filter((m) => m.level > 1).length, all = held === r.marks.length, wrong = v.turns.flatMap((t) => t.claims ?? []).filter((c) => c.ok === "wrong" && !r.mended?.includes(c.said));
   return (
     <main className="s" style={colours("green", "milk")}>
       <div className="lean"><Cast body="examiner" face={<Strict look={held >= r.marks.length / 2 ? "impressed" : "unmoved"} />} scale={0.72} style={at(74, 66)} /></div>
@@ -160,10 +159,11 @@ function Outcome({ v, r, back, home, more }: { v: Exam; r: Result; back: () => v
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}><b style={{ fontWeight: 650 }}><Own>{m.name}</Own></b><span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 15, flex: "none" }}>{LEVEL[m.level]}<span aria-hidden="true" style={{ display: "flex", gap: 3 }}>{[1, 2, 3, 4].map((k) => <i key={k} style={{ width: 9, height: 18, borderRadius: 5, background: k <= m.level ? "var(--green)" : "#17110f24" }} />)}</span></span></div>
             {m.quote && <p style={{ marginTop: 6, fontSize: 16 }}>“<Own>{m.quote}</Own>”</p>}
             {m.why && <p style={{ marginTop: 4, fontSize: 16, opacity: 0.78 }}><Own>{m.why}</Own></p>}
-            {m.level === 2 && !pushed(m.name) && <p style={{ marginTop: 4, fontSize: 16, fontWeight: 600 }}>He did not push you on this one.</p>}
+            {m.level === 2 && !pushedOn(v.turns, m.name) && <p style={{ marginTop: 4, fontSize: 16, fontWeight: 600 }}>He did not push you on this one.</p>}
           </div>)}
           {left.length > 0 && <p style={{ padding: "13px 0 0", borderTop: "2px solid #17110f1f", fontSize: 16 }}>Not asked this time: <Own>{left.join(", ")}</Own>.</p>}
         </Block>
+        {!!r.mended?.length && <Block title="You put this right yourself">{r.mended.map((x) => <p key={x} style={{ margin: "10px 0", padding: "12px 18px", borderRadius: 22, background: "var(--green)", color: "#fff" }}>First you said “<Own>{x}</Own>”. Then you corrected it.</p>)}</Block>}
         {r.good.length > 0 && <Block title="You explained this well">{r.good.map((g) => <Quote key={g.quote} {...g} />)}</Block>}
         {(r.missing.length > 0 || wrong.length > 0) && <Block title="Wrong or missing">
           {wrong.map((c) => <p key={c.said} style={{ margin: "10px 0", padding: "12px 18px", borderRadius: 22, background: "#ff6a8638" }}>You said “<Own>{c.said}</Own>”. Check that again.</p>)}

@@ -9,7 +9,7 @@ import { noise } from "@/lib/noise";
 import { SITTING, ago, umsOf, waiting, type Um } from "@/lib/remember";
 import type { Take, Verdicts } from "@/lib/types";
 
-const EN = { voice: {} };
+const EN = { voice: {}, by: "Prism checks if it came out" };
 const Plug = ({ className = "" }: { className?: string }) =>
   <span className={`cast ${className}`} aria-hidden="true" style={{ position: "relative", display: "block", width: u(140), height: u(51), backgroundImage: "url(/um/plug.webp)" }}><svg viewBox="0 0 112 41" fill="none"><PlugFace w={112} /></svg></span>;
 
@@ -65,7 +65,7 @@ export function Remember({ state, go, change, id, now = false }: P & { id?: stri
       line={`${en.replace(/([^.!?])$/, "$1.")} Now you.`} hears={x.session.lang} asks={asks} onTake={onHelp} back={home} foot={{ label: "Skip", run: next }} />;
   }
   return <TalkScreen key={`ask${i}${almost}`} title={almost ? "Almost.\nSay the whole idea" : `${list.length > 1 ? `${i + 1} of ${list.length}\n` : ""}Say this in English`} hint="" note={<p style={{ fontSize: `min(${u(fit(x.cue, 27))}, 27px)`, lineHeight: 1.3 }}><Own>{x.cue}</Own></p>}
-    line={almost ? "Almost. Say the whole idea once more." : x.cue} voice={almost ? {} : { lang: x.session.lang }} hears={x.session.lang} asks={asks} onTake={onAsk} back={home} foot={{ label: "I’m stuck", run: () => keep(false, "") }} />;
+    line={almost ? "Almost. Say the whole idea once more." : x.cue} by={EN.by} voice={almost ? {} : { lang: x.session.lang }} hears={x.session.lang} asks={asks} onTake={onAsk} back={home} foot={{ label: "I’m stuck", run: () => keep(false, "") }} />;
 }
 
 /** It came out. The um flies off and their own sentence stands where it was. */

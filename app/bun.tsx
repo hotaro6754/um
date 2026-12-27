@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Arrow, Back, Bun, Check, Cross, Mic, Play, Sound, u, type Mood } from "@/components/faces";
-import { Block, Dots, Go, HOW, Own, Quote, Said, Steps, colours, fit, newId, patchChat, type P, type View } from "@/components/kit";
+import { Block, Dots, Go, HOW, Heard, Own, Quote, Said, Steps, colours, fit, newId, patchChat, type P, type View } from "@/components/kit";
 import { heardByUm as everything } from "@/lib/topic";
 import { clearedUp } from "@/lib/ground";
 import { hush, keepAudio, post, prepare, replay, speak } from "@/lib/client";
@@ -170,9 +170,10 @@ export function Explain({ state, go, change, view }: P & { view: Extract<View, {
     {fix || busy || t.phase === "error" ? <Recorder t={t} ready label="Let me fix that" /> : <Go onClick={finish} disabled={reading}>{reading ? "Thinking about how you told it" : "Yes, that’s it"}</Go>}
   </>;
   else body = <>
-    <div className="abs scroll" style={{ left: 26, right: 24, top: u(72), maxHeight: u(kind ? 350 : 240), paddingBottom: 8 }} aria-live="polite">
+    <div className="abs scroll" style={{ left: 26, right: 24, top: u(72), maxHeight: u(kind ? 350 : 268), paddingBottom: 8 }} aria-live="polite">
       {got && (kind ? <p className="in" style={{ ...NOTE, marginBottom: 12 }}><b style={{ display: "block", fontWeight: 650, color: kind === "fix" ? "var(--red)" : "var(--green)" }}>{kind === "fix" ? "Wait, that’s not right" : "One point to add"}</b><Own>{got}</Own></p> : <p className="in" style={{ fontSize: 17, lineHeight: 1.25, marginBottom: 10 }}><Own>{got}</Own></p>)}
       <h1 key={line} style={{ fontSize: u(fit(line.slice(got.length), kind ? 29 : got ? 40 : 50)), lineHeight: 1.05 }}><Said text={line.slice(got.length).trim()} /></h1>
+      {!busy && c && c.turns.length > 2 && <Heard text={c.turns.at(-2)?.text.replace(/^\(Bun got this wrong: .*?\) /, "")} />}
       {c?.word && !busy && <button className="in link" disabled={skipping} onClick={notMine}>{skipping ? "Oh, sorry!" : `I didn’t say “${c.word}”`}</button>}
     </div>
     <Recorder t={t} ready label={ask ? "Answer Bun" : "Explain it"} />
