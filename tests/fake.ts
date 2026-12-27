@@ -1,3 +1,6 @@
+/** What Sarvam says when too many people talk at once. */
+export const BUSY = Symbol("busy");
+
 /**
  * Sarvam with the answers written by hand, so the rules around the model can be tested without a key.
  * write: what the big model returns for each form, by its name. sure: how likely Prism finds the answer "yes".
@@ -18,6 +21,7 @@ export function sarvam(write: Record<string, unknown>, sure: (question: string, 
     calls.push({ name, prompt });
     if (!(name in write)) return new Response("not written", { status: 400 });
     const out = write[name];
+    if (out === BUSY) return new Response("rate limit", { status: 429, headers: { "retry-after": "0" } });
     return reply({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(typeof out === "function" ? out(prompt) : out) } }], usage: {} });
   }) as typeof fetch;
   return { calls, stop: () => { globalThis.fetch = real; } };

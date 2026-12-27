@@ -1,7 +1,7 @@
 import "server-only";
 import { alike, theirs } from "./ground.ts";
 import { friendly } from "./languages.ts";
-import { judge, many, must, structured } from "./sarvam.ts";
+import { judge, many, must, structured, unless } from "./sarvam.ts";
 import { isAsk, opinion, single } from "./topic.ts";
 import type { Claim, LangCode, Part, Slip } from "./types.ts";
 
@@ -30,7 +30,7 @@ export async function check(c: { lang: LangCode; title?: string; turns: Said; sl
 - claims: up to 7 separate things they state about the subject in their newest message, also small ones, and also when they give a wrong cause or mix two things up. A question or "I don't know" is not a claim. said: 3 to 16 words copied exactly from the message. meaning: the claim as one plain English sentence that makes sense alone, with the condition or cause they gave for it, exactly as they mean it, also when it is wrong. truth: what is really true about exactly this, one plain English sentence. ok: "right", "wrong" or "unsure". ${NOT_WRONG} "wrong" only if a textbook would clearly say something else. Judge each claim alone: a true thing that follows after a wrong start is still right.
 - gap: ${asked ? `Bun asked them: ${asked} The one fact or reason that a full answer to this needs and that they have not said, one plain English sentence. If they do not know, the answer itself. If they answered it well, write "none".` : `write "none".`}`,
     { "The conversation before": talk(c.turns.slice(0, -1)) || "Nothing yet.", "Their newest message": said }, "facts",
-    obj({ field: must(), claims: { type: "array", maxItems: 7, items: obj({ said: must(), meaning: must(), truth: must(), ok: { type: "string", enum: ["right", "wrong", "unsure"] } }) }, gap: str }), 2000).catch(() => null);
+    obj({ field: must(), claims: { type: "array", maxItems: 7, items: obj({ said: must(), meaning: must(), truth: must(), ok: { type: "string", enum: ["right", "wrong", "unsure"] } }) }, gap: str }), 2000).catch(unless(null));
   if (!r) return quiet;
   const stated = said.split(/(?<=[.!?।])\s+/).filter((x) => !/[?？]\s*$/.test(x)).join(" ");
   const claims = r.claims.filter((x, i, all) => theirs(x.said, stated) && !c.not.some((w) => x.said.includes(w)) && !all.slice(0, i).some((y) => theirs(x.said, y.said) || theirs(y.said, x.said))), gap = asked ? some(r.gap) : "";
@@ -43,7 +43,7 @@ export async function check(c: { lang: LangCode; title?: string; turns: Said; sl
     ])),
     ...(asked ? { lost: "Does the student say that they do not know, forgot or cannot answer what Bun asked?" } : {}),
     ...(gap ? { gap: `Did the student already say this, in any language: ${gap}`, part: `Is this needed to answer what Bun asked: ${gap}` } : {}),
-  }).catch(() => none);
+  }).catch(unless(none));
   const of = (k: string, i: number) => p[`${k}${i}`] ?? 0;
   const before = c.slips.map((s, i) => (of("k", i) >= 0.7 && of("f", i) < 0.5 ? { ...s, fixed: false } : of("f", i) >= 0.6 && of("k", i) < 0.5 ? { ...s, fixed: true } : s));
   // Either check may raise it: both together, or the second one alone when it is very sure. The next step still has to agree.
@@ -86,14 +86,14 @@ ${slips.map((s, i) => `${i + 1}. They said "${s.said}", which means: ${s.wrong} 
   name: the right idea in 2 to 5 words, as a short title, in the same language.
   ask: one question of at most 16 words, built on the right fact and never on their mistake, that they can only answer by using the right fact, about how or why. Never ask whether they understood, never "can you tell me", and never something "line" has already answered.
 Language of fact, name, line and ask: ${friendly(lang)}`, { "The whole conversation": talk(turns) }, "right",
-    obj({ fixes: many(obj({ n: { type: "integer" }, really: must(8), verdict: { type: "string", enum: ["right", "wrong", "unsure"] }, line: must(8), fact: must(6), name: must(), ask: must(8) }), 1, slips.length) }), 1800).catch(() => ({ fixes: [] }));
+    obj({ fixes: many(obj({ n: { type: "integer" }, really: must(8), verdict: { type: "string", enum: ["right", "wrong", "unsure"] }, line: must(8), fact: must(6), name: must(), ask: must(8) }), 1, slips.length) }), 1800).catch(unless({ fixes: [] }));
   const all = slips.map((_, i) => r.fixes.find((x) => x.n === i + 1));
   // His line repeats their wrong words, so it can't be checked like a plain fact: "you said cold water, but" looked false 0.96.
   const p = await judge(`Subject: ${field}.`, Object.fromEntries(all.flatMap((x, i) => (x ? [
     [`x${i}`, `Is something in this factually wrong, in the fact or in the reason it gives: ${x.fact}`],
     [`c${i}`, `A student claimed: ${slips[i].wrong} A friend corrected them: ${x.line} Is the correction right, and the student wrong?`],
     [`q${i}`, `The truth: ${x.fact} Does this question treat the opposite as true, or make no sense next to the truth: ${x.ask}`],
-  ] : [])))).catch((): Record<string, number> => ({}));
+  ] : [])))).catch(unless<Record<string, number>>({}));
   return all.map((x, i) => (x?.verdict === "wrong" && (p[`x${i}`] ?? 1) < 0.6 && (p[`c${i}`] ?? 0) >= 0.5 ? { fact: x.fact.trim().slice(0, 260), name: x.name.trim().slice(0, 70), line: x.line.trim().replace(/[?？]+$/, ".").slice(0, 360), ask: isAsk(single(x.ask)) && (p[`q${i}`] ?? 0) < 0.6 ? single(x.ask).slice(0, 260) : "" } : null));
 }
 
