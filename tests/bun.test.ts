@@ -1,0 +1,98 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { listen } from "../lib/bun.ts";
+import type { Checked } from "../lib/facts.ts";
+import type { Part, Slip } from "../lib/types.ts";
+import { sarvam } from "./fake.ts";
+
+const none = (slips: Slip[] = []): Promise<Checked> => Promise.resolve({ slips, note: "", ask: "" });
+const q = (part: string, ask: string) => ({ part, ask, word: "" });
+
+/* Seasons. They said it is the distance, Bun put it right, and they agreed. */
+const slip: Slip = { said: "the Earth goes far from the Sun and then it is winter", wrong: "Winter happens because the Earth is far from the Sun.", fact: "Winter happens because your half of the Earth leans away from the Sun.", name: "The leaning Earth", told: 1, fixed: true, idea: "The leaning Earth" };
+const seasons = [
+  { who: "you" as const, text: "Seasons change in a year. The Earth goes far from the Sun and then it is winter. In summer the days are long. Farmers plan crops with it." },
+  { who: "bun" as const, text: "It is not the distance. Your half leans away. So why is winter light weak?" },
+  { who: "you" as const, text: "Because it leans away, the light comes in at a low angle and spreads out." },
+  { who: "bun" as const, text: "The light spreads out. How does that make it cold?" },
+  { who: "you" as const, text: "The same heat covers more ground, so each place gets less." },
+];
+const parts: Part[] = [{ idea: "The leaning Earth", how: "clear", why: "You said why" }, { idea: "Long summer days", how: "thin", why: "No reason yet" }, { idea: "Farmers plan crops", how: "thin", why: "Only named" }];
+const drafts = {
+  title: "Seasons", main: "Seasons change because the Earth leans.", parts, got: "Less heat for each place.",
+  gap: q("Far from the Sun", "Why does the Earth go so far away in winter?"), follow: q("Less heat", "How does less heat change the ground?"), other: q("Long summer days", "Why are the days longer in summer?"),
+};
+const treats = (x: string) => /as true|opposite/i.test(x) && /go so far away/.test(x);
+
+test("a mistake he has put right is never asked about as if it were true", async () => {
+  // The wrong one looks like the best question to every other check.
+  const s = sarvam({ bun: drafts }, (x) => (treats(x) ? 0.95 : /Would the answer/.test(x) ? (/go so far away/.test(x) ? 0.95 : 0.5) : /explain how or why/.test(x) ? 0.9 : 0.05));
+  try {
+    const r = await listen({ lang: "en", title: "Seasons", turns: seasons, not: [], most: 4, left: ["Far from the Sun", "Long summer days", "Farmers plan crops"], had: parts, slips: [slip], facts: none([slip]) });
+    assert.equal(r.ask, "Why are the days longer in summer?");
+    assert.ok(!r.left.includes("Far from the Sun"), "it is settled, so it leaves the list for good");
+    assert.ok(r.left.includes("Farmers plan crops"));
+  } finally { s.stop(); }
+});
+
+test("without the second check, the list alone keeps him off the old mistake", async () => {
+  const s = sarvam({ bun: drafts }, (x) => { if (treats(x)) return 0; return /Would the answer/.test(x) ? (/go so far away/.test(x) ? 0.95 : 0.5) : /explain how or why/.test(x) ? 0.9 : 0.05; });
+  try {
+    const r = await listen({ lang: "en", title: "Seasons", turns: seasons, not: [], most: 4, left: ["Far from the Sun", "Long summer days"], had: parts, slips: [slip], facts: none([slip]) });
+    assert.equal(r.ask, "Why are the days longer in summer?");
+  } finally { s.stop(); }
+});
+
+/* They could not answer his first question. */
+const tea = [
+  { who: "you" as const, text: "Tea is made from leaves. The leaves are rolled and dried. Then it is packed and sold." },
+  { who: "bun" as const, text: "Leaves become tea. Why are the leaves rolled?" },
+  { who: "you" as const, text: "I don't know." },
+];
+const teaParts: Part[] = [{ idea: "Rolling the leaves", how: "thin", why: "No reason" }, { idea: "Drying the leaves", how: "thin", why: "No reason" }, { idea: "Packing the tea", how: "thin", why: "Only named" }];
+const stuck = { title: "Tea", main: "How leaves become tea.", parts: teaParts, got: "", gap: q("Rolling the leaves", "What does rolling do to a leaf?"), follow: q("Rolling the leaves", "Why must a leaf be rolled?"), other: q("Rolling the leaves", "What if nobody rolls the leaf?") };
+const ask = (more: unknown) => {
+  const s = sarvam({ bun: stuck, more }, (x) => (/do not know this/.test(x) ? 0.9 : /already asked about this same thing/.test(x) ? 0.9 : /explain how or why/.test(x) ? 0.1 : 0.6));
+  return listen({ lang: "en", title: "Tea", turns: tea, not: [], most: 4, left: ["Drying the leaves", "Packing the tea"], had: teaParts, slips: [], facts: none() }).finally(s.stop);
+};
+
+test("one \"I don't know\" does not end the conversation", async () => {
+  const r = await ask({ questions: [{ part: "Drying the leaves", ask: "How does drying keep tea fresh?" }] });
+  assert.equal(r.ask, "How does drying keep tea fresh?");
+  assert.deepEqual(r.left, ["Packing the tea"]);
+});
+
+test("he still asks something when the model has no new question at all", async () => {
+  const r = await ask({ questions: [{ part: "Rolling the leaves", ask: "Why are the leaves rolled?" }] });
+  // Not "Drying the leaves": that is closer to the one they could not answer.
+  assert.match(r.ask, /Packing the tea/);
+  assert.deepEqual(r.left, ["Drying the leaves"]);
+});
+
+test("he has a question even when every idea shares a word with the last one", async () => {
+  const s = sarvam({ bun: { ...stuck, parts: teaParts.slice(0, 2) } }, (x) => (/do not know this/.test(x) ? 0.9 : 0.1));
+  try {
+    const r = await listen({ lang: "en", title: "Tea", turns: tea, not: [], most: 4, left: ["Drying the leaves"], had: teaParts.slice(0, 2), slips: [], facts: none() });
+    assert.match(r.ask, /Drying the leaves/);
+  } finally { s.stop(); }
+});
+
+test("a wrong point is put right even when there is no question to go with it", async () => {
+  const wrong: Slip = { said: "tea leaves are painted black", wrong: "Tea leaves are painted black.", fact: "Air turns the leaves dark.", told: 1 };
+  const s = sarvam({ bun: stuck }, (x) => (/do not know this/.test(x) ? 0.9 : 0.1));
+  try {
+    const r = await listen({ lang: "en", title: "Tea", turns: tea, not: [], most: 4, left: ["Packing the tea"], had: teaParts, slips: [], facts: Promise.resolve({ slips: [wrong], note: "Nobody paints them. Air turns them dark.", kind: "fix", ask: "" }) });
+    assert.equal("kind" in r && r.kind, "fix");
+    assert.equal(r.got, "Nobody paints them. Air turns them dark.");
+    assert.ok(r.ask);
+  } finally { s.stop(); }
+});
+
+test("he still stops when he has asked enough", async () => {
+  const s = sarvam({ bun: { ...stuck, parts: teaParts.map((x) => ({ ...x, how: "clear" })) } }, (x) => (/explain how or why/.test(x) ? 0.95 : 0.6));
+  try {
+    const more = [...tea, ...["How is it dried?", "How is it packed?"].flatMap((x) => [{ who: "bun" as const, text: x }, { who: "you" as const, text: "Hot air takes the water out, so it keeps." }])];
+    const r = await listen({ lang: "en", title: "Tea", turns: more, not: [], most: 4, left: [], had: teaParts, slips: [], facts: none() });
+    assert.equal(r.ask, "");
+  } finally { s.stop(); }
+});
