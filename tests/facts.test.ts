@@ -20,3 +20,11 @@ test("a busy moment that passes is waited out", async () => {
   globalThis.fetch = (async (u: string, i: RequestInit) => (n++ < 3 ? new Response("rate limit", { status: 429, headers: { "retry-after": "0" } }) : fake(u, i))) as typeof fetch;
   try { assert.equal((await check(far)).kind, "fix"); } finally { s.stop(); }
 });
+test("a right answer is not put right with the same thing in other words", async () => {
+  const low = { ...far, turns: [{ who: "you" as const, text: "Low light spreads its heat over more ground and gives less heat." }] };
+  const put = { fixes: [{ n: 1, really: "Low light spreads over a larger area, so each spot gets less heat.", verdict: "wrong", line: "Really, low light spreads out, so each spot gets less heat.", fact: "Low light spreads out, so each spot gets less heat.", name: "Low light", ask: "Why does low light give less heat?" }] };
+  const c = { ...claim, said: "Low light spreads its heat over more ground", meaning: "Low light spreads its heat over more ground and gives less heat." };
+  const run = async (echo: number) => { const s = sarvam({ facts: { ...facts, claims: [c] }, right: put }, (x) => (/state this idea/.test(x) ? echo : /Is the correction right|Is the claim/.test(x) ? 0.9 : 0.1)); try { return await check(low); } finally { s.stop(); } };
+  assert.equal((await run(0.9)).kind, undefined);
+  assert.equal((await run(0.1)).kind, "fix");
+});
