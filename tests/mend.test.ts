@@ -27,3 +27,9 @@ test("the model's own markup is not an answer", () => {
   assert.equal(junk({ questions: [{ ask: "<&spare&>?" }] }), true);
   assert.equal(junk({ ask: "What does <div> do when a < b?", n: 1, l: [] }), false);
 });
+
+test("an answer whose bracket closed too early is still read whole", () => {
+  const shape = { type: "object", required: ["parts", "got"], properties: { parts: { type: "array", items: { type: "object", required: ["idea"], properties: { idea: { type: "string" } } } }, got: { type: "string" } } };
+  assert.deepEqual(free('{"parts":[{"idea":"heat"},{"idea":"wire"}]}\n"got":"It gets hot."}', shape), { parts: [{ idea: "heat" }, { idea: "wire" }], got: "It gets hot." });
+  assert.equal(free('{"parts":[{"idea":"heat"}]}', shape), null);
+});

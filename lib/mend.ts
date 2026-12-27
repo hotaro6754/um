@@ -52,5 +52,8 @@ export const junk = (x: unknown): boolean =>
 export function free<T>(content: string, shape: object): T | null {
   const a = content.indexOf("{"), b = content.lastIndexOf("}");
   if (a < 0 || b < a) return null;
-  try { return (fit(JSON.parse(content.slice(a, b + 1)), shape as Form) as T) ?? null; } catch { return null; }
+  const s = content.slice(a, b + 1), read = (x: string) => { try { return JSON.parse(x); } catch { return null; } };
+  // It sometimes closes the object in the middle and goes on: {"parts": [...]} "got": "..." }. That is never real JSON, so the bracket was meant as a comma.
+  const out = read(s) ?? read(s.replace(/\}\s*(?="\w+"\s*:)/g, ","));
+  return out ? ((fit(out, shape as Form) as T) ?? null) : null;
 }
