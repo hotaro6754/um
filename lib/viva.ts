@@ -166,14 +166,17 @@ export async function finish(c: Case): Promise<{ result: Result; claims?: Claim[
   const end = last?.answer && !last.claims ? await understand(c, last) : undefined, read = end?.claims;
   const turns = read ? [...c.turns.slice(0, -1), { ...last!, claims: read, depth: end!.depth }] : c.turns;
   const done = turns.filter((t) => t.answer), mine = done.map((t) => t.answer).join("\n");
-  const wrong = done.flatMap((t) => t.claims ?? []).filter((x) => x.ok === "wrong");
+  // They may have found it themselves when he pushed. Then it is something they learned, not something they got wrong.
+  const slips = done.flatMap((t, i) => (t.claims ?? []).filter((x) => x.ok === "wrong").map((x) => ({ x, later: i < done.length - 1 })));
+  const back = slips.some((s) => s.later) ? await judge(`Subject: ${c.field}.\n${talk(done).slice(-14_000)}`, Object.fromEntries(slips.flatMap((s, i) => (s.later ? [[`b${i}`, `The student said "${s.x.said}", which is wrong${s.x.why ? ` (${s.x.why})` : ""}. In a later answer, does the student take it back or say the right thing instead?`]] : [])))).catch((): Record<string, number> => ({})) : {} as Record<string, number>;
+  const mended = slips.filter((_, i) => (back[`b${i}`] ?? 0) >= 0.6).map((s) => s.x), wrong = slips.map((s) => s.x).filter((x) => !mended.includes(x));
   const seen = [...new Set(done.map((t) => t.topic))], levels = new Map(seen.map((name) => [name, best(name, done)]));
   const r = await structured<{ marks: { name: string; why: string; quote: string }[]; good: { quote: string; why: string }[]; missing: string[]; plan: string[]; next: string; talk: string }>(
     `${WHO(c)}
 
 The viva on ${c.title} is over. Tell the student what they showed and how to get better. Speak to them as "you" in every field. Never "they" or "the student". Be kind and plain. Now you may explain. Put real content in every field.
 Language of everything you write, except quotes and topic names: ${polite(c.lang)}
-${wrong.length ? `Checked and wrong: ${wrong.map((x) => `"${x.said}" (${x.why})`).join("; ")}.` : "Nothing was found to be wrong. Do not call anything wrong."}
+${wrong.length ? `Checked and wrong: ${wrong.map((x) => `"${x.said}" (${x.why})`).join("; ")}.` : "Nothing was found to be wrong. Do not call anything wrong."}${mended.length ? ` They first said ${mended.map((x) => `"${x.said}"`).join(", ")} and then put it right themselves. Never list that as wrong or missing, and never quote it.` : ""}
 
 - marks: one for each of these topics. The level is already decided from their best answer, so never argue with it:
 ${seen.map((name) => { const b = levels.get(name)!; return `  ${name}: ${["no real answer", "only named it", "explained how or why", "used it on a real case", "held up when challenged"][b.level]}. Best answer: "${b.proof?.answer ?? ""}"`; }).join("\n")}
@@ -185,15 +188,16 @@ ${seen.map((name) => { const b = levels.get(name)!; return `  ${name}: ${["no re
 - next: one harder question for next time, at most 22 words.
 Remember the language: ${polite(c.lang)}`, { "What they told others before": c.told.slice(0, 14_000), "The viva": talk(done) }, "result",
     obj({ marks: many(obj({ name: must(), why: must(), quote: str }), 1, 8), good: list(obj({ quote: must(), why: must() })), missing: list(must(5)), plan: many(must(5), 2, 5), next: must(10), talk: must(5) }), 2600, 45_000);
+  const bad = [...wrong, ...mended]; // put right or not, it is never quoted as proof
   const marks: Mark[] = seen.map((name) => {
     const { level, proof } = levels.get(name)!, m = r.marks.find((x) => x.name.trim().toLowerCase() === name.toLowerCase());
     // The proof has to come from the answer that earned the level.
-    const quote = m && proof?.answer && theirs(m.quote, proof.answer) && !onWrong(m.quote, wrong) ? m.quote.trim().slice(0, 260) : (proof && ownWords(proof, wrong)) ?? "";
+    const quote = m && proof?.answer && theirs(m.quote, proof.answer) && !onWrong(m.quote, bad) ? m.quote.trim().slice(0, 260) : (proof && ownWords(proof, bad)) ?? "";
     return { name, level: quote ? level : 0, why: (m?.why ?? "").trim().slice(0, 200), quote: level ? quote : "" };
   });
   // What he teaches at the end has to be true as well.
   const teach = r.missing.map((x) => x.trim().slice(0, 260)).filter(Boolean).slice(0, 5);
-  const praise = r.good.filter((g) => theirs(g.quote, mine) && !onWrong(g.quote, wrong)).slice(0, 3);
+  const praise = r.good.filter((g) => theirs(g.quote, mine) && !onWrong(g.quote, bad)).slice(0, 3);
   const p = teach.length || praise.length ? await judge(`Subject: ${c.field}. ${c.pages.length ? `Reference pages:\n${sheets(c.pages).slice(0, 5000)}` : ""}`, Object.fromEntries([...teach.map((x, i) => [`t${i}`, `Is this statement factually correct: ${x}`]), ...praise.map((g, i) => [`g${i}`, `A student said this. Is something in it factually wrong: ${g.quote}`])])).catch(() => null) : null;
   const tidy = (l: string[], n: number) => l.map((x) => x.trim().slice(0, 260)).filter(Boolean).slice(0, n);
   return {
@@ -201,6 +205,7 @@ Remember the language: ${polite(c.lang)}`, { "What they told others before": c.t
     result: {
       marks, good: praise.filter((_, i) => (p?.[`g${i}`] ?? 0) < 0.7).map((g) => ({ quote: g.quote.trim().slice(0, 260), why: g.why.trim().slice(0, 180) })).slice(0, 3),
       missing: teach.filter((_, i) => !p || p[`t${i}`] >= 0.4).slice(0, 4), plan: tidy(r.plan, 5), next: r.next.trim().slice(0, 260), talk: r.talk.trim().slice(0, 260),
+      ...(mended.length && { mended: mended.map((x) => x.said) }),
     },
   };
 }

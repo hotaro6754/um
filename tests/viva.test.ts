@@ -5,10 +5,12 @@ import { cutAt, cuts, FRAME } from "../lib/cut.ts";
 import { theirs } from "../lib/ground.ts";
 import { LANGUAGES, mix, phrases, style } from "../lib/languages.ts";
 import { chunk, nearest, pack } from "../lib/shelf.ts";
-import { best, heardByUm, moves, opinion, proven, single, told, topics, turnOf, isAsk } from "../lib/topic.ts";
+import { best, heardByUm, moves, opinion, proven, pushedOn, single, told, topics, turnOf, isAsk } from "../lib/topic.ts";
 import type { Chat, Session, State, Topic, Turn, Viva } from "../lib/types.ts";
 import { unzip } from "../lib/unzip.ts";
+import { finish } from "../lib/viva.ts";
 import { hanging } from "../lib/words.ts";
+import { sarvam } from "./fake.ts";
 
 /* One minute, cut at pauses */
 const speech = (seconds: number, pauses: number[]) => Array.from({ length: Math.round(seconds / FRAME) }, (_, i) => (pauses.some((p) => Math.abs(i * FRAME - p) < 0.25) ? -62 : -22 + (i % 5)));
@@ -170,4 +172,28 @@ test("a ZIP is opened, squeezed or not", () => {
 test("a piece of the form is never asked as a question", () => {
   for (const q of ["<&spare&>?", ",Low pressure", ",Low pressure?", "Yes?", "They could not answer."]) assert.equal(isAsk(q), false, q);
   for (const q of ["Why must it be sorted?", "ಇದು ಯಾಕೆ ಆಗುತ್ತೆ?", "“Half is gone” means what?", "26 degrees is enough for a cyclone, why?"]) assert.equal(isAsk(q), true, q);
+});
+
+test("a mistake they took back later is not held against them", async () => {
+  const wrong = { said: "the plant eats the soil", ok: "wrong" as const, why: "plants make food from air and light" };
+  const turns: Turn[] = [
+    { act: "open", topic: "Food", question: "How does a plant grow?", basis: "said", answer: "I think the plant eats the soil and gets big.", depth: 1, claims: [wrong] },
+    { act: "challenge", topic: "Food", question: "Then why is the soil still there?", basis: "said", answer: "Oh, no, it makes its food from air and light. The soil only gives salts.", depth: 2, claims: [{ said: "it makes its food from air and light", ok: "right", why: "" }] },
+  ];
+  const c = { lang: "en" as const, title: "Plants", field: "biology", told: "", map: [], turns, most: 6, pages: [] };
+  const out = { marks: [{ name: "Food", why: "You said where the food comes from.", quote: "it makes its food from air and light" }], good: [], missing: [], plan: ["Air and light", "Then the salts"], next: "What happens in the dark for a week?", talk: "Easy to follow." };
+  const run = async (sure: number) => { const s = sarvam({ result: out }, (x) => (/later answer/i.test(x) ? sure : 0.1)); try { return { r: (await finish(c)).result, prompt: s.calls[0].prompt }; } finally { s.stop(); } };
+  const back = await run(0.9), held = await run(0.1);
+  assert.deepEqual(back.r.mended, [wrong.said]);
+  assert.doesNotMatch(back.prompt, /Checked and wrong/);
+  assert.equal(held.r.mended, undefined);
+  assert.match(held.prompt, /Checked and wrong: "the plant eats the soil"/);
+});
+
+test("asking twice about one thing is pushing", () => {
+  const t = (topic: string, act: Turn["act"]) => ({ act, topic, question: "?", basis: "said", answer: "Because it does." }) as Turn;
+  assert.ok(!pushedOn([t("Soil", "open")], "Soil"));
+  assert.ok(pushedOn([t("Soil", "open"), t("Soil", "probe")], "Soil"));
+  assert.ok(pushedOn([t("Soil", "transfer")], "Soil"));
+  assert.ok(!pushedOn([t("Soil", "open"), { ...t("Soil", "probe"), answer: undefined }], "Soil"));
 });

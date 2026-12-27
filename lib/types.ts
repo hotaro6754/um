@@ -83,6 +83,8 @@ export type Turn = {
 export type Mark = { name: string; level: Depth; why: string; quote: string };
 export type Result = {
   marks: Mark[]; good: { quote: string; why: string }[]; missing: string[]; plan: string[]; next: string; talk: string;
+  /** Wrong things they said and then took back themselves, in a later answer. */
+  mended?: string[];
 };
 export type Viva = {
   id: string; createdAt: number; lang: LangCode; title: string; field: string;
