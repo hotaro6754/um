@@ -1,4 +1,5 @@
 import { isLang, lang, style } from "@/lib/languages";
+import { fits } from "@/lib/lines";
 import { theirWords } from "@/lib/logic";
 import { BadInput, pointList, route } from "@/lib/route";
 import { many, must, structured } from "@/lib/sarvam";
@@ -25,7 +26,7 @@ Leave out names of people and places, and small words that carry no meaning.`, {
   const points = pointList(b.points);
   const out = await structured<{ lines: (Line & { id: string; words: Word[] })[] }>(
     `A student knows these ideas but could not say them in English. For each id write:
-- en: one line they can say aloud, at most 10 words, everyday words, simple grammar, keeping technical words like "database".
+- en: one line they can say aloud, at most 10 words, everyday words, simple grammar, keeping technical words like "database". Never change who does what to whom.
 - own: the same meaning. ${style(b.lang)}
 - words: the 1 to 3 words from "their words" that are in ${own} script and that carry the meaning, like the action or the thing. own: copied exactly from their words. en: the English for it, the same one you used in the line.
 Do not add new facts.`, { "The ideas": points.map((p) => `${p.id}: ${p.en}${p.own ? ` (their words: ${p.own})` : ""}`).join("\n") }, "lines",
@@ -33,8 +34,8 @@ Do not add new facts.`, { "The ideas": points.map((p) => `${p.id}: ${p.en}${p.ow
   // The model sometimes returns a blank line. The point itself is already a simple sentence.
   const by = new Map(out.lines.map((x) => [x.id, x]));
   return Response.json({
-    lines: Object.fromEntries(points.map((p) => { const x = by.get(p.id); return [p.id, {
+    lines: await fits(points, Object.fromEntries(points.map((p) => { const x = by.get(p.id); return [p.id, {
       en: (x?.en.trim() || p.en).slice(0, 160), own: (x?.own.trim() || p.own).slice(0, 200), words: theirWords(x?.words ?? [], p.own).slice(0, 3),
-    }]; })),
+    }]; }))),
   });
 });

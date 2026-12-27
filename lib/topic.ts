@@ -92,6 +92,12 @@ export function proven(read: number, act: Act, p: Proof, wrong: boolean): Depth 
   return (p.used ?? 0) >= (read >= 3 ? 0.6 : 0.8) ? 3 : 2;
 }
 
+/** Did he push on this? A challenge counts, and so does coming back to it with a second question. */
+export const pushedOn = (turns: Turn[], topic: string) => {
+  const on = turns.filter((t) => t.topic === topic && t.answer);
+  return on.length > 1 || on.some((t) => t.act === "challenge" || t.act === "transfer");
+};
+
 /** The level for a topic is the best answer they gave on it, and that answer is the proof. */
 export function best(topic: string, turns: Turn[]): { level: Depth; proof?: Turn } {
   const of = (t: Turn) => t.depth ?? (t.answer ? 1 : 0);

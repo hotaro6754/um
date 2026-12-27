@@ -1,6 +1,7 @@
 import { isLang, style } from "@/lib/languages";
 import { BadInput, route, text } from "@/lib/route";
-import { judge, many, must, structured } from "@/lib/sarvam";
+import { ideas } from "@/lib/lines";
+import { many, must, structured } from "@/lib/sarvam";
 import { opener } from "@/lib/words";
 
 const schema = {
@@ -26,7 +27,7 @@ export const POST = route(async (req) => {
   const said = text(b.text, 9000, "answer");
   const ask = () => structured<Out>(
     `A student talked freely about something they know. It can be any subject, a project, a chapter, a hobby or an experience. Their words come from speech recognition, so quietly fix a word that was clearly misheard.
-List the separate ideas they gave, at most 8, in the order that tells it best. Never list the same idea twice, join ideas that overlap. Leave out "um", restarts, small talk and saying what they are going to talk about. Add nothing they did not say.
+List the separate ideas they gave, at most 8, in the order that tells it best. Never list the same idea twice, join ideas that overlap. Leave out "um", restarts, small talk, trying out the microphone and saying what they are going to talk about. Add nothing they did not say.
 For each idea:
 - own: the idea the way they would say it, tidied, 4 to 14 words. ${style(b.lang)}
 - en: the same idea as one short, simple spoken English sentence.
@@ -41,9 +42,5 @@ ask: the one part you would most like to hear more about, as a short friendly qu
   }
   const list = out.points.slice(0, 8).map((p, i) => ({ id: `p${i + 1}`, own: p.own.slice(0, 200), en: p.en.slice(0, 220) }));
   if (!list.length) return Response.json({ title: "", points: [] });
-  // Drop anything the model added that the student never said.
-  const sure = await judge(`Student's spoken answer: ${said}`,
-    Object.fromEntries(list.map((p) => [p.id, `Does the student's answer state this idea, in any language or grammar: ${p.en}?`])));
-  const kept = list.filter((p) => sure[p.id] >= 0.4).map((p, i) => ({ ...p, id: `p${i + 1}` }));
-  return Response.json({ title: out.title.slice(0, 60), field: out.field.slice(0, 40), ask: out.ask.trim().slice(0, 200), points: kept });
+  return Response.json({ title: out.title.slice(0, 60), field: out.field.slice(0, 40), ...(await ideas(said, list, out.ask.trim().slice(0, 200))) });
 });
