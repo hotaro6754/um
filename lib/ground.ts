@@ -1,3 +1,4 @@
+import type { Part } from "./types.ts";
 const bare = (s: string) => s.toLowerCase().replace(/ﬁ/g, "fi").replace(/ﬂ/g, "fl").replace(/[^\p{L}\p{M}\p{N}]/gu, "");
 
 /** The page a quote is really on, or 0. This is how invented quotes are thrown away. */
@@ -37,4 +38,21 @@ export function alike(a: string, b: string): number {
 export function reallyLost<T extends { idea: string }>(lost: T[], parts: { idea: string; how: string }[]): T[] {
   const best = (l: T, clear: boolean) => Math.max(0, ...parts.filter((p) => (p.how === "clear") === clear).map((p) => alike(l.idea, p.idea)));
   return lost.filter((l) => best(l, true) < 0.6 || best(l, false) >= best(l, true));
+}
+
+/** The model sometimes leaves the mark off a question, most often in Malayalam. A line that ends like a statement stays one. */
+export const marked = (ask: string) => /[\p{L}\p{M}\p{N}"”’)]$/u.test(ask.trim()) ? `${ask.trim()}?` : ask.trim();
+
+const RANK = { lost: 0, thin: 1, clear: 2 };
+/** Explaining more never takes away what was already clear. Ideas keep their place and can only get clearer, and new ones go to the end. */
+export function onward(had: Part[], now: Part[]): Part[] {
+  const used = new Set<number>();
+  const kept = had.map((h) => {
+    const best = now.map((n, i) => ({ i, n: used.has(i) ? 0 : alike(h.idea, n.idea) })).sort((a, b) => b.n - a.n)[0];
+    if (!best || best.n < 0.5) return h;
+    used.add(best.i);
+    const n = now[best.i];
+    return RANK[n.how] >= RANK[h.how] ? { ...n, idea: h.idea } : h;
+  });
+  return [...kept, ...now.filter((_, i) => !used.has(i))].slice(0, Math.max(6, had.length));
 }

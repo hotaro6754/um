@@ -30,7 +30,7 @@ export function Ears({ state, go }: P) {
   );
 }
 
-type Reply = { title: string; parts: Part[]; got: string; ask: string; word?: string; lines?: string[] };
+type Reply = { title: string; parts: Part[]; got: string; ask: string; word?: string; left?: string[]; lines?: string[] };
 const score = (parts: Part[]): Score => ({ clear: parts.filter((p) => p.how === "clear").length, of: parts.length });
 
 export function Explain({ state, go, change, view }: P & { view: Extract<View, { name: "bun" }> }) {
@@ -48,7 +48,7 @@ export function Explain({ state, go, change, view }: P & { view: Extract<View, {
   const thought = useRef<{ text: string; reply: Promise<Reply> } | null>(null);
   const think = useCallback((heard: string) => {
     if (thought.current?.text === heard) return thought.current.reply;
-    const reply = post<Reply>("/api/bun", { lang, title, turns: [...(c?.turns ?? []), { who: "you", text: heard }], not: c?.misheard, quiet: isQuiet(), do: c?.back ? "back" : undefined });
+    const reply = post<Reply>("/api/bun", { lang, title, turns: [...(c?.turns ?? []), { who: "you", text: heard }], not: c?.misheard, left: c?.left, had: c?.parts, quiet: isQuiet(), do: c?.back ? "back" : undefined });
     thought.current = { text: heard, reply };
     reply.then((r) => { if (r.ask) prepare(`${r.got} ${r.ask}`.trim(), "bun", lang); }, () => { thought.current = null; });
     return reply;
@@ -62,7 +62,7 @@ export function Explain({ state, go, change, view }: P & { view: Extract<View, {
     try {
       const r = await think(heardByUm);
       thought.current = null;
-      const next: Chat = { id: newId(), createdAt: Date.now(), lang, title: s!.title, from: s!.id, first: score(r.parts), parts: r.parts, word: r.word, back: r.lines, turns: [{ who: "you", text: heardByUm }, ...(r.lines ? [] : [{ who: "bun" as const, text: `${r.got} ${r.ask}`.trim() }])] };
+      const next: Chat = { id: newId(), createdAt: Date.now(), lang, title: s!.title, from: s!.id, first: score(r.parts), parts: r.parts, word: r.word, left: r.left, back: r.lines, turns: [{ who: "you", text: heardByUm }, ...(r.lines ? [] : [{ who: "bun" as const, text: `${r.got} ${r.ask}`.trim() }])] };
       change((st) => ({ ...st, chats: [next, ...st.chats.filter((x) => x.from !== next.from)] }));
       setId(next.id);
       history.replaceState({ ...history.state, view: { name: "bun", id: next.id } }, "");
@@ -87,7 +87,7 @@ export function Explain({ state, go, change, view }: P & { view: Extract<View, {
     const turns: Chat["turns"] = [...(c?.turns ?? []), { who: "you", text }], parts = r.parts.length ? r.parts : c?.parts ?? [];
     const next: Chat = {
       ...(c ?? { id: newId(), createdAt: Date.now(), lang, title: title ?? (r.title || "Something new"), from: s?.id, first: score(parts) }),
-      parts, turns: r.lines ? turns : [...turns, { who: "bun", text: `${r.got} ${r.ask}`.trim() }], word: r.word, back: r.lines, review: undefined,
+      parts, turns: r.lines ? turns : [...turns, { who: "bun", text: `${r.got} ${r.ask}`.trim() }], word: r.word, left: r.left, back: r.lines, review: undefined,
     };
     setWrong([]);
     change((st) => ({ ...st, chats: [next, ...st.chats.filter((x) => x.id !== next.id)] }));
@@ -105,8 +105,8 @@ export function Explain({ state, go, change, view }: P & { view: Extract<View, {
     hush(); setSkipping(true);
     const misheard = [...(c.misheard ?? []), c.word], turns = c.turns.slice(0, -1);
     try {
-      const r = await post<Reply>("/api/bun", { lang, title, turns, not: misheard, quiet: isQuiet() });
-      change(patchChat(c.id, (x) => ({ ...x, misheard, word: r.word, parts: r.parts, back: r.lines, turns: r.lines ? turns : [...turns, { who: "bun", text: `${r.got} ${r.ask}`.trim() }] })));
+      const r = await post<Reply>("/api/bun", { lang, title, turns, not: misheard, left: c.left, had: c.parts, quiet: isQuiet() });
+      change(patchChat(c.id, (x) => ({ ...x, misheard, word: r.word, left: r.left, parts: r.parts, back: r.lines, turns: r.lines ? turns : [...turns, { who: "bun", text: `${r.got} ${r.ask}`.trim() }] })));
     } catch { noise("sad", "bun"); }
     setSkipping(false);
   };

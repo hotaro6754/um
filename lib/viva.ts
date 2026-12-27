@@ -27,7 +27,7 @@ export async function open(c: { lang: LangCode; told: string }): Promise<{ title
 Before the viva you read everything the student has already said or brought, and prepare. Put real content in every field.
 
 1. title: the topic in 1 to 4 plain words. field: the subject it belongs to, like agriculture, history, physics, law, cooking, computer science.
-2. heard: the 2 to 4 main ideas the student gave. quote: 3 to 14 words copied exactly from the text. idea: the same thing as one short, full sentence about the subject itself, like "Two programs wait for each other, so both stop." Add nothing they did not say, not even something true. Never "you said", "you think" or "they". ${polite(c.lang)}
+2. heard: the 2 to 4 main ideas the student gave. quote: 3 to 14 words copied exactly from the text. idea: the same thing as one short, full sentence about the subject itself, in their own words made complete. Add nothing they did not say, not even something true. Never "you said", "you think" or "they". ${polite(c.lang)}
 3. topics: 4 to 6 parts of this topic to examine, 1 to 4 plain English words each, most important first. Take most from what the student said or brought, and always include what is listed as still not clear. mentioned: true only if they already talked about it. You may add 1 or 2 important ones they left out.
 4. question: your first question, about something they said or brought. Start from their own idea and ask how or why. One short sentence with one question in it, at most 18 words, spoken to them as "you". Do not ask for a definition they already gave. first_topic: the exact name of the topic it is about.
 Language of question and idea: ${polite(c.lang)}`, { "What the student already said or brought": c.told.slice(0, 14_000) }, "ingest",

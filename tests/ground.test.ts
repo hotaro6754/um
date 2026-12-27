@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { alike, pageOf, trim, onWrong, reallyLost } from "../lib/ground.ts";
+import { alike, pageOf, trim, onWrong, reallyLost, marked, onward } from "../lib/ground.ts";
 const pages = ["We built a phone app.\nIt takes a photo of a leaf.", "Random For-\nest was selected because the relation is not linear. It ends", "on this page with ﬁve trees."];
 test("a real quote is found on its page, through line breaks and hyphens", () => {
   assert.equal(pageOf("takes a photo of a leaf", pages), 1);
@@ -33,4 +33,17 @@ test("a line that was checked and wrong is never praised", () => {
   assert.ok(onWrong("They store the mark by keeping a small copy of the virus in their own cell.", wrong));
   assert.ok(onWrong("a small copy of the virus", wrong));
   assert.ok(!onWrong("They keep only the shape of the virus", wrong));
+});
+
+test("a question without its mark is still a question", () => {
+  assert.equal(marked("ഈ cloud എങ്ങനെയാണ് മഴയായി മാറുന്നത്"), "ഈ cloud എങ്ങനെയാണ് മഴയായി മാറുന്നത്?");
+  assert.equal(marked("Why must it be sorted? "), "Why must it be sorted?");
+  assert.equal(marked("मुझे समझ नहीं आया।"), "मुझे समझ नहीं आया।");
+});
+
+test("explaining more never makes a clear idea unclear", () => {
+  const p = (idea: string, how: "clear" | "thin" | "lost") => ({ idea, how, why: "" });
+  const out = onward([p("vaccine causes fever", "clear"), p("memory cells remember", "thin")], [p("fever from vaccine", "lost"), p("memory cells remember virus", "clear"), p("new flu every year", "thin")]);
+  assert.deepEqual(out.map((x) => `${x.idea}: ${x.how}`), ["vaccine causes fever: clear", "memory cells remember: clear", "new flu every year: thin"]);
+  assert.equal(onward([], out).length, 3);
 });

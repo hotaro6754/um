@@ -43,6 +43,8 @@ export type Chat = {
   turns: { who: "you" | "bun"; text: string }[];
   /** A word in his last question that speech recognition may have got wrong. */
   word?: string;
+  /** Ideas from the start that he has not asked about yet. */
+  left?: string[];
   /** Words they told him were not theirs. */
   misheard?: string[];
   parts: Part[];
