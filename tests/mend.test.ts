@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { free, mend } from "../lib/mend.ts";
+import { free, mend, junk } from "../lib/mend.ts";
 
 const shape = { required: ["question", "basis", "page"], properties: { question: { type: "string" }, basis: { type: "string" }, page: { type: "integer" } } };
 test("an answer that stopped just before its last number is still used", () => {
@@ -20,4 +20,10 @@ const FORM = { type: "object", required: ["title", "parts", "depth"], properties
 test("an answer written freely is checked here", () => {
   assert.deepEqual(free('Here it is:\n```json\n{"title":"Rain formation","depth":"2","extra":1,"parts":[{"how":"clear"},{"how":"maybe"},{"how":"thin"}]}\n```', FORM), { title: "Rain forma", depth: 2, parts: [{ how: "clear" }] });
   for (const bad of ["", "no idea", '{"title":"Rain"}', '{"title":"Rain","depth":1,"parts":[]}', '{"title":"R","depth":1,"parts":[{"how":"clear"}]}', '{"title":"Rain","depth":1,"parts":[{"how":']) assert.equal(free(bad, FORM), null, bad);
+});
+
+test("the model's own markup is not an answer", () => {
+  assert.equal(junk({ reply: "<reply></arg_key>", question: "Why?" }), true);
+  assert.equal(junk({ questions: [{ ask: "<&spare&>?" }] }), true);
+  assert.equal(junk({ ask: "What does <div> do when a < b?", n: 1, l: [] }), false);
 });
