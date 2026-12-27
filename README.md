@@ -136,6 +136,8 @@ A wrapper sends your words to a model and shows you its reply. Here the models n
 * **Code decides the next move.** [`moves`](lib/topic.ts) tells the examiner what he may do now: probe, challenge, try a real case, make it simpler, or move on. So he can't sit on one topic or go easy for the whole viva.
 * **One memory.** What you told Um goes to Bun, and both go to the examiner, in the words you used.
 * **Turn taking is ours.** A speech detector runs in your browser. If you stopped halfway through a thought, it keeps waiting.
+* **The examiner checks his own answers.** When a student asks him something, Prism reads his reply before it is spoken. On 13 test replies in four languages, every wrong one scored 0.95 or more and every right one 0.34 or less. A wrong reply is written again, and if that fails too he says he is not sure. It is still a model checking a model.
+* **"I don't know" is a real answer.** He leaves that question and asks an easier one, closer to something you did say. It is never counted as something you got right.
 * **Bun's memory is code, not a prompt.** Told to "stay away from what you already asked", 105B still asked about judicial review four times in one Hindi talk and never about the other ideas. Now the list of ideas is made once, the app keeps it, and each question is checked against it. In the next Hindi talks, all four questions were about different ideas.
 * **We measured the model and worked around it.** On one real story, 105B handed back an empty form in 8 of 8 tries. With a smallest length on each field it was 0 of 8.
 
@@ -206,7 +208,7 @@ npm run build && npm start     # http://localhost:3000
 The microphone needs `localhost` or `https`. The front page is at `/` and the app is at `/talk`. On a laptop the app is drawn inside a phone.
 
 ```bash
-npm test                       # 74 tests, no key needed
+npm test                       # 76 tests, no key needed
 npm run typecheck
 ```
 
