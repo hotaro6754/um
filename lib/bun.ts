@@ -1,8 +1,8 @@
 import "server-only";
 import { check, onlyTrue, place, type Checked } from "./facts.ts";
-import { alike, marked, onWrong, onward, theirs, withSlips } from "./ground.ts";
-import { friendly, style } from "./languages.ts";
-import { repeats, unused } from "./fresh.ts";
+import { alike, marked, onWrong, onward, settled, theirs, withSlips } from "./ground.ts";
+import { friendly, phrases, style } from "./languages.ts";
+import { repeats } from "./fresh.ts";
 import { judge, many, must, structured } from "./sarvam.ts";
 import { single } from "./topic.ts";
 import type { LangCode, Part, Review, Slip } from "./types.ts";
@@ -57,11 +57,12 @@ ${c.left ? "" : `- first: every separate idea in your friend's FIRST message, 2 
   Look for a cause that was not explained, a step that was skipped, a word a beginner would not know, or something that seems not to fit. Ask about the subject itself, never about how your friend explained it, their class, notes or teacher, never why they said something, never whether they said it, and never dig into a thing they said they do not know. Name the exact thing they said, and ask it straight out, never "can you tell me" or "did you explain". If everything is clear, ask a deeper "how" or "what if" about the main thing. Never ask for amounts, dates, names, formulas or other small facts, never about their own example, and never ask for something they have already told you. ${asked.length ? `You already asked: ${asked.map((a) => `"${a}"`).join(" ")} Stay away from all of these, also in other words.` : ""} word: if the question asks what one word or name means, that exact word as they said it. Otherwise "".${c.not.length ? ` These words were misheard, so never use or ask about them: ${c.not.join(", ")}.` : ""}
 Language of got, ask, idea and why: ${friendly(c.lang)}`, { "The whole conversation": talk(c.turns) }, "bun",
     obj({ title: must(), main: must(10), parts: partsOf, got: str, ...(c.left ? {} : { first: many(must(), 1, 7) }), gap: ASK, follow: ASK, other: ASK }), 2200, undefined, (o) => o.parts.length > 0);
-  const left = (c.left ?? r.first ?? []).map((x) => x.trim().slice(0, 80)).filter(Boolean).slice(0, 7);
+  const first = (c.left ?? r.first ?? []).map((x) => x.trim().slice(0, 80)).filter(Boolean).slice(0, 7);
   const got = r.got.trim().slice(0, 220), off = c.not.map((w) => w.toLowerCase()), drafts = tidy(r.parts);
   // He opens with the biggest gap, follows up on the first answer once, and then goes back to what is still open.
   const asks = (asked.length === 1 ? [r.follow, r.gap, r.other] : [r.gap, r.other, r.follow]).map((x) => ({ ...x, ask: marked(single(x.ask)).slice(0, 300) })).filter((x) => /[?？]$/.test(x.ask) && x.ask.split(/\s+/).length <= 24);
   const f = await c.facts; // it started together with the questions, so this is hardly a wait
+  const told = f.slips.filter((x) => x.told), wrong = f.slips.map((x) => `"${x.wrong}"`).join(", ");
   const [p, same] = await Promise.all([
     judge(`A conversation between a friend, who explains ${r.main}, and Bun, who listens.\n${talk(c.turns).slice(-14_000)}${f.note ? `\nBun: ${f.note}` : ""}`, {
       ...(last.split(/\s+/).length > 3 && got ? { got: `Is this supported by what the friend said, in any language or grammar: ${got}?` } : {}),
@@ -71,8 +72,10 @@ Language of got, ask, idea and why: ${friendly(c.lang)}`, { "The whole conversat
         [`d${i}`, `Did the friend already say that they do not know this: ${x.ask}`],
         [`e${i}`, `Does this ask about one person's own case, or for an exact number or formula, instead of how the idea works in general: ${x.ask}`],
         [`f${i}`, `Does this only ask whether the friend said, explained or did something, and not about the subject itself: ${x.ask}`],
+        ...(wrong ? [[`b${i}`, `The truth: ${f.slips.map((s) => s.fact).join(" ")} The friend once believed this, and it is wrong: ${wrong}. Does this question treat the wrong belief as true: ${x.ask}`]] : []),
         [`m${i}`, `Would the answer to this question help someone understand ${r.main} Question: ${x.ask}`],
       ])),
+      ...(told.length ? Object.fromEntries(first.map((x, i) => [`l${i}`, `Is "${x}" only another way to say one of these wrong beliefs: ${told.map((s) => `"${s.wrong}"`).join(", ")}`])) : {}),
     }).catch((): Record<string, number> => ({})),
     repeats(asks.map((x) => x.ask), asked).catch(() => asks.map(() => false)),
   ]);
@@ -81,22 +84,32 @@ Language of got, ask, idea and why: ${friendly(c.lang)}`, { "The whole conversat
   const placed = await place(f.slips, heard), parts = withSlips(heard, placed);
   // A part that was put right has a new name now, and its slip has to follow it.
   const slips = placed.map((x) => { const i = heard.findIndex((h) => h.idea === x.idea); return i >= 0 ? { ...x, idea: parts[i].idea } : x; });
+  // What he has put right is off the list, or he comes back later and asks why the wrong thing happens.
+  const gone = first.map((x, i) => settled(x, told) || (p[`l${i}`] ?? 0) >= 0.5), left = first.filter((_, i) => !gone[i]), done = first.filter((_, i) => gone[i]);
   // A question has to be new and to the point. The best one is about something from the start that he never asked about, that he did not get, and that matters.
   const weak = parts.filter((x) => x.how !== "clear"), no = (k: string, i: number) => (p[`${k}${i}`] ?? 0) < 0.5;
   const rated = asks.map((x, i) => {
     const idea = closest(x.part, left), open = !!idea, hole = weak.some((w) => alike(w.idea, x.part) >= 0.5), m = p[`m${i}`] ?? 0.7;
-    return { ...x, idea, open, fair: !same[i] && no("d", i) && no("f", i), score: m + (open ? 0.4 : 0) + (hole ? 0.2 : 0) - (p[`a${i}`] ?? 0) / 2, ok: !same[i] && no("a", i) && no("d", i) && no("f", i) && (p[`e${i}`] ?? 0) < 0.45 && m >= 0.4 };
+    const sound = no("b", i) && !(!open && closest(x.part, done));
+    return { ...x, idea, open, fair: sound && !same[i] && no("d", i) && no("f", i), score: m + (open ? 0.4 : 0) + (hole ? 0.2 : 0) - (p[`a${i}`] ?? 0) / 2, ok: sound && !same[i] && no("a", i) && no("d", i) && no("f", i) && (p[`e${i}`] ?? 0) < 0.45 && m >= 0.4 };
   }).sort((x, y) => y.score - x.score), good = rated.filter((x) => x.ok);
   // His second question may follow up on the first answer. After that he only goes back to what they told him first, so he cannot run after one thread and forget the rest.
   const pick = asked.length > 1 && left.length ? good.find((x) => x.open) : good[0];
   // He stops when he has asked enough and it is all clear, or when anything more would be a repeat.
   const fixes = Math.min(EXTRA, c.slips?.reduce((n, x) => n + x.told, 0) ?? 0), n = asked.length - fixes, over = n >= c.most || (asked.length >= LEAST && !weak.length) || (!pick && !weak.length && asked.length >= LEAST - 1);
-  let next: { ask: string; word: string; idea?: string } | null | undefined = over ? null : pick ?? (await another(c, asked, parts, left));
-  // Nobody explains a whole topic to a friend who then asks nothing.
-  if (!over && !next?.ask && (asked.length < LEAST || n < LEAST - 1)) next = rated.find((x) => x.fair);
+  type Next = { ask: string; word: string; idea?: string };
+  const more = over || pick ? [] : await another(c, asked, parts, left, f.slips);
+  // Nobody explains a whole topic to a friend who then asks nothing. So the checks get looser, and the last way out is a line written by hand.
+  const plain = (): Next | undefined => {
+    const near = (x: string) => Math.max(0, ...asked.map((a) => alike(x, a)));
+    const idea = [...left, ...weak.map((x) => x.idea)].filter((x) => !settled(x, f.slips)).sort((x, y) => near(x) - near(y))[0];
+    return idea ? { ask: phrases(c.lang).bun(idea), word: "", idea } : undefined;
+  };
+  const some = (): Next | undefined => rated.find((x) => x.fair) ?? more[0] ?? plain();
+  let next: Next | undefined = over ? undefined : pick ?? more.find((x) => x.ok) ?? (asked.length < LEAST || n < LEAST - 1 ? some() : undefined);
   // A wrong point comes before any other question. After it he asks something that needs the right fact.
   const fix = f.kind === "fix" && c.most > 0 && asked.length < c.most + EXTRA;
-  if (fix) next = f.ask ? { ask: f.ask, word: "" } : next ?? rated.find((x) => x.fair);
+  if (fix) next = f.ask ? { ask: f.ask, word: "" } : next ?? some();
   const ask = next?.ask ?? "", word = (ask && !fix && pick?.word.trim()) || "";
   const note = ask && (fix || f.kind === "add") ? f.note : "";
   return {
@@ -109,24 +122,30 @@ Language of got, ask, idea and why: ${friendly(c.lang)}`, { "The whole conversat
   };
 }
 
-/** All his questions were repeats and he has hardly asked anything, so he looks at the parts he did not get and tries once more. */
-async function another(c: { lang: LangCode; turns: Said; not: string[] }, asked: string[], parts: Part[], left: string[]): Promise<{ ask: string; word: string; idea?: string }> {
+/** None of his questions was good enough, so he looks at what he has not asked about and tries once more. Best first. ok: it passed every check. */
+async function another(c: { lang: LangCode; turns: Said; not: string[] }, asked: string[], parts: Part[], left: string[], slips: Slip[]): Promise<{ ask: string; word: string; idea?: string; ok: boolean }[]> {
   const weak = parts.filter((p) => p.how !== "clear"), about = left.length ? left : (weak.length ? weak : parts).map((p) => p.idea);
   const r = await structured<{ questions: { part: string; ask: string }[] }>(
     `${BUN}
 
-Ask your friend something new about what they explained. You have not asked about these yet: ${about.map((x) => `"${x}"`).join(", ")}. Leave out what they said they do not know, and their own example.
+Ask your friend something new about what they explained. You have not asked about these yet: ${about.map((x) => `"${x}"`).join(", ")}. Leave out what they said they do not know, and their own example. If they could not answer your last question, leave that point and ask something easier about a different one.${slips.length ? ` These things are true: ${slips.map((s) => s.fact).join(" ")} Never ask as if something else were true.` : ""}
 You already asked: ${asked.map((a) => `"${a}"`).join(" ")} Stay away from all of these, also in other words.
 - questions: 3 different questions. part: the thing it is about, copied exactly from the list. ask: one sentence, at most 18 words, about how it works, why it matters or what would happen.
 ${style(c.lang)}`, { "The whole conversation": talk(c.turns) }, "more", obj({ questions: many(obj({ part: must(), ask: must(8) }), 1, 3) }), 700).catch(() => ({ questions: [] }));
-  const all = r.questions.map((q) => ({ part: q.part, ask: marked(single(q.ask)).slice(0, 300) }));
-  // These have to pass too: about what the friend really said, and not answered yet.
-  const p = await judge(`A friend explains something to Bun.\n${talk(c.turns).slice(-14_000)}`, Object.fromEntries(all.flatMap((q, i) => [
-    [`s${i}`, `Is this question about something the friend talked about: ${q.ask}`],
-    [`a${i}`, `Has Bun already asked about this same thing, or has the friend already answered it: ${q.ask}`],
-  ]))).catch((): Record<string, number> => ({}));
-  const list = all.filter((_, i) => (p[`s${i}`] ?? 1) >= 0.5 && (p[`a${i}`] ?? 0) < 0.5), ask = await unused(list.map((q) => q.ask), asked, true);
-  return { ask, word: "", idea: closest(list.find((q) => q.ask.trim().slice(0, 300) === ask)?.part ?? "", left) };
+  const all = r.questions.map((q) => ({ part: q.part, ask: marked(single(q.ask)).slice(0, 300) })).filter((q) => /[?？]$/.test(q.ask));
+  if (!all.length) return [];
+  // These have to pass too: about what the friend really said, not answered yet, and not resting on something wrong.
+  const [p, same] = await Promise.all([
+    judge(`A friend explains something to Bun.\n${talk(c.turns).slice(-14_000)}`, Object.fromEntries(all.flatMap((q, i) => [
+      [`s${i}`, `Is this question about something the friend talked about: ${q.ask}`],
+      [`a${i}`, `Has Bun already asked about this same thing, or has the friend already answered it: ${q.ask}`],
+      [`d${i}`, `Did the friend already say that they do not know this: ${q.ask}`],
+      ...(slips.length ? [[`b${i}`, `The truth: ${slips.map((s) => s.fact).join(" ")} The friend once believed this, and it is wrong: ${slips.map((s) => `"${s.wrong}"`).join(", ")}. Does this question treat the wrong belief as true: ${q.ask}`]] : []),
+    ]))).catch((): Record<string, number> => ({})),
+    repeats(all.map((q) => q.ask), asked).catch(() => all.map(() => false)),
+  ]);
+  return all.flatMap((q, i) => (same[i] || (p[`b${i}`] ?? 0) >= 0.5 ? [] : [{ ask: q.ask, word: "", idea: closest(q.part, left), ok: (p[`s${i}`] ?? 1) >= 0.5 && (p[`a${i}`] ?? 0) < 0.5 && (p[`d${i}`] ?? 0) < 0.5 }]))
+    .sort((x, y) => Number(y.ok) - Number(x.ok));
 }
 
 /** Bun tells it back from the student's words alone. Anything the student never said is thrown away. */
