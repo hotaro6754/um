@@ -5,7 +5,7 @@ import { cutAt, cuts, FRAME } from "../lib/cut.ts";
 import { theirs } from "../lib/ground.ts";
 import { LANGUAGES, mix, phrases, style } from "../lib/languages.ts";
 import { chunk, nearest, pack } from "../lib/shelf.ts";
-import { best, heardByUm, moves, opinion, proven, single, told, topics, turnOf } from "../lib/topic.ts";
+import { best, heardByUm, moves, opinion, proven, single, told, topics, turnOf, isAsk } from "../lib/topic.ts";
 import type { Chat, Session, State, Topic, Turn, Viva } from "../lib/types.ts";
 import { unzip } from "../lib/unzip.ts";
 import { hanging } from "../lib/words.ts";
@@ -35,6 +35,11 @@ test("a wrong claim is challenged, not corrected", () => assert.deepEqual(moves(
 test("no answer gets an easier question once, then he moves on", () => {
   assert.deepEqual(moves([turn("Soil", { answer: "I don't know" })], map, 6).may, ["clarify"]);
   assert.deepEqual(moves([turn("Soil", { act: "clarify", answer: "no idea" })], map, 6).may, ["advance"]);
+  const long = { answer: "Sorry sir, I have not studied that part at all", depth: 0 as const, claims: [] };
+  assert.deepEqual(moves([turn("Soil", long)], map, 6).may, ["clarify"]);
+  assert.deepEqual(moves([turn("Soil", { ...long, act: "clarify" })], map, 6).may, ["advance"]);
+  assert.deepEqual(moves([turn("Soil", { ...long, answer: "Sir, I don't know this one. Can you explain it?" })], map, 6, true).may, ["clarify"]);
+  assert.notDeepEqual(moves([turn("Soil", { ...long, answer: "Sir, what happens to the salt in the soil?" })], map, 6).may, ["clarify"]);
 });
 test("he never stays on one topic for more than two good answers", () => {
   const m = moves([turn("Soil"), turn("Soil")], map, 6);
@@ -154,4 +159,9 @@ test("a ZIP is opened, squeezed or not", () => {
   const out = unzip(Buffer.concat([...local, dir, end]));
   assert.equal(out.get("a/page_001.json"), "{\"x\":\"నేల\"}");
   assert.equal(out.get("m.txt"), "plain");
+});
+
+test("a piece of the form is never asked as a question", () => {
+  for (const q of ["<&spare&>?", ",Low pressure", ",Low pressure?", "Yes?", "They could not answer."]) assert.equal(isAsk(q), false, q);
+  for (const q of ["Why must it be sorted?", "ಇದು ಯಾಕೆ ಆಗುತ್ತೆ?", "“Half is gone” means what?", "26 degrees is enough for a cyclone, why?"]) assert.equal(isAsk(q), true, q);
 });

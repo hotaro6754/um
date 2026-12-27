@@ -1,9 +1,9 @@
 import "server-only";
-import { onWrong, pageOf, theirs } from "./ground.ts";
-import { polite } from "./languages.ts";
+import { marked, onWrong, pageOf, theirs } from "./ground.ts";
+import { phrases, polite } from "./languages.ts";
 import { unused } from "./fresh.ts";
 import { judge, many, must, structured } from "./sarvam.ts";
-import { best, opinion, LEVEL, moves, proven, single, type Proof } from "./topic.ts";
+import { best, isAsk, opinion, LEVEL, moves, proven, single, type Proof } from "./topic.ts";
 import type { Act, Claim, Depth, LangCode, Mark, Result, Topic, Turn } from "./types.ts";
 
 export type Page = { page: number; text: string };
@@ -29,9 +29,9 @@ Before the viva you read everything the student has already said or brought, and
 1. title: the topic in 1 to 4 plain words. field: the subject it belongs to, like agriculture, history, physics, law, cooking, computer science.
 2. heard: the 2 to 4 main ideas the student gave. quote: 3 to 14 words copied exactly from the text. idea: the same thing as one short, full sentence about the subject itself, in their own words made complete. Add nothing they did not say, not even something true. Never "you said", "you think" or "they". ${polite(c.lang)}
 3. topics: 4 to 6 parts of this topic to examine, 1 to 4 plain English words each, most important first. Take most from what the student said or brought, and always include what is listed as still not clear. mentioned: true only if they already talked about it. You may add 1 or 2 important ones they left out.
-4. question: your first question, about something they said or brought. Start from their own idea and ask how or why. One short sentence with one question in it, at most 18 words, spoken to them as "you". Do not ask for a definition they already gave. first_topic: the exact name of the topic it is about.
+4. question: your first question, about something they said or brought. Start from their own idea and ask how or why. One short sentence with one question in it, at most 18 words, asked to them directly and about the subject itself, never "how do you say". Do not ask for a definition they already gave. first_topic: the exact name of the topic it is about.
 Language of question and idea: ${polite(c.lang)}`, { "What the student already said or brought": c.told.slice(0, 14_000) }, "ingest",
-    obj({ title: must(), field: must(), heard: many(obj({ quote: must(), idea: must(5) })), topics: many(obj({ name: must(), mentioned: { type: "boolean" } }), 3), first_topic: must(), question: must(10) }), 2500, undefined, (o) => o.topics.length > 1 && o.question.trim().length > 8);
+    obj({ title: must(), field: must(), heard: many(obj({ quote: must(), idea: must(5) })), topics: many(obj({ name: must(), mentioned: { type: "boolean" } }), 3), first_topic: must(), question: must(10) }), 2500, undefined, (o) => o.topics.length > 1 && isAsk(asksOne(o.question)));
   const map: Topic[] = [];
   for (const t of r.topics) if (t.name.trim() && !map.some((m) => m.name.toLowerCase() === t.name.trim().toLowerCase())) map.push({ name: t.name.trim().slice(0, 50), depth: t.mentioned ? 1 : 0 });
   const heard = r.heard.filter((h) => theirs(h.quote, c.told)).map((h) => h.idea.trim().slice(0, 200)).filter(Boolean).slice(0, 4);
@@ -39,7 +39,7 @@ Language of question and idea: ${polite(c.lang)}`, { "What the student already s
   const sure = heard.length ? await judge(`A student said or brought this:\n${c.told.slice(0, 14_000)}`, Object.fromEntries(heard.map((h, i) => [`h${i}`, `Did the student themselves say all of this, in any language, with no fact added: ${h}`]))).catch((): Record<string, number> => ({})) : {};
   const topic = map.find((m) => m.name.toLowerCase() === r.first_topic.trim().toLowerCase())?.name ?? map[0]?.name ?? r.title;
   return {
-    title: r.title.trim().slice(0, 60), field: r.field.trim().slice(0, 40), map: map.slice(0, 6), topic, question: single(r.question).slice(0, 300),
+    title: r.title.trim().slice(0, 60), field: r.field.trim().slice(0, 40), map: map.slice(0, 6), topic, question: asksOne(r.question).slice(0, 300),
     heard: heard.filter((_, i) => (sure[`h${i}`] ?? 1) >= 0.5),
   };
 }
@@ -49,18 +49,37 @@ const KIND: Record<Act, string> = {
   probe: "ask how or why about something specific they just said",
   challenge: "push on one claim they made: a limit, an exception, or an opposite case",
   transfer: "describe one small, new, real situation in a few words, with a person or a place in it, that needs this idea, and ask what would happen there or what they would do",
-  clarify: "ask the same idea in a much simpler, everyday way",
+  clarify: "ask a much easier question on this topic, about something they already said, in everyday words",
   advance: "move to a different topic",
   revisit: "go back to an earlier weak topic from a new angle",
 };
 
+/** One question, without the ", you?" the model likes to hang on the end when it is told to speak to them. */
+const asksOne = (q: string) => marked(single(q)).replace(/,\s*you\s*\?$/i, "?");
+
+/**
+ * What he teaches has to be true. On 13 test answers in four languages the check gave every wrong one 0.95 or more
+ * and every right one 0.34 or less. A wrong one is written again, and if that fails too he says he is not sure.
+ */
+async function truthful(c: Case, asked: string, reply: string): Promise<string> {
+  const wrong = async (x: string) => (await judge(`Subject: ${c.field}.\nA student asked an examiner: ${asked}\nThe examiner answered: ${x}`, { w: `Is something in this answer factually wrong, in the fact or in the reason it gives: ${x}` }).catch(() => ({ w: 0 }))).w >= 0.7;
+  if (!reply || !(await wrong(reply))) return reply;
+  const r = await structured<{ fact: string; reply: string }>(
+    `You are a careful teacher of ${c.field || "this subject"}. A student asked: ${asked}
+A colleague answered this, and something in it is wrong: ${reply}
+- fact: the correct fact and the real reason, one plain English sentence.
+- reply: the correct answer for the student, one or two short sentences, with no word about the colleague. Language: ${polite(c.lang)}`, {}, "again", obj({ fact: must(8), reply: must(8) }), 600).catch(() => null);
+  const again = r?.reply.trim().slice(0, 360);
+  return again && !(await wrong(again)) ? again : phrases(c.lang).unsure;
+}
+
 /** One step of the viva: understand the last answer, answer them if they asked something, then ask the next thing. */
 export async function next(c: Case): Promise<{ claims: Claim[]; depth: Depth; map: Topic[]; turn: Turn }> {
   const last = c.turns.at(-1)!;
-  const { claims, depth, asked, gap } = await understand(c, last);
+  const { claims, depth, asked, gap, lost } = await understand(c, last);
   const map = c.map.map((t) => (t.name === last.topic ? { ...t, depth: Math.max(t.depth, depth) as Depth } : t));
   const turns = [...c.turns.slice(0, -1), { ...last, claims, depth }];
-  const plan = moves(turns, map, c.most);
+  const plan = moves(turns, map, c.most, lost);
   const r = await structured<{ reply: string; act: Act; topic: string; basis: Turn["basis"]; page: number; question: string; spare: string }>(
     `${WHO(c)}
 
@@ -68,34 +87,39 @@ Topic of the viva: ${c.title}. Topics: ${map.map((t) => `${t.name} (${LEVEL[t.de
 ${claims.length ? `Your private notes on the last answer: ${claims.map((x) => `"${x.said}" is ${x.ok}${x.ok === "wrong" ? ` (${x.why})` : ""}`).join("; ")}.` : ""}${gap ? ` Still missing from it: ${gap}. You may ask about that, without saying it.` : ""}
 
 Take the next step of the viva. Put real content in every field.
-- reply: ${asked ? `the student asked you something in the last answer (${asked}). Really answer it, with the fact and the reason, in one or two short sentences, the way a good teacher would. If they asked how much, how long or how many, give a usual number and say it is rough. If it depends, say on what and give one example. Never send the question back to them, not here and not as your next question, and never comment on whether they were right.` : `write "" because the student asked you nothing.`}
+- reply: ${asked ? `the student asked you something in the last answer (${asked}). Really answer it, with the fact and the reason, in one or two short sentences, the way a good teacher would, and nothing about the viva or what comes next. If they asked how much, how long or how many, give a usual number and say it is rough. If it depends, say on what and give one example. Never send the question back to them, not here and not as your next question, and never comment on whether they were right.` : `write "" because the student asked you nothing.`}
 - act: one of ${plan.may.map((a) => `"${a}" (${KIND[a]})`).join(", ")}. ${plan.note}
 - topic: the exact name of a topic from the list, or a new one of 1 to 4 plain English words if they brought up something important that is not there.
-- question: ${plan.may.includes("transfer") ? "one short sentence with one question in it, at most 20 words. Only for \"transfer\", two short sentences: first the small situation, then the question, together at most 32 words. Always" : "one short sentence with one question in it, at most 20 words,"} spoken to them as "you". A 15 year old must understand every word you add. Unless you move to a new topic, start from something they said in the last answer, using their own words for it. It must need thinking, not a definition. Never repeat or reword an earlier question. Do not give away the answer, do not slip the right fact into the question, and do not say that they were wrong.${asked ? " Your reply is your knowledge, not theirs: do not ask about it and do not say they said it. Go on from what they said themselves." : ""} End with a question mark.
+- question: ${plan.may.includes("transfer") ? "one short sentence with one question in it, at most 20 words. Only for \"transfer\", two short sentences: first the small situation, then the question, together at most 32 words. Always" : "one short sentence with one question in it, at most 20 words,"} asked to them directly and about the subject itself: say "you" only when you mention something they said, and never "how do you think" or "how do you say". A 15 year old must understand every word you add. Unless you move to a new topic, start from something they said in the last answer, using their own words for it. It must need thinking, not a definition. Never repeat or reword an earlier question. Do not give away the answer, do not slip the right fact into the question, and do not say that they were wrong.${asked ? " Your reply is your knowledge, not theirs: do not ask about it and do not say they said it. Go on from what they said themselves." : ""} End with a question mark.
 - spare: a different question on a different part of the topic, same rules, in case the first is too close to an earlier one.
 - basis: "said" if it comes from their words, "document" if it comes from a page above, "subject" if it comes from general knowledge of the subject. page: that page number, or 0.
 Language of reply, question and spare: ${polite(c.lang)}`,
     { "What the student told others before the viva": c.told.slice(0, 14_000), "Pages of their document that fit the last answer": sheets(c.pages), "The viva so far": talk(turns) }, "next",
-    obj({ reply: asked ? must(15) : str, act: { type: "string", enum: plan.may }, topic: must(), question: must(10), spare: must(10), basis: { type: "string", enum: ["said", "document", "subject"] }, page: { type: "integer" } }), 1600, undefined, (o) => o.question.trim().length > 8);
-  const drafts = [single(r.question), single(r.spare)];
-  const check = await judge(`A viva.\n${talk(turns).slice(-9000)}${asked ? `\nExaminer's reply to what the student asked: ${r.reply}` : ""}`, Object.fromEntries(drafts.flatMap((q, i) => [
-    [`g${i}`, `Is the answer to this next question already given, by the question itself or by the examiner's reply: ${q}`],
-    [`s${i}`, `Does this next question claim the student said something that they did not say: ${q}`],
-  ]))).catch((): Record<string, number> => ({}));
-  const fair = drafts.filter((_, i) => (check[`g${i}`] ?? 0) < 0.6 && (check[`s${i}`] ?? 0) < 0.6);
-  const question = await unused(fair.length ? fair : drafts, [...c.turns.map((t) => t.question), ...(asked ? [asked, r.reply] : [])]);
+    obj({ reply: asked ? must(15) : str, act: { type: "string", enum: plan.may }, topic: must(), question: must(10), spare: must(10), basis: { type: "string", enum: ["said", "document", "subject"] }, page: { type: "integer" } }), 1600, undefined, (o) => [o.question, o.spare].some((q) => isAsk(asksOne(q))));
+  const all = [asksOne(r.question), asksOne(r.spare)], real = all.filter(isAsk), drafts = real.length ? real : all;
+  const said = `What the student said or brought before the viva. Anything under "Ideas in the document" is only in their document, and they have not said it:\n${c.told.slice(0, 5000)}\n\nThe viva.\n${talk(turns).slice(-9000)}${asked ? `\nThe student asked: ${asked}\nExaminer's reply: ${r.reply}` : ""}`;
+  const fairOnes = async (qs: string[]) => {
+    const p = await judge(said, Object.fromEntries(qs.flatMap((q, i) => [
+      [`g${i}`, `Is the answer to this next question already given, by the question itself or by the examiner's reply: ${q}`],
+      [`s${i}`, `Does this next question claim the student said something that they did not say: ${q}`],
+      [`k${i}`, `Did the student already say that they do not know the answer to this same question, or already answer it: ${q}`],
+    ]))).catch((): Record<string, number> => ({}));
+    return qs.filter((_, i) => ["g", "s", "k"].every((k) => (p[`${k}${i}`] ?? 0) < 0.6));
+  };
+  const [fair, reply] = await Promise.all([fairOnes(drafts), asked ? truthful(c, asked, r.reply.trim().slice(0, 360)) : ""]);
+  const question = await unused(fair.length ? fair : drafts, [...c.turns.map((t) => t.question), ...(asked ? [asked, reply] : [])]);
   const topic = map.find((t) => t.name.toLowerCase() === r.topic.trim().toLowerCase())?.name ?? (r.topic.trim().slice(0, 50) || last.topic);
   const page = r.basis === "document" && c.pages.some((p) => p.page === r.page) ? r.page : undefined;
   return {
     claims, depth, map: map.some((t) => t.name === topic) ? map : [...map, { name: topic, depth: 0 }],
-    turn: { act: r.act, topic, question, basis: r.basis === "document" && !page ? "subject" : r.basis, ...(page && { page }), ...(asked && r.reply.trim() && { reply: r.reply.trim().slice(0, 360) }) },
+    turn: { act: r.act, topic, question, basis: r.basis === "document" && !page ? "subject" : r.basis, ...(page && { page }), ...(reply && { reply }) },
   };
 }
 
 /** What did they claim, is it right, and how deep did it go? Every claim gets a second opinion before anyone acts on it. */
-async function understand(c: Case, last: Turn): Promise<{ claims: Claim[]; depth: Depth; asked: string; gap: string }> {
+async function understand(c: Case, last: Turn): Promise<{ claims: Claim[]; depth: Depth; asked: string; gap: string; lost: boolean }> {
   const said = last.answer ?? "";
-  if (said.trim().split(/\s+/).length < 3) return { claims: [], depth: 0, asked: "", gap: "" };
+  if (said.trim().split(/\s+/).length < 3) return { claims: [], depth: 0, asked: "", gap: "", lost: true };
   const r = await structured<{ gist: string; claims: { said: string; meaning: string; ok: Claim["ok"]; why: string }[]; depth: number; gap: string; asked: string }>(
     `${WHO(c)}
 
@@ -110,9 +134,13 @@ Read the student's answer and take notes.
   // What they asked is not something they claimed.
   const stated = said.split(/(?<=[.!?।])\s+/).filter((x) => !/[?？]\s*$/.test(x)).join(" ");
   const claims = r.claims.filter((x, i, all) => theirs(x.said, stated) && !all.slice(0, i).some((y) => theirs(x.said, y.said) || theirs(y.said, x.said))).slice(0, 4);
+  const none: Record<string, number> = {};
   const [sure, proof] = await Promise.all([
-    claims.length ? judge(`Subject: ${c.field}.${c.pages.length ? `\nReference pages:\n${sheets(c.pages).slice(0, 5000)}` : ""}\nExaminer: ${last.question}\nStudent: ${said}`,
-      Object.fromEntries(claims.map((x, i) => [`w${i}`, `The student claims this: ${x.meaning} Read with the question it answers, is the claim factually wrong? Simplified but basically true is not wrong.`]))).catch(() => ({} as Record<string, number>)) : ({} as Record<string, number>),
+    claims.length || r.depth < 2 ? judge(`Subject: ${c.field}.${c.pages.length ? `\nReference pages:\n${sheets(c.pages).slice(0, 5000)}` : ""}\nExaminer: ${last.question}\nStudent: ${said}`,
+      Object.fromEntries([["lost", "Does the student say that they do not know, forgot or cannot answer what the examiner asked?"], ...claims.flatMap((x, i) => [
+        [`w${i}`, `The student claims this: ${x.meaning} Read with the question it answers, is the claim factually wrong? Simplified but basically true is not wrong.`],
+        [`n${i}`, `Is this only the student saying that they do not know, forgot, are not sure or did not study something, and not a fact about the subject: ${x.said}`],
+      ])])).catch(() => none) : none,
     // The level at the end rests on this, so the model that read the answer does not decide it alone.
     r.depth > 1 ? judge(`Subject: ${c.field}.\nExaminer: ${last.question}\nStudent: ${said}`, {
       why: "Does the student say how or why something happens, and not only name things?",
@@ -120,9 +148,10 @@ Read the student's answer and take notes.
       held: "Does the student answer the examiner's question directly, with a reason that is correct?",
     }).catch(() => ({})) as Promise<Proof> : {},
   ]);
-  const checked = claims.map((x, i) => ({ said: x.said.trim(), ...opinion(x.ok, sure[`w${i}`]), why: x.why.trim().slice(0, 140) }));
+  // "I don't know this one" is honest, but it is not something they know.
+  const checked = claims.flatMap((x, i) => ((sure[`n${i}`] ?? 0) >= 0.6 ? [] : [{ said: x.said.trim(), ...opinion(x.ok, sure[`w${i}`]), why: x.why.trim().slice(0, 140) }]));
   const some = (x: string) => (/\w/.test(x) && !/^(no|none|nothing|n\/a)\b/i.test(x.trim()) ? x.trim().slice(0, 200) : "");
-  return { claims: checked, depth: proven(r.depth, last.act, proof, checked.some((x) => x.ok === "wrong")), asked: some(r.asked), gap: some(r.gap) };
+  return { claims: checked, depth: proven(r.depth, last.act, proof, checked.some((x) => x.ok === "wrong")), asked: some(r.asked), gap: some(r.gap), lost: r.depth < 2 && (sure.lost ?? 0) >= 0.6 };
 }
 
 /** Their own words from one answer, for when the model picked a quote that is not in it. */
@@ -140,25 +169,25 @@ export async function finish(c: Case): Promise<{ result: Result; claims?: Claim[
   const r = await structured<{ marks: { name: string; why: string; quote: string }[]; good: { quote: string; why: string }[]; missing: string[]; plan: string[]; next: string; talk: string }>(
     `${WHO(c)}
 
-The viva on ${c.title} is over. Tell the student what they showed and how to get better. Speak to them as "you" in every field, like "You explained why, but not how". Never "they" or "the student". Be kind and plain. Now you may explain. Put real content in every field.
+The viva on ${c.title} is over. Tell the student what they showed and how to get better. Speak to them as "you" in every field. Never "they" or "the student". Be kind and plain. Now you may explain. Put real content in every field.
 Language of everything you write, except quotes and topic names: ${polite(c.lang)}
 ${wrong.length ? `Checked and wrong: ${wrong.map((x) => `"${x.said}" (${x.why})`).join("; ")}.` : "Nothing was found to be wrong. Do not call anything wrong."}
 
 - marks: one for each of these topics. The level is already decided from their best answer, so never argue with it:
 ${seen.map((name) => { const b = levels.get(name)!; return `  ${name}: ${["no real answer", "only named it", "explained how or why", "used it on a real case", "held up when challenged"][b.level]}. Best answer: "${b.proof?.answer ?? ""}"`; }).join("\n")}
-  name: the topic. quote: the best 4 to 25 words of that best answer, copied exactly. why: speak to them as "you", like "You gave the reason. Next, say what happens without it." What they showed, and the one thing that would take it further, at most 18 words. Never write "best answer" or "level".
+  name: the topic. quote: the best 4 to 25 words of that best answer, copied exactly. why: speak to them as "you". First name the exact thing about this topic they got across, then name the exact thing to explain next, at most 22 words. It must not fit any other topic. Never write "best answer" or "level".
 - good: 1 to 3 things they explained well, never one that was checked and wrong. quote: copied exactly from the viva. why: what was good about it, at most 14 words.
 - missing: 1 to 4 specific facts, causes or examples that were wrong or left out. Say the right idea in one short sentence each.
 - plan: a better way to tell this, 3 to 5 steps in order. Each step names the actual content to say from this topic, at most 14 words. Never general advice like "speak clearly".
 - talk: one sentence on how it was to follow: order, examples, unexplained words. Never accent, grammar, language or speed.
 - next: one harder question for next time, at most 22 words.
 Remember the language: ${polite(c.lang)}`, { "What they told others before": c.told.slice(0, 14_000), "The viva": talk(done) }, "result",
-    obj({ marks: many(obj({ name: must(), why: must(), quote: str }), seen.length, seen.length), good: list(obj({ quote: must(), why: must() })), missing: list(must(5)), plan: many(must(5), 2, 5), next: must(10), talk: must(5) }), 2600, 45_000);
+    obj({ marks: many(obj({ name: must(), why: must(), quote: str }), 1, 8), good: list(obj({ quote: must(), why: must() })), missing: list(must(5)), plan: many(must(5), 2, 5), next: must(10), talk: must(5) }), 2600, 45_000);
   const marks: Mark[] = seen.map((name) => {
     const { level, proof } = levels.get(name)!, m = r.marks.find((x) => x.name.trim().toLowerCase() === name.toLowerCase());
     // The proof has to come from the answer that earned the level.
     const quote = m && proof?.answer && theirs(m.quote, proof.answer) && !onWrong(m.quote, wrong) ? m.quote.trim().slice(0, 260) : (proof && ownWords(proof, wrong)) ?? "";
-    return { name, level: quote ? level : 0, why: (m?.why ?? "").trim().slice(0, 200), quote };
+    return { name, level: quote ? level : 0, why: (m?.why ?? "").trim().slice(0, 200), quote: level ? quote : "" };
   });
   // What he teaches at the end has to be true as well.
   const teach = r.missing.map((x) => x.trim().slice(0, 260)).filter(Boolean).slice(0, 5);

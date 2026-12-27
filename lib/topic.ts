@@ -43,7 +43,7 @@ export function turnOf(state: State): "um" | "bun" | "professor" {
  * What the examiner may do now. The model writes the question, but this decides the kind,
  * so he cannot sit on one topic, repeat himself, or go easy for the whole viva.
  */
-export function moves(turns: Turn[], map: Topic[], most: number): { may: Act[]; note: string } {
+export function moves(turns: Turn[], map: Topic[], most: number, lost = false): { may: Act[]; note: string } {
   const last = turns.at(-1);
   if (!last) return { may: ["open"], note: "" };
   const left = most - turns.length, same = turns.filter((t) => t.topic === last.topic).length;
@@ -51,11 +51,12 @@ export function moves(turns: Turn[], map: Topic[], most: number): { may: Act[]; 
   const fresh = map.filter((t) => !turns.some((q) => q.topic === t.name)).map((t) => t.name);
   const weak = map.filter((t) => t.depth > 0 && t.depth < 2 && t.name !== last.topic).map((t) => t.name);
   const wrong = last.claims?.some((c) => c.ok === "wrong");
-  const empty = (last.answer ?? "").trim().split(/\s+/).length < 5;
+  // "Sorry sir, I have not studied that part" is long, and still no answer. A question to him is something else.
+  const empty = (last.answer ?? "").trim().split(/\s+/).length < 5 || lost || (last.depth === 0 && last.claims?.length === 0 && !/[?？]/.test(last.answer ?? ""));
   const doubt = last.claims?.find((c) => c.doubt);
   if (wrong && same < 3) return { may: ["challenge"], note: "Part of the last answer is wrong. Do not say so. Ask something that lets them find it." };
   if (doubt && same < 3) return { may: ["challenge"], note: `They said "${doubt.said}". It may not be right, but you are not sure. Push on exactly that, and do not say it is wrong.` };
-  if (empty && last.act !== "clarify") return { may: ["clarify"], note: "They could not answer. Ask the same idea in a much simpler, everyday way." };
+  if (empty && last.act !== "clarify") return { may: ["clarify"], note: `They could not answer "${last.question}", so leave that question and the exact point it asks about. Ask a much easier one about something they did say on this topic, that brings them one small step closer.` };
   if (empty || same >= 2) {
     if (left === 1 && weak.length) return { may: ["revisit"], note: `Go back to one of these, asked in a new way: ${weak.join(", ")}.` };
     if (fresh.length) return { may: ["advance"], note: `Leave "${last.topic}" now. Move to one of these: ${fresh.join(", ")}.` };
@@ -96,6 +97,9 @@ export function best(topic: string, turns: Turn[]): { level: Depth; proof?: Turn
   const proof = turns.filter((t) => t.topic === topic && t.answer).sort((a, b) => of(b) - of(a))[0];
   return { level: proof ? of(proof) : 0, proof };
 }
+
+/** A real question and not a piece of the form, like "<&spare&>?" or ",Low pressure", which the model writes now and then. */
+export const isAsk = (q: string) => /[?？]$/.test(q) && /^["“‘']?[\p{L}\p{N}]/u.test(q) && !/[<>{}&]/.test(q) && q.split(/\s+/).length > 2;
 
 /** One question at a time. If he wrote two in one go, only the first is asked. */
 export const single = (q: string) => { const s = q.trim(), i = s.search(/[?？]/); return i > 8 ? s.slice(0, i + 1) : s; };
