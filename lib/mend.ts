@@ -43,9 +43,9 @@ function fit(x: unknown, f: Form): unknown {
   }
   return x;
 }
-/** Pieces of the model's own markup, like "<reply></arg_key>" or "<&spare&>", which it sometimes writes in place of an answer. A student's "<div>" is fine. */
+/** Pieces of the model's own markup, like "<reply></arg_key>" or "<&spare&>", which it sometimes writes in place of an answer, or the rest of the form inside one field: "...the Sun.','field':'science'". A student's "<div>" is fine. */
 export const junk = (x: unknown): boolean =>
-  typeof x === "string" ? /<&|<\/?(?:arg_key|arg_value|tool_call|think|reply|question|spare|gap|follow|other|got|ask)\b/.test(x)
+  typeof x === "string" ? /<&|<\/?(?:arg_key|arg_value|tool_call|think|reply|question|spare|gap|follow|other|got|ask)\b|['"]\s*,\s*['"]\w+['"]\s*:/.test(x)
     : !!x && typeof x === "object" && Object.values(x).some(junk);
 
 /** An answer written without the strict form: find the object in it and check it here. */
