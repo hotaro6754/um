@@ -1,4 +1,4 @@
-import type { Part } from "./types.ts";
+import type { Part, Slip } from "./types.ts";
 const bare = (s: string) => s.toLowerCase().replace(/ﬁ/g, "fi").replace(/ﬂ/g, "fl").replace(/[^\p{L}\p{M}\p{N}]/gu, "");
 
 /** The page a quote is really on, or 0. This is how invented quotes are thrown away. */
@@ -34,16 +34,20 @@ export function alike(a: string, b: string): number {
   return small.size ? [...small].filter((w) => big.has(w)).length / small.size : 0;
 }
 
-/** An idea he called clear can't also be a place where he got lost. */
-export function reallyLost<T extends { idea: string }>(lost: T[], parts: { idea: string; how: string }[]): T[] {
-  const best = (l: T, clear: boolean) => Math.max(0, ...parts.filter((p) => (p.how === "clear") === clear).map((p) => alike(l.idea, p.idea)));
-  return lost.filter((l) => best(l, true) < 0.6 || best(l, false) >= best(l, true));
-}
+/** A part that rests on something untrue is not clear, however well it was told. Once they have it right, it can be clear again. */
+export const withSlips = (parts: Part[], slips: Slip[]): Part[] => parts.map((p) => {
+  const s = slips.find((x) => !x.fixed && x.idea === p.idea), done = slips.find((x) => x.fixed && x.told && x.idea === p.idea);
+  // They said the right thing themselves, so the part is clear and stops carrying the name of the mistake.
+  return s ? { ...p, how: "wrong", why: s.fact } : done ? { idea: done.name || p.idea, how: "clear", why: done.fact } : p;
+});
 
 /** The model sometimes leaves the mark off a question, most often in Malayalam. A line that ends like a statement stays one. */
 export const marked = (ask: string) => /[\p{L}\p{M}\p{N}"”’)]$/u.test(ask.trim()) ? `${ask.trim()}?` : ask.trim();
 
-const RANK = { lost: 0, thin: 1, clear: 2 };
+/** What the conversation cleared up: parts he gets now and did not get at first. Parts keep their place, but not in a last telling, which is split again. */
+export const clearedUp = (start: Part[], now: Part[], again = false): Part[] => now.filter((p, i) => p.how === "clear" && (again ? start.some((x) => x.how !== "clear" && alike(x.idea, p.idea) >= 0.5) : !!start[i] && start[i].how !== "clear"));
+
+const RANK = { lost: 0, wrong: 0, thin: 1, clear: 2 };
 /** Explaining more never takes away what was already clear. Ideas keep their place and can only get clearer, and new ones go to the end. */
 export function onward(had: Part[], now: Part[]): Part[] {
   const used = new Set<number>();

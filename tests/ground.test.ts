@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { alike, pageOf, trim, onWrong, reallyLost, marked, onward } from "../lib/ground.ts";
+import { alike, pageOf, trim, onWrong, marked, onward, withSlips, clearedUp } from "../lib/ground.ts";
 const pages = ["We built a phone app.\nIt takes a photo of a leaf.", "Random For-\nest was selected because the relation is not linear. It ends", "on this page with ﬁve trees."];
 test("a real quote is found on its page, through line breaks and hyphens", () => {
   assert.equal(pageOf("takes a photo of a leaf", pages), 1);
@@ -22,10 +22,15 @@ test("two questions about the same lines are the same question", () => {
   assert.ok(alike("copied images made the model memorise", "tested in only three farms in one season") < 0.2);
 });
 
-test("an idea he called clear is not also a place where he got lost", () => {
-  const parts = [{ idea: "antibodies are special proteins", how: "lost" }, { idea: "antibodies spot shapes to destroy", how: "clear" }];
-  const left = reallyLost([{ idea: "antibodies are special proteins" }, { idea: "antibodies spot shapes to destroy" }, { idea: "why fever comes" }], parts);
-  assert.deepEqual(left.map((l) => l.idea), ["antibodies are special proteins", "why fever comes"]);
+test("a part with a wrong fact in it is not clear until they have it right", () => {
+  const parts = [{ idea: "strong virus", how: "clear" as const, why: "good" }, { idea: "memory cells", how: "clear" as const, why: "good" }];
+  const slip = { said: "a strong virus is given", wrong: "The vaccine has a strong virus.", fact: "The virus is weakened.", told: 1, idea: "strong virus", name: "weak virus" };
+  assert.deepEqual(withSlips(parts, [slip]).map((p) => `${p.how}: ${p.why}`), ["wrong: The virus is weakened.", "clear: good"]);
+  assert.deepEqual(withSlips(parts, [{ ...slip, fixed: true }])[0], { idea: "weak virus", how: "clear", why: "The virus is weakened." });
+  // "Clear stays clear" must not bring the green tick back while it is still wrong.
+  const had = withSlips(parts, [slip]);
+  assert.equal(withSlips(onward(had, parts), [slip])[0].how, "wrong");
+  assert.equal(withSlips(onward(had, parts), [{ ...slip, fixed: true }])[0].how, "clear");
 });
 
 test("a line that was checked and wrong is never praised", () => {
@@ -46,4 +51,12 @@ test("explaining more never makes a clear idea unclear", () => {
   const out = onward([p("vaccine causes fever", "clear"), p("memory cells remember", "thin")], [p("fever from vaccine", "lost"), p("memory cells remember virus", "clear"), p("new flu every year", "thin")]);
   assert.deepEqual(out.map((x) => `${x.idea}: ${x.how}`), ["vaccine causes fever: clear", "memory cells remember: clear", "new flu every year: thin"]);
   assert.equal(onward([], out).length, 3);
+});
+
+test("what got cleared up is only what was not clear at first", () => {
+  const p = (idea: string, how: "clear" | "thin" | "lost" | "wrong") => ({ idea, how, why: "" });
+  const start = [p("strong virus", "wrong"), p("memory cells", "clear"), p("antibodies", "thin"), p("fever", "lost")];
+  const now = [p("weak germ", "clear"), p("memory cells", "clear"), p("antibodies", "clear"), p("fever", "thin"), p("booster dose", "clear")];
+  assert.deepEqual(clearedUp(start, now).map((x) => x.idea), ["weak germ", "antibodies"]);
+  assert.deepEqual(clearedUp(start, [p("antibodies", "clear"), p("memory cells", "clear")], true).map((x) => x.idea), ["antibodies"]);
 });

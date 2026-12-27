@@ -16,7 +16,8 @@ export function told(state: State, from: { from?: string; chat?: string; report?
       return texts.length ? `${head}:\n${texts.join("\n")}` : "";
     }).filter(Boolean).join("\n\n"),
     chat && `Explained to Bun, who asked questions:\n${chat.turns.map((t) => `${t.who === "you" ? "Student" : "Bun"}: ${t.text}`).join("\n")}${chat.final ? `\nStudent, all of it once more: ${chat.final.text}` : ""}`,
-    chat && !chat.final && chat.parts.some((p) => p.how !== "clear") && `Still not clear to Bun at the end:\n${chat.parts.filter((p) => p.how !== "clear").map((p) => `- ${p.idea}: ${p.why}`).join("\n")}`,
+    chat?.slips?.some((s) => !s.fixed) && `They still had this wrong with Bun:\n${chat.slips.filter((s) => !s.fixed).map((s) => `- They said "${s.said}". Really: ${s.fact}`).join("\n")}`,
+    chat && !chat.final && chat.parts.some((p) => p.how === "thin" || p.how === "lost") && `Still not clear to Bun at the end:\n${chat.parts.filter((p) => p.how === "thin" || p.how === "lost").map((p) => `- ${p.idea}: ${p.why}`).join("\n")}`,
     report && `Ideas in the document they brought ("${report.title}"):\n${report.ideas.map((i) => `- ${i.name}: ${i.note} (page ${i.page})`).join("\n")}`,
   ].filter(Boolean).join("\n\n");
 }

@@ -26,11 +26,13 @@ export type Take = {
   slipped?: string[];
 };
 
-/** One idea as Bun heard it. "thin": named but not explained. "lost": he could not follow. */
-export type Part = { idea: string; how: "clear" | "thin" | "lost"; why: string };
+/** One idea as Bun heard it. "thin": named but not explained. "lost": he could not follow. "wrong": he followed, but it is not true. */
+export type Part = { idea: string; how: "clear" | "thin" | "lost" | "wrong"; why: string };
+/** Something they said that is not true. said: their words. wrong: the same in plain English. told: how often Bun has said so. fixed: they have it right now. name: the right idea in a few words, which takes the place of the wrong one. */
+export type Slip = { said: string; wrong: string; fact: string; name?: string; told: number; fixed?: boolean; idea?: string };
 export type Score = { clear: number; of: number };
 /** What Bun says about the explanation at the end. Every quote is really the student's. */
-export type Review = { good: { quote: string; why: string }[]; lost: { idea: string; why: string }[]; plan: string[]; start: string };
+export type Review = { good: { quote: string; why: string }[]; /** True points to add. idea: the part it belongs to, or "" for something they never mentioned. */ add?: { idea: string; fact: string }[]; plan: string[]; start: string };
 
 /** Explaining something to Bun, who only knows what he is told. */
 export type Chat = {
@@ -40,7 +42,10 @@ export type Chat = {
   title: string;
   /** The story this explains, if it came from one. */
   from?: string;
-  turns: { who: "you" | "bun"; text: string }[];
+  turns: { who: "you" | "bun"; text: string; /** His first lines put something right, or add a point they left out. */ kind?: "fix" | "add" }[];
+  slips?: Slip[];
+  /** The answer to his last question, when they did not know it and there was no question left to say it with. */
+  tip?: string;
   /** A word in his last question that speech recognition may have got wrong. */
   word?: string;
   /** Ideas from the start that he has not asked about yet. */
@@ -48,6 +53,8 @@ export type Chat = {
   /** Words they told him were not theirs. */
   misheard?: string[];
   parts: Part[];
+  /** The parts as he heard them the first time, so the end can show what got cleared up. */
+  start?: Part[];
   /** How many parts were clear after the first telling, and after the last. The difference is theirs. */
   first?: Score; now?: Score;
   back?: string[];

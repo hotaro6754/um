@@ -289,7 +289,7 @@ export default function Site() {
                 <Land art="dayland"><Tree x={33} y={78} k={1.1} /><Tree x={67.5} y={80} k={0.9} /><Tree x={71} y={74} k={1.25} /></Land>
               </div>
               <div className="explain"><div className="words">
-                <div className="chest"><h2>Explain it to Bun.</h2><p>He knows only what you told him. If he gets it, anyone will.</p></div>
+                <div className="chest"><h2>Explain it to Bun.</h2><p>He asks what he doesn’t get, and stops you when a fact isn’t right.</p></div>
                 <div className="chat"><AnimatePresence mode="wait">{bun === "listening" ? null : bun === "lost" ? <Bubble k="lost">Wait. If the sky is blue, why is it red in the evening?</Bubble> : <Bubble k="got">Now I get it.</Bubble>}</AnimatePresence></div>
               </div></div>
               <div className="defend"><div className="words">

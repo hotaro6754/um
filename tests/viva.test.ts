@@ -102,6 +102,12 @@ test("what Bun never understood goes to the examiner, unless they told it all ag
   assert.ok(!text.includes("Hash: good"));
   assert.ok(!told(state({ chats: [{ ...c, parts, final: { text: "all of it", at: 3 } }] }), { chat: "c" }).includes("Still not clear"));
 });
+test("the examiner knows what they still had wrong with Bun, and not what they put right", () => {
+  const slips = [{ said: "strong virus", wrong: "x", fact: "It is weakened.", told: 2 }, { said: "lasts one day", wrong: "y", fact: "It lasts years.", told: 1, fixed: true }];
+  const text = told(state({ chats: [{ ...c, slips }] }), { chat: "c" });
+  assert.match(text, /still had this wrong[^]*strong virus[^]*It is weakened/);
+  assert.ok(!text.includes("lasts one day"));
+});
 test("Bun gets everything Um heard, also when it was long", () => {
   const long = Array.from({ length: 8 }, (_, i) => ({ kind: "own" as const, text: `idea ${i} ${"నేల ".repeat(225)}`, at: i, verdicts: {} }));
   const text = heardByUm({ ...s, takes: [...long, { kind: "english", text: "in English", at: 9, verdicts: {} }] });
