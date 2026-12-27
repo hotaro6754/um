@@ -120,9 +120,9 @@ function Tell({ state, go, change, id }: P & { id?: string }) {
   return <TalkScreen title={s?.ask || "What’s on your mind?"} hint={s ? "Only the new part. I have the rest." : `Any subject. ${mix(code)} is fine. Go in any order. Soon you’ll teach it to Bun.`} line={s?.ask || phrases(code).tell} voice={{ lang: code }} hears={code} onTake={onTake} back={() => go(s ? { name: "know", id: s.id } : { name: "home" }, true)} />;
 }
 
-/** The ideas come out of Um's mouth one by one. Next they say the same thing once more, only in English. */
+/** The ideas come out of Um's mouth one by one. Next they say the same thing once more, only in English. Someone who speaks English tells it again with the list out of sight. */
 function Know({ s, state, go, change }: P & { s: Session }) {
-  const n = s.points.length, [count] = useState(n), chat = chatOf(state, s), english = s.lang !== "en", tried = !!takeOf(s, "english");
+  const n = s.points.length, [count] = useState(n), chat = chatOf(state, s), mixed = s.lang !== "en", tried = !!takeOf(s, "english");
   const bun: View = chat ? { name: "bun", id: chat.id } : { name: "bun", from: s.id };
   useEffect(() => { const ids = Array.from({ length: count }, (_, i) => setTimeout(() => noise("pop"), 480 + i * 340)); return () => ids.forEach(clearTimeout); }, [count]);
   return (
@@ -140,12 +140,12 @@ function Know({ s, state, go, change }: P & { s: Session }) {
             {n > 1 && <button className="round" aria-label={`I didn’t say: ${p.own || p.en}`} onClick={() => { noise("tap"); change(patch(s.id, (x) => ({ ...x, points: x.points.filter((y) => y.id !== p.id) }))); }}><Cross /></button>}
           </div>))}
         <button className="row in" onClick={() => go({ name: "tell", id: s.id })} style={{ borderTop: 0, marginTop: 14, background: "#ffffff59", borderRadius: 26, padding: "14px 20px" }}><span><span style={{ fontWeight: 650 }}>Add more, if you want</span>{s.ask && <><br /><Own>{s.ask}</Own></>}</span><Mic /></button>
-        {english && <button className="row" style={{ borderTop: 0 }} onClick={() => go(bun)}><b>{chat ? "Back to Bun" : "Explain it to Bun"}</b><Arrow /></button>}
-        <button className="row" style={{ borderTop: english ? undefined : 0 }} onClick={() => go({ name: "viva", from: s.id, chat: chat?.id })}><b>Face the examiner</b><Arrow /></button>
+        <button className="row" style={{ borderTop: 0 }} onClick={() => go(bun)}><b>{chat ? "Back to Bun" : "Explain it to Bun"}</b><Arrow /></button>
+        <button className="row" onClick={() => go({ name: "viva", from: s.id, chat: chat?.id })}><b>Face the examiner</b><Arrow /></button>
       </div>
       <div className="veil" />
       <div className="top"><button className="round" aria-label="Home" onClick={() => go({ name: "home" })} style={{ background: "var(--blue)" }}><Back /></button></div>
-      {english ? <Go onClick={() => go(tried ? { name: "story", id: s.id } : { name: "talk", id: s.id, kind: "english" })}>{tried ? "See your ums" : "Now only in English"}</Go> : <Go onClick={() => go(bun)}>{chat ? "Back to Bun" : "Explain it to Bun"}</Go>}
+      <Go onClick={() => go(tried ? { name: "story", id: s.id } : { name: "talk", id: s.id, kind: "english" })}>{tried ? "See your ums" : mixed ? "Now only in English" : "Now without the list"}</Go>
     </main>
   );
 }
@@ -158,7 +158,7 @@ function Talk({ s, kind, idea, go, change }: P & { s: Session; kind: TakeKind; i
   const cur = s.points.find((p) => p.id === idea) ?? s.points.find((p) => stuck(s).includes(p.id)), own = lang(s.lang).english;
   const [slip, setSlip] = useState<Word[] | null>(null);
   const onTake = useCallback(async (_: Blob, heard: string) => {
-    const { english, slipped } = splitEnglish(heard), first = kind === "english" && !slip;
+    const { english, slipped } = splitEnglish(heard), first = kind === "english" && !slip && s.lang !== "en";
     const [{ verdicts, words = [] }, help] = await Promise.all([
       english ? post<{ verdicts: Verdicts; words?: Word[] }>("/api/check", { points: s.points, question: s.question, text: english, lang: s.lang }) : { verdicts: {} as Verdicts, words: [] as Word[] },
       first && slipped.length ? post<{ words: Word[] }>("/api/help", { lang: s.lang, mixed: heard }).catch(() => ({ words: [] })) : null,
@@ -172,12 +172,13 @@ function Talk({ s, kind, idea, go, change }: P & { s: Session; kind: TakeKind; i
     go({ name: "story", id: s.id }, true);
   }, [s, kind, slip, change, go]);
   const back = () => go({ name: takeOf(s, "english") ? "story" : "know", id: s.id }, true);
-  const talk = { voice: {}, hears: s.lang, onTake, back };
+  const talk = { voice: {}, hears: s.lang, by: "Prism checks what came out", onTake, back };
   if (slip) return <TalkScreen key="again" {...talk} title={`Some ${own} slipped in. Start again, only English.`} hint="" note={slip.length > 0 && <Swaps list={slip} />} line={["You mixed. No problem.", slip.length > 0 && `${slip.map((w) => w.en).join(", ")}.`, "Now start again, only in English."].filter(Boolean).join(" ")} />;
   if (kind === "retry" && cur) {
     const l = s.lines[cur.id];
     return <TalkScreen {...talk} title={l?.en ?? "Say it in English"} hint="Say this one idea. Your own way is fine." note={l?.words?.length ? <Swaps list={l.words} /> : undefined} line="Your turn." />;
   }
+  if (s.lang === "en") return <TalkScreen {...talk} title="The same ideas. Now without the list." hint="Tell it like the examiner is here. Where you get stuck, I’ll give you the words after." line="Now tell me all of it again, without the list." />;
   return <TalkScreen {...talk} title="The same ideas. Now only in English." hint="Broken English is fine. Where you get stuck, I’ll give you the words after." line="Now tell me the same thing, only in English." />;
 }
 
@@ -236,7 +237,7 @@ function Story({ s, state, go, change }: P & { s: Session }) {
       {cur ? (
         <section className="abs dark" style={{ left: 10, right: 10, bottom: "max(10px, env(safe-area-inset-bottom))", borderRadius: 44, padding: "24px 14px 14px" }}>
           <div style={{ padding: "0 12px", minHeight: 92 }} aria-live="polite">
-            {cur.own && <p style={{ color: "#cfc5bb", fontSize: 16, lineHeight: 1.25 }}><Own>{cur.own}</Own></p>}
+            {cur.own && s.lang !== "en" && <p style={{ color: "#cfc5bb", fontSize: 16, lineHeight: 1.25 }}><Own>{cur.own}</Own></p>}
             <p style={{ fontSize: 25, letterSpacing: "-.035em", lineHeight: 1.1, marginTop: 8 }}>{line ? line.en : err || "Finding the words for you"}</p>
             {!!line?.words?.length && <Swaps list={line.words} />}
           </div>
@@ -250,7 +251,7 @@ function Story({ s, state, go, change }: P & { s: Session }) {
       ) : (
         <>
           <Cast body="tiny" face={<Bye />} className="hop" style={{ right: 34, bottom: 102 }} />
-          <p className="abs" style={{ left: 26, bottom: 108, fontSize: 25, letterSpacing: "-.035em", lineHeight: 1.05 }}>{unread ? <>Read it twice.<br />Then tell me.</> : first < s.points.length ? <>First try, {first} of {s.points.length}.<br />Now all of it.</> : <>That’s all of it.<br />In English.</>}</p>
+          <p className="abs" style={{ left: 26, bottom: 108, fontSize: 25, letterSpacing: "-.035em", lineHeight: 1.05 }}>{unread ? <>Read it twice.<br />Then tell me.</> : first < s.points.length ? <>First try, {first} of {s.points.length}.<br />Now all of it.</> : <>That’s all of it.<br />{s.lang === "en" ? "Said out loud." : "In English."}</>}</p>
           <Go onClick={() => go(nextUp)}>{chat ? "Face the examiner" : "Explain it to Bun"}</Go>
         </>
       )}
