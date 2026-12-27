@@ -1,6 +1,7 @@
 import "server-only";
 import { SAID } from "./logic.ts";
 import { judge } from "./sarvam.ts";
+import { states } from "./states.ts";
 import type { Line, Point } from "./types.ts";
 
 const INDIC = /[\u0900-\u0D7F]/;
@@ -12,8 +13,7 @@ const INDIC = /[\u0900-\u0D7F]/;
  * stayed under 0.7, and 10 of 11 right ones were over it.
  */
 export async function fits(points: Point[], lines: Record<string, Line>): Promise<Record<string, Line>> {
-  const sure = await Promise.all(points.map((x) => INDIC.test(lines[x.id].en) ? 0 : judge(`Question: Say this one idea in English.\nStudent's spoken answer: ${lines[x.id].en}`,
-    { same: `Does the student's answer state this idea, in any language or grammar: ${x.en}?` }).then((p) => p.same, () => 0)));
+  const sure = await Promise.all(points.map((x) => INDIC.test(lines[x.id].en) ? 0 : states(lines[x.id].en, [x.en]).then(([n]) => n, () => 0)));
   return Object.fromEntries(points.map((x, i) => {
     const l = lines[x.id];
     return [x.id, sure[i] < SAID ? { ...l, en: x.en.slice(0, 220), own: x.own || l.own } : l];

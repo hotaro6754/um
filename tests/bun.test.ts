@@ -43,6 +43,15 @@ test("without the second check, the list alone keeps him off the old mistake", a
   } finally { s.stop(); }
 });
 
+test("a question that only makes sense if the old mistake were true is dropped, wherever it came from", async () => {
+  const two = { ...drafts, gap: q("Winter in the north", drafts.gap.ask), other: q("Farmers plan crops", "How do farmers use this?") };
+  const s = sarvam({ bun: two }, (x, about) => (/asker of this question believes that winter happens/.test(x) ? (/go so far away/.test(about) ? 0.5 : 0.1) : /Would the answer/.test(x) ? (/go so far away/.test(x) ? 0.95 : 0.5) : /explain how or why/.test(x) ? 0.9 : 0.05));
+  try {
+    const r = await listen({ lang: "en", title: "Seasons", turns: seasons, not: [], most: 4, left: ["Winter in the north", "Farmers plan crops"], had: parts, slips: [slip], facts: none([slip]) });
+    assert.equal(r.ask, "How do farmers use this?");
+  } finally { s.stop(); }
+});
+
 /* They could not answer his first question. */
 const tea = [
   { who: "you" as const, text: "Tea is made from leaves. The leaves are rolled and dried. Then it is packed and sold." },

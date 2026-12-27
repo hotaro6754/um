@@ -6,6 +6,7 @@ import { repeats } from "./fresh.ts";
 import { judge, many, must, structured } from "./sarvam.ts";
 import { single } from "./topic.ts";
 import type { LangCode, Part, Review, Slip } from "./types.ts";
+import { believes } from "./states.ts";
 import { hasWord } from "./words.ts";
 
 /** He asks at least this many times. One question is not a conversation. */
@@ -63,7 +64,7 @@ Language of got, ask, idea and why: ${friendly(c.lang)}`, { "The whole conversat
   const asks = (asked.length === 1 ? [r.follow, r.gap, r.other] : [r.gap, r.other, r.follow]).map((x) => ({ ...x, ask: marked(single(x.ask)).slice(0, 300) })).filter((x) => /[?？]$/.test(x.ask) && x.ask.split(/\s+/).length <= 24);
   const f = await c.facts; // it started together with the questions, so this is hardly a wait
   const told = f.slips.filter((x) => x.told), wrong = f.slips.map((x) => `"${x.wrong}"`).join(", ");
-  const [p, same] = await Promise.all([
+  const [p, same, old] = await Promise.all([
     judge(`A conversation between a friend, who explains ${r.main}, and Bun, who listens.\n${talk(c.turns).slice(-14_000)}${f.note ? `\nBun: ${f.note}` : ""}`, {
       ...(last.split(/\s+/).length > 3 && got ? { got: `Is this supported by what the friend said, in any language or grammar: ${got}?` } : {}),
       ...Object.fromEntries(drafts.map((d, i) => [`p${i}`, `Did the friend explain how or why about "${d.idea}", and not only name it or state it?`])),
@@ -78,6 +79,7 @@ Language of got, ask, idea and why: ${friendly(c.lang)}`, { "The whole conversat
       ...(told.length ? Object.fromEntries(first.map((x, i) => [`l${i}`, `Is "${x}" only another way to say one of these wrong beliefs: ${told.map((s) => `"${s.wrong}"`).join(", ")}`])) : {}),
     }).catch((): Record<string, number> => ({})),
     repeats(asks.map((x) => x.ask), asked).catch(() => asks.map(() => false)),
+    believes(asks.map((x) => x.ask), f.slips),
   ]);
   // Naming a thing is not explaining it, so "clear" needs a reason that was really given.
   const heard = onward(c.had ?? [], drafts.map((d, i) => (d.how === "clear" && (p[`p${i}`] ?? 1) < 0.5 ? { ...d, how: "thin" as const } : d)));
@@ -90,7 +92,7 @@ Language of got, ask, idea and why: ${friendly(c.lang)}`, { "The whole conversat
   const weak = parts.filter((x) => x.how !== "clear"), no = (k: string, i: number) => (p[`${k}${i}`] ?? 0) < 0.5;
   const rated = asks.map((x, i) => {
     const idea = closest(x.part, left), open = !!idea, hole = weak.some((w) => alike(w.idea, x.part) >= 0.5), m = p[`m${i}`] ?? 0.7;
-    const sound = no("b", i) && !(!open && closest(x.part, done));
+    const sound = no("b", i) && !old[i] && !(!open && closest(x.part, done));
     return { ...x, idea, open, fair: sound && !same[i] && no("d", i) && no("f", i), score: m + (open ? 0.4 : 0) + (hole ? 0.2 : 0) - (p[`a${i}`] ?? 0) / 2, ok: sound && !same[i] && no("a", i) && no("d", i) && no("f", i) && (p[`e${i}`] ?? 0) < 0.45 && m >= 0.4 };
   }).sort((x, y) => y.score - x.score), good = rated.filter((x) => x.ok);
   // His second question may follow up on the first answer. After that he only goes back to what they told him first, so he cannot run after one thread and forget the rest.
@@ -135,7 +137,7 @@ ${style(c.lang)}`, { "The whole conversation": talk(c.turns) }, "more", obj({ qu
   const all = r.questions.map((q) => ({ part: q.part, ask: marked(single(q.ask)).slice(0, 300) })).filter((q) => /[?？]$/.test(q.ask));
   if (!all.length) return [];
   // These have to pass too: about what the friend really said, not answered yet, and not resting on something wrong.
-  const [p, same] = await Promise.all([
+  const [p, same, old] = await Promise.all([
     judge(`A friend explains something to Bun.\n${talk(c.turns).slice(-14_000)}`, Object.fromEntries(all.flatMap((q, i) => [
       [`s${i}`, `Is this question about something the friend talked about: ${q.ask}`],
       [`a${i}`, `Has Bun already asked about this same thing, or has the friend already answered it: ${q.ask}`],
@@ -143,8 +145,9 @@ ${style(c.lang)}`, { "The whole conversation": talk(c.turns) }, "more", obj({ qu
       ...(slips.length ? [[`b${i}`, `The truth: ${slips.map((s) => s.fact).join(" ")} The friend once believed this, and it is wrong: ${slips.map((s) => `"${s.wrong}"`).join(", ")}. Does this question treat the wrong belief as true: ${q.ask}`]] : []),
     ]))).catch((): Record<string, number> => ({})),
     repeats(all.map((q) => q.ask), asked).catch(() => all.map(() => false)),
+    believes(all.map((q) => q.ask), slips),
   ]);
-  return all.flatMap((q, i) => (same[i] || (p[`b${i}`] ?? 0) >= 0.5 ? [] : [{ ask: q.ask, word: "", idea: closest(q.part, left), ok: (p[`s${i}`] ?? 1) >= 0.5 && (p[`a${i}`] ?? 0) < 0.5 && (p[`d${i}`] ?? 0) < 0.5 }]))
+  return all.flatMap((q, i) => (same[i] || old[i] || (p[`b${i}`] ?? 0) >= 0.5 ? [] : [{ ask: q.ask, word: "", idea: closest(q.part, left), ok: (p[`s${i}`] ?? 1) >= 0.5 && (p[`a${i}`] ?? 0) < 0.5 && (p[`d${i}`] ?? 0) < 0.5 }]))
     .sort((x, y) => Number(y.ok) - Number(x.ok));
 }
 

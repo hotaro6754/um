@@ -1,7 +1,9 @@
 import "server-only";
 import { alike, theirs } from "./ground.ts";
 import { friendly } from "./languages.ts";
+import { SAID } from "./logic.ts";
 import { judge, many, must, structured, unless } from "./sarvam.ts";
+import { states } from "./states.ts";
 import { isAsk, opinion, single } from "./topic.ts";
 import type { Claim, LangCode, Part, Slip } from "./types.ts";
 
@@ -89,12 +91,15 @@ Language of fact, name, line and ask: ${friendly(lang)}`, { "The whole conversat
     obj({ fixes: many(obj({ n: { type: "integer" }, really: must(8), verdict: { type: "string", enum: ["right", "wrong", "unsure"] }, line: must(8), fact: must(6), name: must(), ask: must(8) }), 1, slips.length) }), 1800).catch(unless({ fixes: [] }));
   const all = slips.map((_, i) => r.fixes.find((x) => x.n === i + 1));
   // His line repeats their wrong words, so it can't be checked like a plain fact: "you said cold water, but" looked false 0.96.
+  // "You said low light gives less heat, but really low light gives less heat." If they already said the right thing, there is nothing to put right.
+  const echo = Promise.all(all.map((x, i) => (x ? states(slips[i].wrong, [x.really]).then(([n]) => n >= SAID, () => false) : false)));
   const p = await judge(`Subject: ${field}.`, Object.fromEntries(all.flatMap((x, i) => (x ? [
     [`x${i}`, `Is something in this factually wrong, in the fact or in the reason it gives: ${x.fact}`],
     [`c${i}`, `A student claimed: ${slips[i].wrong} A friend corrected them: ${x.line} Is the correction right, and the student wrong?`],
     [`q${i}`, `The truth: ${x.fact} Does this question treat the opposite as true, or make no sense next to the truth: ${x.ask}`],
   ] : [])))).catch(unless<Record<string, number>>({}));
-  return all.map((x, i) => (x?.verdict === "wrong" && (p[`x${i}`] ?? 1) < 0.6 && (p[`c${i}`] ?? 0) >= 0.5 ? { fact: x.fact.trim().slice(0, 260), name: x.name.trim().slice(0, 70), line: x.line.trim().replace(/[?？]+$/, ".").slice(0, 360), ask: isAsk(single(x.ask)) && (p[`q${i}`] ?? 0) < 0.6 ? single(x.ask).slice(0, 260) : "" } : null));
+  const same = await echo;
+  return all.map((x, i) => (x?.verdict === "wrong" && !same[i] && (p[`x${i}`] ?? 1) < 0.6 && (p[`c${i}`] ?? 0) >= 0.5 ? { fact: x.fact.trim().slice(0, 260), name: x.name.trim().slice(0, 70), line: x.line.trim().replace(/[?？]+$/, ".").slice(0, 360), ask: isAsk(single(x.ask)) && (p[`q${i}`] ?? 0) < 0.6 ? single(x.ask).slice(0, 260) : "" } : null));
 }
 
 /** The one point their answer was missing, said the way a friend would. "" when it does not pass the check. */
