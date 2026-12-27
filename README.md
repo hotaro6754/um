@@ -14,6 +14,8 @@ Built for the Sarvam Year-End Hackathon 2026. Track: **Learn a New Skill**. &nbs
 
 <p align="center"><sub>Tap for the 2 minute video with sound. It replays <a href="#one-real-run">a real run on vaccines</a> in the app as it is now, shortened: the waiting and some of the questions are cut. The student's voice is made by Bulbul.</sub></p>
 
+<p align="center"><sub>Short on time? <a href="docs/um-15s.mp4"><b>Watch 15 seconds</b></a>: one live run, nothing sped up. A Telugu word slips in, and Um gives the English one. It names the Sarvam model at work at each moment.</sub></p>
+
 <br>
 
 ## The problem
@@ -66,7 +68,7 @@ At most four at a time. [`remember`](lib/remember.ts) decides what comes back an
 
 ## Bring your notes
 
-A PDF, a scan, or photos of your notes. A few seconds later you see the ideas in it, each with **the page it came from**, and the examiner asks about them.
+A PDF, a scan, or photos of your notes. A few seconds later you see the ideas in it, each with **the page it came from**, and the examiner asks about them. If he finds no words on a page of a long scan, he tells you which one.
 
 * An idea needs a quote. If the quote is not really in your document, the idea is thrown away.
 * You can go beyond the document. He says whether a question came from your words, from page 6, or from the subject itself.
