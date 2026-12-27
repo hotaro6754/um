@@ -18,6 +18,9 @@ export class SarvamError extends Error {
   }
 }
 
+/** For a check that may fail quietly. But when Sarvam is too busy, saying nothing would look like "that is right", so then the whole turn is tried again. */
+export const unless = <T,>(rest: T) => (e: unknown): T => { if (e instanceof SarvamError && e.status === 429) throw e; return rest; };
+
 /** The network a request came from, so every Sarvam call it causes is counted against that network. */
 export const caller = new AsyncLocalStorage<string>();
 export const NETWORK_CAP = "network cap";
@@ -47,8 +50,10 @@ async function call(path: string, init: RequestInit, timeout = 25_000, free = fa
     });
     if (r.ok) return r.json();
     const body = (await r.text()).slice(0, 300);
-    if ((r.status === 429 || r.status >= 500) && attempt < 2) {
-      await new Promise((ok) => setTimeout(ok, 600 * 2 ** attempt));
+    // Too many calls at once passes in a few seconds, so that one is worth a longer wait.
+    if ((r.status === 429 && attempt < 4) || (r.status >= 500 && attempt < 2)) {
+      const asked = Number(r.headers.get("retry-after") ?? NaN) * 1000;
+      await new Promise((ok) => setTimeout(ok, asked >= 0 && asked <= 8000 ? asked : 600 * 2 ** attempt * (1 + Math.random() / 2)));
       continue;
     }
     console.error("sarvam", path, r.status, body);

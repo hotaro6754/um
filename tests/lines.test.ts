@@ -7,7 +7,7 @@ const repo = { id: "p1", own: "RBI banks కి loan ఇచ్చే rate repo r
 const line = (en: string) => ({ p1: { en, own: "అదే", words: [] } });
 
 test("a line that says something else gives way to their own idea", async () => {
-  const s = sarvam({}, (x) => (/gives repo rate to banks/.test(x) ? 0.9 : 0.1));
+  const s = sarvam({}, (_, about) => (/gives repo rate to banks/.test(about) ? 0.5 : 0.9));
   try {
     assert.equal((await fits([repo], line("RBI gives repo rate to banks."))).p1.en, repo.en);
     assert.equal((await fits([repo], line("RBI gives repo rate to banks."))).p1.own, repo.own);
