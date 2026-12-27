@@ -25,6 +25,8 @@ test("an answer written freely is checked here", () => {
 test("the model's own markup is not an answer", () => {
   assert.equal(junk({ reply: "<reply></arg_key>", question: "Why?" }), true);
   assert.equal(junk({ questions: [{ ask: "<&spare&>?" }] }), true);
+  assert.equal(junk({ points: [{ en: "The Earth moves farther from the Sun.','field':'Earth science','ask':'How do farmers decide?'}],", own: "x" }] }), true, "the rest of the form inside one idea");
+  assert.equal(junk({ en: "He said 'yes', 'no', and then: 'maybe'." }), false);
   assert.equal(junk({ ask: "What does <div> do when a < b?", n: 1, l: [] }), false);
 });
 
