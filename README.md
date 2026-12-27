@@ -42,7 +42,7 @@ So Um has one rule: **it never answers for you before you have tried.** You alwa
 </tr>
 <tr>
 <td valign="top"><h3>Um</h3><b>Say it.</b> First mixed, any way it comes. Then the same thing only in English. If your language slips in, he shows the English for those words and you start again, once. An Um sits on every idea that got stuck. He gives you the line, you practise it, and he jumps off.</td>
-<td valign="top"><h3>Bun</h3><b>Explain it.</b> Um tells him what you said, so you never explain twice. Bun marks each part clear, thin or lost. Then he asks three or four questions. He keeps a list of what you said at the start and ticks off what he has asked about, so he moves on to the next gap and does not circle around one. What is clear stays clear. Then he tells it back, shows what worked, and gives you a better order to tell it in.</td>
+<td valign="top"><h3>Bun</h3><b>Explain it.</b> Um tells him what you said, so you never explain twice. Bun checks every point. If one is not true he stops you, says what is true and why, and holds on to it if you argue. If you don't know the answer to his question, he gives it to you. He marks each part clear, thin, lost or not right, and asks about the gaps. He keeps a list of what you said at the start and ticks off what he has asked about, so he moves on to the next gap and does not circle around one. What is clear stays clear. Then he tells it back, and shows what got cleared up, what still isn't right, which points to add, and a better order to tell it in.</td>
 <td valign="top"><h3>The examiner</h3><b>Defend it.</b> He reads everything Um and Bun heard, or your PDF, or photos of your notes. He says what he understood before he asks, and starts where Bun was still lost. One short question at a time, from your last answer. Ask him something and he answers.</td>
 </tr>
 </table>
@@ -138,6 +138,7 @@ A wrapper sends your words to a model and shows you its reply. Here the models n
 * **Turn taking is ours.** A speech detector runs in your browser. If you stopped halfway through a thought, it keeps waiting.
 * **The examiner checks his own answers.** When a student asks him something, Prism reads his reply before it is spoken. On 13 test replies in four languages, every wrong one scored 0.95 or more and every right one 0.34 or less. A wrong reply is written again, and if that fails too he says he is not sure. It is still a model checking a model.
 * **"I don't know" is a real answer.** He leaves that question and asks an easier one, closer to something you did say. It is never counted as something you got right.
+* **Bun does not nod along.** He used to call a wrong point "clear" when it was explained well. Now 105B lists every claim in an answer, Prism gives a second opinion, and he has to write the real fact and pass one more check before he says anything. We tuned this on 16 short talks and then tried 12 new ones on other subjects. Of the 28, 14 had mistakes in them. He caught something wrong in all 14, and never corrected any of the right ones. We wrote those talks ourselves with clear mistakes, so real talks will be harder.
 * **Bun's memory is code, not a prompt.** Told to "stay away from what you already asked", 105B still asked about judicial review four times in one Hindi talk and never about the other ideas. Now the list of ideas is made once, the app keeps it, and each question is checked against it. In the next Hindi talks, all four questions were about different ideas.
 * **We measured the model and worked around it.** On one real story, 105B handed back an empty form in 8 of 8 tries. With a smallest length on each field it was 0 of 8.
 
@@ -208,7 +209,7 @@ npm run build && npm start     # http://localhost:3000
 The microphone needs `localhost` or `https`. The front page is at `/` and the app is at `/talk`. On a laptop the app is drawn inside a phone.
 
 ```bash
-npm test                       # 76 tests, no key needed
+npm test                       # 79 tests, no key needed
 npm run typecheck
 ```
 
