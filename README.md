@@ -42,7 +42,7 @@ So Um has one rule: **it never answers for you before you have tried.** You alwa
 </tr>
 <tr>
 <td valign="top"><h3>Um</h3><b>Say it.</b> First mixed, any way it comes. Then the same thing only in English. If your language slips in, he shows the English for those words and you start again, once. An Um sits on every idea that got stuck. He gives you the line, you practise it, and he jumps off.</td>
-<td valign="top"><h3>Bun</h3><b>Explain it.</b> Um tells him what you said, so you never explain twice. Bun marks each part clear, thin or lost. Then he asks three or four questions: the biggest gap first, one follow-up, then the other gaps. Never the same thing twice. Then he tells it back, shows what worked, and gives you a better order to tell it in.</td>
+<td valign="top"><h3>Bun</h3><b>Explain it.</b> Um tells him what you said, so you never explain twice. Bun marks each part clear, thin or lost. Then he asks three or four questions. He keeps a list of what you said at the start and ticks off what he has asked about, so he moves on to the next gap and does not circle around one. What is clear stays clear. Then he tells it back, shows what worked, and gives you a better order to tell it in.</td>
 <td valign="top"><h3>The examiner</h3><b>Defend it.</b> He reads everything Um and Bun heard, or your PDF, or photos of your notes. He says what he understood before he asks, and starts where Bun was still lost. One short question at a time, from your last answer. Ask him something and he answers.</td>
 </tr>
 </table>
@@ -136,6 +136,7 @@ A wrapper sends your words to a model and shows you its reply. Here the models n
 * **Code decides the next move.** [`moves`](lib/topic.ts) tells the examiner what he may do now: probe, challenge, try a real case, make it simpler, or move on. So he can't sit on one topic or go easy for the whole viva.
 * **One memory.** What you told Um goes to Bun, and both go to the examiner, in the words you used.
 * **Turn taking is ours.** A speech detector runs in your browser. If you stopped halfway through a thought, it keeps waiting.
+* **Bun's memory is code, not a prompt.** Told to "stay away from what you already asked", 105B still asked about judicial review four times in one Hindi talk and never about the other ideas. Now the list of ideas is made once, the app keeps it, and each question is checked against it. In the next Hindi talks, all four questions were about different ideas.
 * **We measured the model and worked around it.** On one real story, 105B handed back an empty form in 8 of 8 tries. With a smallest length on each field it was 0 of 8.
 
 **Why Sarvam?** A student starts in Telugu, drops in "database" or "photosynthesis" and finishes in English, all in one breath. The first step has to survive that, in eight languages. And Prism gives a number we can set a limit on, where a chat model gives an opinion.
@@ -205,7 +206,7 @@ npm run build && npm start     # http://localhost:3000
 The microphone needs `localhost` or `https`. The front page is at `/` and the app is at `/talk`. On a laptop the app is drawn inside a phone.
 
 ```bash
-npm test                       # 72 tests, no key needed
+npm test                       # 74 tests, no key needed
 npm run typecheck
 ```
 
