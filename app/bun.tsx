@@ -8,6 +8,7 @@ import { hush, keepAudio, post, prepare, replay, speak } from "@/lib/client";
 import { phrases } from "@/lib/languages";
 import { isQuiet, noise } from "@/lib/noise";
 import type { Chat, Doubt, LangCode, Part, Review, Score, Slip } from "@/lib/types";
+import { touring } from "@/lib/tour";
 import { useLine, useTake } from "@/lib/useTake";
 import { homeOf, spoken, startIn } from "@/lib/spoken";
 import { listenFor } from "@/lib/words";
@@ -152,7 +153,7 @@ export function Explain({ state, go, change, view }: P & { view: Extract<View, {
     </div>
     <Go disabled={!err} onClick={() => void begin()}>{err ? "Try again" : <Busy says="Bun is thinking" />}</Go>
   </>;
-  else if (at === "done") body = <Done c={c!} gone={gone} play={async () => setGone(!(await replay(c!.id)))} again={() => { hush(); setLast(true); }} home={home} exam={() => go({ name: "viva", from: s?.id, chat: c!.id })} />;
+  else if (at === "done") body = <Done c={c!} gone={gone} play={async () => setGone(!(await replay(c!.id)))} again={() => { hush(); setLast(true); }} home={touring(state) ? undefined : home} exam={() => go({ name: "viva", from: s?.id, chat: c!.id })} />;
   else if (at === "last") body = <>
     <div className="abs scroll" style={{ left: 26, right: 24, top: u(72), height: u(270) }}>
       <h1 style={{ fontSize: u(46) }}><Said text="Tell me again, your way." /></h1>
@@ -189,7 +190,7 @@ export function Explain({ state, go, change, view }: P & { view: Extract<View, {
       <Bun up={up} mood={mood} y={place.y} scale={place.scale} className={at === "done" ? `stay ${up >= 0.8 ? "cheer" : ""}` : ""} />
       {body}
       <div className="top" style={{ right: 16 }}>
-        <button className="round" aria-label="Home" onClick={home}><Back /></button>
+        {touring(state) ? <span className="round" /> : <button className="round" aria-label="Home" onClick={home}><Back /></button>}
         {at !== "done" && c && c.parts.length > 0 && <span style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 15 }}><Dots parts={distinct(c.parts)} />{n.clear} of {n.of} clear</span>}
         {at !== "done" && line && !busy ? <button className="round" aria-label="Hear Bun again" onClick={() => void t.say(line, at === "back" ? { lang } : { lang, then: "listen" })}><Sound /></button> : at !== "done" && <span className="round" />}
       </div>
@@ -197,7 +198,7 @@ export function Explain({ state, go, change, view }: P & { view: Extract<View, {
   );
 }
 
-function Done({ c, home, again, exam, gone, play }: { c: Chat; home: () => void; again: () => void; exam: () => void; gone: boolean; play: () => void }) {
+function Done({ c, home, again, exam, gone, play }: { c: Chat; home?: () => void; again: () => void; exam: () => void; gone: boolean; play: () => void }) {
   const r = c.review!, now = c.now ?? score(c.parts), share = now.of ? now.clear / now.of : 0, first = c.first;
   const cleared = clearedUp(c.start ?? [], c.parts, !!c.final), right = (c.slips ?? []).filter((x) => x.fixed);
   const slips = (c.slips ?? []).filter((x) => !x.fixed), off = slips.length, adds = r.add ?? [], extra = adds.filter((a) => !c.parts.some((p) => p.idea === a.idea));
@@ -244,8 +245,7 @@ function Done({ c, home, again, exam, gone, play }: { c: Chat; home: () => void;
           </div>
           <p style={{ marginTop: 14, lineHeight: 1.4 }}><Own>{c.final.text}</Own></p>
         </section>}
-        <button className="link" onClick={again} style={{ marginTop: 14 }}>{c.final ? "Tell it once more" : "Try telling it this way"}</button><br />
-        <button className="link" onClick={home}>Done for today</button>
+        <button className="link" onClick={again} style={{ marginTop: 14 }}>{c.final ? "Tell it once more" : "Try telling it this way"}</button>{home && <><br /><button className="link" onClick={home}>Done for today</button></>}
       </div>
       <div className="veil" style={{ background: "linear-gradient(transparent, var(--paper) 34%)" }} />
       <Go onClick={exam}>Now face the examiner</Go>

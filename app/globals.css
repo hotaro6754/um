@@ -41,6 +41,19 @@ button:disabled { cursor: default; }
 .s { position: absolute; inset: 0; overflow: hidden; background: var(--bg); color: var(--fg); }
 .s.enter { animation: iris .62s var(--out) both; }
 @keyframes iris { from { clip-path: circle(0 at var(--x, 50%) var(--y, 90%)); } to { clip-path: circle(150% at var(--x, 50%) var(--y, 90%)); } }
+/* The first round: a thin line on top says how far they are, and the screen under it keeps its shape. */
+.lead { position: absolute; z-index: 7; inset: 0 0 auto; height: calc(46px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 12px 0 24px; display: flex; align-items: center; justify-content: space-between; background: var(--ink); color: var(--milk); font-size: 15px; font-weight: 600; }
+.lead p, .lead span { display: flex; align-items: center; gap: 5px; }
+.lead p { gap: 12px; }
+.lead i { width: 10px; height: 10px; border-radius: 9px; }
+.lead .on { width: 30px; }
+.lead button { height: 46px; padding: 0 12px; opacity: .78; }
+.led { --H: calc(100svh - 46px); --u: min(calc(var(--W) / 390), calc(var(--H) / 780), 1.12px); inset: calc(46px + env(safe-area-inset-top)) 0 0; }
+.led .top { top: 8px; }
+@media (min-width: 700px) {
+  .led { --H: calc(min(844px, 100svh - 48px) - 46px); }
+  .lead { padding: 0 26px 0 36px; }
+}
 .abs { position: absolute; }
 .fat { font-family: Fat; font-weight: 400; line-height: .8; white-space: nowrap; }
 h1, h2 { font-weight: 500; letter-spacing: -.045em; line-height: .95; text-wrap: balance; }

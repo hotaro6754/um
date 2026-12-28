@@ -8,6 +8,7 @@ import { noise } from "@/lib/noise";
 import { LEVEL, QUESTIONS, REASON, pushedOn, scoreLine, told as toldOf, verdict, vivaOf } from "@/lib/topic";
 import type { Claim, Depth, LangCode, Report, Result, Shelf, Topic, Turn, Viva as Exam } from "@/lib/types";
 import type { PDFDocumentProxy } from "unpdf/pdfjs";
+import { touring } from "@/lib/tour";
 import { useLine, useTake } from "@/lib/useTake";
 import { listenFor, unread } from "@/lib/words";
 
@@ -27,7 +28,7 @@ export function Recorder({ t, ready, label }: { t: ReturnType<typeof useTake>; r
 
 /** The examiner, a line of text above, and one button that records the answer. */
 function Stand({ t, title, size, before, note, look = "unmoved", ready, back, sayit, lang, bar, low, reading, closer, children }: {
-  t: ReturnType<typeof useTake>; title: string; size?: number; before?: ReactNode; note?: ReactNode; look?: Verdict; ready: boolean; back: () => void; sayit?: string; lang: LangCode; bar?: ReactNode; low?: boolean; reading?: boolean; closer?: boolean; children?: ReactNode;
+  t: ReturnType<typeof useTake>; title: string; size?: number; before?: ReactNode; note?: ReactNode; look?: Verdict; ready: boolean; back?: () => void; sayit?: string; lang: LangCode; bar?: ReactNode; low?: boolean; reading?: boolean; closer?: boolean; children?: ReactNode;
 }) {
   return (
     <main ref={t.box} {...t.mood} className={`s ${closer ? "closer" : ""} ${reading ? "reading" : ""}`} style={colours("green", "milk")}>
@@ -38,7 +39,7 @@ function Stand({ t, title, size, before, note, look = "unmoved", ready, back, sa
         {note && <div className="in" key={title} style={{ marginTop: 14, color: "#cfe8df", fontSize: 17, lineHeight: 1.3 }}>{note}</div>}
       </div>
       <div className="top" style={{ right: 16 }}>
-        <button className="round" aria-label="Back" onClick={back}><Back /></button>
+        {back ? <button className="round" aria-label="Back" onClick={back}><Back /></button> : <span className="round" />}
         <span style={{ display: "flex", alignItems: "center", gap: 6 }}>{bar}
           {sayit && t.phase !== "on" && t.phase !== "chewing" && <button className="round" aria-label="Hear the question" onClick={() => void t.say(sayit, { lang, then: "listen" })}><Sound /></button>}</span>
       </div>
@@ -62,7 +63,7 @@ export function Viva({ state, go, change, view }: P & { view: Extract<View, { na
   const [err, setErr] = useState("");
   const shelf = useRef<Promise<Shelf | undefined>>(undefined);
   useEffect(() => { shelf.current = findShelf(report?.id); }, [report?.id]);
-  const back = () => go(report ? { name: "report", report: report.id } : { name: "home" });
+  const home = () => go({ name: "home" }), back = report ? () => go({ name: "report", report: report.id }) : touring(state) ? undefined : home;
 
   /** Read first, ask later. */
   const opened = useRef("");
@@ -125,7 +126,7 @@ export function Viva({ state, go, change, view }: P & { view: Extract<View, { na
     setEnding(false);
   };
 
-  if (v?.result) return <Outcome v={v} r={v.result} back={back} home={() => go({ name: "home" })}
+  if (v?.result) return <Outcome v={v} r={v.result} back={back ?? home} home={home}
     more={() => change(patchViva(v.id, (x) => ({ ...x, result: undefined, most: x.turns.length + 3, turns: [...x.turns, { act: "challenge", topic: x.result!.marks[0]?.name ?? x.title, question: x.result!.next, basis: "subject" }] })))} />;
   if (!v && !told) return <Stand t={t} back={back} lang={own} ready title="What do you want to defend?" size={50} note={`Tell me everything you know about it, in ${mix(own)}. Then I will ask.`}><Recorder t={t} ready label="Tell him" /></Stand>;
   if (!v || !v.begun || ending) return !v || ending || swapping

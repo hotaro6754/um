@@ -10,13 +10,13 @@ import { listenFor } from "@/lib/words";
 export const Swaps = ({ list }: { list: Word[] }) => <ul className="swaps">{list.map((w) => <li key={w.own}><Own>{w.own}</Own><Arrow /><b>{w.en}</b></li>)}</ul>;
 
 /** Talking into Um's open mouth. */
-export function TalkScreen({ title, hint, note, foot, asks, by = "Sarvam 105B, checked by Prism", line, voice, hears, onTake, back }: { title: string; hint: string; note?: ReactNode; /** A way out, under the microphone. */ foot?: { label: string; run: () => void }; /** What one short answer is about. With it, Um answers as soon as it sounds finished. */ asks?: string; /** Who reads this answer. */ by?: string; line: string; voice: { lang?: LangCode }; hears: LangCode; onTake: (wav: Blob, text: string) => Promise<void>; back: () => void }) {
+export function TalkScreen({ title, hint, note, foot, asks, by = "Sarvam 105B, checked by Prism", line, voice, hears, onTake, back }: { title: string; hint: string; note?: ReactNode; /** A way out, under the microphone. */ foot?: { label: string; run: () => void }; /** What one short answer is about. With it, Um answers as soon as it sounds finished. */ asks?: string; /** Who reads this answer. */ by?: string; line: string; voice: { lang?: LangCode }; hears: LangCode; onTake: (wav: Blob, text: string) => Promise<void>; back?: () => void }) {
   const t = useTake(onTake, { who: "um", lang: hears, words: listenFor(), asks });
   useLine(t, line, { ...voice, then: "listen" });
   return (
     <main ref={t.box} {...t.mood} className={`s talk ${t.phase === "chewing" ? "chew" : ""}`} style={colours("ink", "milk")}>
       <div className="top" style={{ right: 16 }}>
-        <button className="round" aria-label="Back" onClick={back}><Back /></button>
+        {back ? <button className="round" aria-label="Back" onClick={back}><Back /></button> : <span className="round" />}
         {t.phase === "idle" && <button className="round" aria-label="Hear Um again" onClick={() => void t.say(line, { ...voice, then: "listen" })}><Sound /></button>}
       </div>
       <h1 className="abs" style={{ left: 34, right: 34, top: u(30), height: u(92), display: "grid", placeItems: "center", textAlign: "center", fontSize: title.length > 52 ? "max(20px, calc(var(--u) * 24))" : u(30), lineHeight: 1.04, letterSpacing: "-.035em" }}><span style={{ maxWidth: u(270), whiteSpace: "pre-line" }}>{title}</span></h1>

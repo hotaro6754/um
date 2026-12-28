@@ -10,6 +10,7 @@ import type { LangCode, Line, Point, Session, State, Take, TakeKind, Verdicts, W
 import { noise, setQuiet, poke, type Who } from "@/lib/noise";
 import { umsOf, waiting } from "@/lib/remember";
 import { homeOf, spoken, startIn } from "@/lib/spoken";
+import { LOCKED, finished, free, stepOf, touring, where } from "@/lib/tour";
 import { without } from "@/lib/words";
 import { Go, Letters, Own, at, colours, newId, patch, spokeIn, type Change, type Go as Goto, type P, type View } from "@/components/kit";
 import { Swaps, TalkScreen } from "@/components/talk";
@@ -77,7 +78,7 @@ function Setup({ state, go, change }: P) {
   };
   const done = () => {
     if (!code) return;
-    change((s) => ({ ...s, profile: { createdAt: Date.now(), ...s.profile, name: name.trim(), lang: code, spoke: undefined } }));
+    change((s) => ({ ...s, profile: { createdAt: Date.now(), ...s.profile, name: name.trim(), lang: code, spoke: undefined, ...(!s.profile && !topics(s).length && !s.vivas.length && { tour: true as const }) } }));
     go({ name: "home" }, true);
   };
   return (
@@ -127,7 +128,7 @@ function Tell({ state, go, change, id, again }: P & { id?: string; again?: true 
     change((st) => spokeIn(tongue)({ ...st, sessions: [next, ...st.sessions.filter((x) => x.id !== next.id)] }));
     go({ name: "know", id: next.id }, true);
   }, [change, code, now, go, s]);
-  return <TalkScreen title={again ? "Tell me all of it again." : s?.ask || "What’s on your mind?"} hint={again ? "Your list stays. Anything new joins it." : s ? "Only the new part. I have the rest." : `Any subject. ${mix(code)} is fine. Go in any order. Soon you’ll teach it to Bun.`} line={again ? "Tell me all of it again. Your list stays." : s?.ask || phrases(now).tell} voice={{ lang: again ? "en" : now }} hears={code} onTake={onTake} back={() => go(s ? { name: "know", id: s.id } : { name: "home" }, true)} />;
+  return <TalkScreen title={again ? "Tell me all of it again." : s?.ask || "What’s on your mind?"} hint={again ? "Your list stays. Anything new joins it." : s ? "Only the new part. I have the rest." : `Any subject. ${mix(code)} is fine. Go in any order. Soon you’ll teach it to Bun.`} line={again ? "Tell me all of it again. Your list stays." : s?.ask || phrases(now).tell} voice={{ lang: again ? "en" : now }} hears={code} onTake={onTake} back={s ? () => go({ name: "know", id: s.id }, true) : touring(state) ? undefined : () => go({ name: "home" }, true)} />;
 }
 
 /** The ideas come out of Um's mouth one by one. Next they say the same thing once more, only in English. Someone who told it in English is done here, and goes on to Bun. */
@@ -151,11 +152,11 @@ function Know({ s, state, go, change }: P & { s: Session }) {
           </div>))}
         <button className="row in" onClick={() => go({ name: "tell", id: s.id })} style={{ borderTop: 0, marginTop: 14, background: "#ffffff59", borderRadius: 26, padding: "14px 20px" }}><span><span style={{ fontWeight: 650 }}>Add more, if you want</span>{s.ask && <><br /><Own>{s.ask}</Own></>}</span><Mic /></button>
         {!single && <button className="row" style={{ borderTop: 0 }} onClick={() => go(bun)}><b>{chat ? "Back to Bun" : "Explain it to Bun"}</b><Arrow /></button>}
-        <button className="row" onClick={() => go({ name: "viva", from: s.id, chat: chat?.id })}><b>Face the examiner</b><Arrow /></button>
+        {!touring(state) && <button className="row" onClick={() => go({ name: "viva", from: s.id, chat: chat?.id })}><b>Face the examiner</b><Arrow /></button>}
         {single && <button className="link" onClick={() => go({ name: "tell", id: s.id, again: true })} style={{ marginTop: 10 }}>Try again</button>}
       </div>
       <div className="veil" />
-      <div className="top"><button className="round" aria-label="Home" onClick={() => go({ name: "home" })} style={{ background: "var(--blue)" }}><Back /></button></div>
+      {!touring(state) && <div className="top"><button className="round" aria-label="Home" onClick={() => go({ name: "home" })} style={{ background: "var(--blue)" }}><Back /></button></div>}
       <Go onClick={() => go(single ? bun : tried ? { name: "story", id: s.id } : { name: "talk", id: s.id, kind: "english" })}>{single ? (chat ? "Back to Bun" : "Explain it to Bun") : tried ? "See your ums" : "Now only in English"}</Go>
     </main>
   );
@@ -413,23 +414,26 @@ export default function App() {
     setLayers((l) => [...l.slice(-1), { key, view }]);
     setTimeout(() => setLayers((l) => l.filter((x) => x.key >= key)), 680);
   }, []);
-  const go: Goto = useCallback((view, replace) => {
+  const held = useRef<State>(EMPTY);
+  /** Until the first round is done there is no choice of three. Home is the step they are on. */
+  const lead = useCallback((view: View) => (view.name === "home" && touring(held.current) ? where(held.current) : view), []);
+  const go: Goto = useCallback((to, replace) => {
+    const view = lead(to);
     history[replace ? "replaceState" : "pushState"]({ view }, "");
     show(view);
-  }, [show]);
-  const held = useRef<State>(EMPTY);
-  const change: Change = useCallback((fn) => { const n = fn(latest(held.current)); held.current = n; save(n); setQuiet(!!n.quiet); setState(n); }, []);
+  }, [show, lead]);
+  const change: Change = useCallback((fn) => { const n = finished(fn(latest(held.current))); held.current = n; save(n); setQuiet(!!n.quiet); setState(n); }, []);
 
   useEffect(() => {
     const s = load();
     // Opening the app always starts at home, never in the middle of something. Unfinished work waits there.
-    const first: View = location.hash === "#show" ? { name: "show" } : s.profile ? { name: "home" } : { name: "intro", step: 0 };
     held.current = s; setState(s);
+    const first: View = location.hash === "#show" ? { name: "show" } : s.profile ? lead({ name: "home" }) : { name: "intro", step: 0 };
     setQuiet(!!s.quiet);
     // Keep what Next stored here. Without it, coming back to this entry reloads the whole page.
     history.replaceState({ ...history.state, view: first }, "", location.pathname);
     setLayers([{ key: ++count.current, view: first }]);
-    const back = (e: PopStateEvent) => e.state?.view && show(e.state.view);
+    const back = (e: PopStateEvent) => e.state?.view && show(lead(e.state.view));
     let touched = 0;
     const look = (e: PointerEvent) => {
       touched = Date.now();
@@ -454,15 +458,20 @@ export default function App() {
     addEventListener("pointermove", look, { passive: true });
     addEventListener("pointerdown", look, { passive: true });
     return () => { clearInterval(wander); removeEventListener("popstate", back); removeEventListener("pointermove", look); removeEventListener("pointerdown", look); };
-  }, [show]);
+  }, [show, lead]);
 
   if (!state) return <div className="s" style={colours("green")} />;
+  const step = touring(state) ? stepOf(layers.at(-1)?.view ?? { name: "home" }) : 0;
   return (
     <div ref={box} className="abs" style={{ inset: 0 }}>
-      {layers.map((l, i) => {
+      {step > 0 && <div className="lead">
+        <p><span aria-hidden="true">{["var(--pink)", "var(--blue)", "#3fae8b"].map((c, i) => <i key={c} className={i + 1 === step ? "on" : ""} style={{ background: c, opacity: i < step ? 1 : 0.4 }} />)}</span>{step} of 3</p>
+        {!LOCKED && <button onClick={() => { change(free); go({ name: "home" }); }}>Skip</button>}
+      </div>}
+      <div className={`abs ${step ? "led" : ""}`} style={step ? undefined : { inset: 0 }}>{layers.map((l, i) => {
         const old = i < layers.length - 1;
         return <div key={l.key} inert={old} aria-hidden={old} className={`s ${l.plain ? "walked" : l.key > 1 ? "enter" : ""}`}><Screen view={l.view} state={state} go={go} change={change} /></div>;
-      })}
+      })}</div>
       <div className="tilt" style={colours("green", "milk")} role="status"><p className="fat">Turn your phone upright.</p></div>
     </div>
   );
