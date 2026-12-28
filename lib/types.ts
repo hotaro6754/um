@@ -82,6 +82,10 @@ export type Turn = {
   /** His short answer, when the student asked him something. */
   reply?: string;
   answer?: string; claims?: Claim[];
+  /** This question is one more try at something they had wrong. His reply before it said so. */
+  again?: { said: string; why: string };
+  /** Their answer to that: did they put it right? If not, he told them the right fact next. */
+  righted?: boolean;
   /** How deep that one answer went, checked twice. The level at the end rests on this. */
   depth?: Depth;
 };

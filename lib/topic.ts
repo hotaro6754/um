@@ -51,7 +51,7 @@ export function turnOf(state: State): "um" | "bun" | "professor" {
  * What the examiner may do now. The model writes the question, but this decides the kind,
  * so he cannot sit on one topic, repeat himself, or go easy for the whole viva.
  */
-export function moves(turns: Turn[], map: Topic[], most: number, lost = false): { may: Act[]; note: string; /** The claim his next question has to be about. */ push?: Claim } {
+export function moves(turns: Turn[], map: Topic[], most: number, lost = false, /** Older mistakes he has not spoken about yet. */ open: Claim[] = []): { may: Act[]; note: string; /** The claim his next question has to be about. */ push?: Claim } {
   const last = turns.at(-1);
   if (!last) return { may: ["open"], note: "" };
   const left = most - turns.length, same = turns.filter((t) => t.topic === last.topic).length;
@@ -60,12 +60,14 @@ export function moves(turns: Turn[], map: Topic[], most: number, lost = false): 
   const weak = map.filter((t) => t.depth > 0 && t.depth < 2 && t.name !== last.topic).map((t) => t.name);
   // "Sorry sir, I have not studied that part" is long, and still no answer. A question to him is something else.
   const empty = (last.answer ?? "").trim().split(/\s+/).length < 5 || lost || (last.depth === 0 && last.claims?.length === 0 && !/[?？]/.test(last.answer ?? ""));
-  // A mistake is pushed on wherever in the viva it comes, and once more if they hold on to it. Then he lets it go, and it is on the last page.
-  const before = turns.slice(0, -1).flatMap((t) => t.claims ?? []), open = (c: Claim) => before.filter((b) => (b.ok === "wrong" || b.doubt) && alike(b.said, c.said) >= 0.6).length < 2;
-  const push = last.claims?.find((c) => c.ok === "wrong" && open(c)) ?? last.claims?.find((c) => c.doubt && open(c));
-  if (push) return { may: ["challenge"], push, note: `They said "${push.said}". ${push.ok === "wrong" ? "That is wrong. Do not say so, and do not write the right fact in your question. question and spare must both be about exactly that and let them find it: ask for the reason behind it, or how it fits with something else they said." : "It may not be right, but you are not sure. Push on exactly that, and do not say it is wrong."}` };
-  if (empty && last.act !== "clarify") return { may: ["clarify"], note: `They could not answer "${last.question}", so leave that question and the exact point it asks about. Ask a much easier one about something they did say on this topic, that brings them one small step closer.` };
-  if (empty || same >= 2) {
+  // He told them it was wrong and they had their second try. Now he has said the right fact, so he goes on.
+  const over = !!last.again && !last.righted;
+  // A mistake is told straight away, wherever in the viva it comes, and they get one more try. What nobody is sure about, he only pushes on, twice at most.
+  const before = turns.slice(0, -1).flatMap((t) => t.claims ?? []), told = (c: Claim) => turns.some((t) => t.again && alike(t.again.said, c.said) >= 0.6);
+  const push = over ? undefined : last.claims?.find((c) => c.ok === "wrong" && !told(c)) ?? open.find((c) => !told(c)) ?? last.claims?.find((c) => c.doubt && before.filter((b) => (b.ok === "wrong" || b.doubt) && alike(b.said, c.said) >= 0.6).length < 2);
+  if (push) return { may: ["challenge"], push, note: `They said "${push.said}". ${push.ok === "wrong" ? "That is wrong, and they have just been told so. question and spare both give them one more try at exactly that. Do not write the right fact in them, and do not say again that it was wrong. Let them find it: ask what really happens there, or how it fits with something else they said." : "It may not be right, but you are not sure. Push on exactly that, and do not say it is wrong."}` };
+  if (empty && !over && last.act !== "clarify") return { may: ["clarify"], note: `They could not answer "${last.question}", so leave that question and the exact point it asks about. Ask a much easier one about something they did say on this topic, that brings them one small step closer.` };
+  if (over || empty || same >= 2) {
     if (left === 1 && weak.length) return { may: ["revisit"], note: `Go back to one of these, asked in a new way: ${weak.join(", ")}.` };
     if (fresh.length) return { may: ["advance"], note: `Leave "${last.topic}" now. Move to one of these: ${fresh.join(", ")}.` };
     return { may: ["transfer", "revisit"], note: `Leave "${last.topic}" now.` };

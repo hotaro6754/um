@@ -261,7 +261,7 @@ test("he never tells a mistake of theirs as a fact, not in his question and not 
   const one = async (first: string, spare: string) => { const s = sarvam({ answer: { gist: "Sweat.", claims: [{ said: f, meaning: "Damp air dries sweat faster.", ok: "wrong", why: "It is slower." }], depth: 1, gap: "none", asked: "none" }, second: { checks: [{ n: 1, truth: "It is slower.", student: "wrong" }] }, next: { reply: "", act: "challenge", topic: "Sweat", basis: "said", page: 0, question: first, spare } }, (x) => (/factually wrong/.test(x) ? 0.9 : falls(x)));
     try { return (await next({ ...viva, map: [{ name: "Sweat", depth: 1 }], turns: [{ act: "open", topic: "Sweat", question: "What dries sweat?", basis: "said", answer: `I think ${f} on every day.` }] })).turn.question; } finally { s.stop(); } };
   assert.equal(await one(bad, fine), fine);
-  assert.equal(await one(bad, bad), `You said “${f}”. Why do you think so?`);
+  assert.equal(await one(bad, bad), "Think about it once more. What really happens?");
 });
 test("asking twice about one thing is pushing", () => {
   const t = (topic: string, act: Turn["act"]) => ({ act, topic, question: "?", basis: "said", answer: "Because it does." }) as Turn;
@@ -280,14 +280,55 @@ const cooker: Turn[] = [
   { act: "clarify", topic: "Pressure", question: "Is the water hotter in there?", basis: "said", answer: `${hill}, so food cooks faster there.`, depth: 1, claims: [bad] },
 ];
 const boil = { lang: "en" as const, title: "Pressure cooker", field: "physics", told: "", map: [{ name: "Pressure", depth: 1 as const }], most: 6, pages: [] };
-test("he pushes on a mistake also late in a topic, and names it, but does not sit on it for ever", () => {
+/** One step after an answer about boiling water on a mountain, with what he writes for it and what the checks see. */
+const say = async (turns: Turn[], claims: object[], more: { hint?: string; fact?: string; student?: string }, sure: (x: string, about: string) => number) => {
+  const s = sarvam({ answer: { gist: "They said something.", claims, depth: 1, gap: "none", asked: "none" }, second: { checks: [{ n: 1, truth: "Water boils at a lower temperature on a mountain.", student: more.student ?? "wrong" }] }, next: { hint: more.hint ?? "The air pushes less on the water up there.", fact: more.fact ?? "Water boils at a lower temperature there, because the air pushes less.", reply: "", act: "challenge", topic: "Pressure", basis: "said", page: 0, question: "What is the air like up on a mountain?", spare: "What does thin air do to boiling water?" } }, sure);
+  try { return await next({ ...boil, turns }); } finally { s.stop(); }
+};
+const up = { ...cooker[2], claims: undefined, depth: undefined }, wrongly = { said: hill, meaning: "Water boils at a higher temperature on a mountain.", ok: "wrong", why: "it is lower" };
+const calls = (x: string) => (/the claim factually wrong|about what the student just said|textbook show/.test(x) ? 0.9 : 0.1);
+test("he says it is wrong in the same reply, with their words, a hint and one more try", async () => {
+  const r = await say([cooker[0], up], [wrongly], {}, calls);
+  assert.equal(r.turn.reply, `You said “${hill}”. That’s not right. The air pushes less on the water up there.`);
+  assert.deepEqual(r.turn.again, { said: hill, why: "Water boils at a lower temperature on a mountain." });
+  assert.equal(r.turn.question, "What is the air like up on a mountain?");
+  const away = await say([cooker[0], up], [wrongly], { hint: "Water boils at a lower temperature up there." }, (x) => (/give the right answer away/.test(x) ? 0.9 : calls(x)));
+  assert.equal(away.turn.reply, `You said “${hill}”. That’s not right.`, "a hint that is the answer is left out");
+});
+test("when the checks do not agree he never says that it is wrong", async () => {
+  const r = await say([cooker[0], up], [wrongly], { student: "right" }, calls);
+  assert.equal(r.turn.reply, undefined); assert.equal(r.turn.again, undefined);
+});
+test("still wrong after one more try: the right fact, and on to something else", async () => {
+  const again = { said: hill, why: "it is lower" }, two = (answer: string): Turn[] => [cooker[0], cooker[2], { act: "challenge", topic: "Pressure", question: "What is the air like up there?", basis: "said", again, answer }];
+  const held = await say(two("It is hotter near the sun, so it boils at a higher temperature."), [], { student: "right" }, (x) => (/still claim this/.test(x) ? 0.9 : calls(x)));
+  assert.equal(held.righted, false); assert.equal(held.turn.again, undefined);
+  assert.equal(held.turn.reply, "Still not right. Water boils at a lower temperature there, because the air pushes less.");
+  const lost = await say(two("I don't know that one sir."), [], { student: "right" }, calls);
+  assert.equal(lost.turn.reply, "Water boils at a lower temperature there, because the air pushes less.", "not knowing is not a wrong answer");
+  const unsure = await say(two("I don't know that one sir."), [], { student: "right", fact: "Water boils at a higher temperature there." }, (x) => (/textbook show/.test(x) ? 0.1 : calls(x)));
+  assert.match(unsure.turn.reply!, /check it in your textbook/, "what does not pass the check is not taught");
+});
+test("put right in the second try: he goes on, and the last page says so", async () => {
+  const t: Turn = { act: "challenge", topic: "Pressure", question: "What is the air like up there?", basis: "said", again: { said: hill, why: "it is lower" }, answer: "The air is thin, so no, it boils at a lower temperature." };
+  const r = await say([cooker[0], cooker[2], t], [{ said: "it boils at a lower temperature", meaning: "Water boils at a lower temperature there.", ok: "right", why: "" }], { student: "right" }, (x) => (/that it is the other way/.test(x) ? 0.9 : 0.1));
+  assert.equal(r.righted, true); assert.equal(r.turn.reply, undefined);
+  assert.deepEqual((await over({}, [cooker[0], cooker[2], { ...t, righted: true, depth: 2, claims: [] }])).mended, [hill]);
+  assert.equal((await over({}, [cooker[0], cooker[2], { ...t, righted: false, depth: 1, claims: [] }, { ...cooker[0], answer: "Yes, it boils at a lower temperature." }], () => 0.9)).mended, undefined, "he had told them by then");
+  assert.deepEqual((await over({}, [cooker[0], cooker[2], { ...t, depth: 2, claims: [] }], (x) => (/that it is the other way/.test(x) ? 0.9 : 0.1))).mended, [hill], "also when it was the last question");
+});
+test("he pushes on a mistake also late in a topic, and names it, and gives one more try", () => {
   const m = moves(cooker, boil.map, 6);
   assert.deepEqual(m.may, ["challenge"]);
   assert.equal(m.push?.said, hill);
   assert.ok(m.note.includes(hill));
-  const again = (act: Turn["act"]): Turn => ({ ...cooker[2], act });
-  assert.equal(moves([...cooker, again("challenge")], boil.map, 6).push?.said, hill, "they hold on to it, so once more");
-  assert.equal(moves([...cooker, again("challenge"), again("challenge")], boil.map, 6).push, undefined);
+  const again = (righted: boolean): Turn => ({ ...cooker[2], act: "challenge", again: { said: hill, why: "it is lower" }, righted });
+  const m2 = moves([...cooker, again(false)], boil.map, 6);
+  assert.equal(m2.push, undefined, "they hold on to it, so he tells them and goes on");
+  assert.ok(!m2.may.includes("clarify") && !m2.may.includes("challenge"));
+  const doubt = { ...bad, ok: "unsure" as const, doubt: true as const }, un = { ...cooker[2], claims: [doubt] };
+  assert.equal(moves([...cooker.slice(0, 2), un, un], boil.map, 6).push?.said, hill, "what nobody is sure about, he pushes on twice");
+  assert.equal(moves([...cooker.slice(0, 2), un, un, un], boil.map, 6).push, undefined);
 });
 const step = async (turns: Turn[], drafts: { question: string; spare: string; other?: string[] }, sure: (x: string, about: string) => number, claims: object[] = []) => {
   const s = sarvam({ answer: { gist: "They said something.", claims, depth: 3, gap: "none", asked: "none" }, next: { reply: "", act: "challenge", topic: "Pressure", basis: "said", page: 0, question: drafts.question, spare: drafts.spare }, other: { questions: drafts.other ?? [] } }, sure);
@@ -299,7 +340,7 @@ test("the question after a mistake is about it and does not give the right fact 
   const ask = async (question: string, spare: string) => (await step([cooker[0], cooker[1], { ...cooker[2], claims: undefined }], { question, spare }, sees, [claim])).turn.question;
   assert.equal(await ask("What does the valve on the lid do?", "What is the air like up on a mountain?"), "What is the air like up on a mountain?");
   const own = await ask("What does the valve on the lid do?", "Pressure is lower on a mountain, so why is the boiling point lower?");
-  assert.ok(own.includes(`“${hill}”`) && own.endsWith("?"), own);
+  assert.equal(own, "Think about it once more. What really happens?");
 });
 test("after I don't know he never asks the same thing again in other words", async () => {
   const same = (x: string) => (/same question as question 1/.test(x) ? (/Question 2:[^]*(boil|hotter)/.test(x) ? 0.8 : 0.1) : 0.1);

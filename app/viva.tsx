@@ -49,7 +49,7 @@ function Stand({ t, title, size, before, note, look = "unmoved", ready, back, sa
 }
 
 const BASIS = (q: Turn, doc: boolean, spoke: boolean) => (doc && !spoke && q.act === "open" ? "From your document" : q.basis === "document" ? `From page ${q.page} of your document` : q.basis === "said" ? "From what you said" : doc ? "Beyond your document" : "About the subject");
-type Step = { claims: Claim[]; depth?: Depth; map: Topic[]; turn: Turn } & Partial<{ result: Result }>;
+type Step = { claims: Claim[]; depth?: Depth; righted?: boolean; map: Topic[]; turn: Turn } & Partial<{ result: Result }>;
 
 /** He reads everything first, says what he understood, then asks about it. Every question comes from the last answer. */
 export function Viva({ state, go, change, view }: P & { view: Extract<View, { name: "viva" }> }) {
@@ -108,7 +108,7 @@ export function Viva({ state, go, change, view }: P & { view: Extract<View, { na
     if (!v) { setWords(text); await open(`Told to you, the examiner:\n${text}`, lang, text); return; }
     const r = await think(text);
     thought.current = null;
-    change(patchViva(v.id, (x) => ({ ...x, map: r.map ?? x.map, ...(r.result && { result: r.result }), turns: [...x.turns.slice(0, -1), { ...x.turns.at(-1)!, answer: text, claims: r.claims ?? [], ...(r.depth !== undefined && { depth: r.depth }) }, ...(r.turn ? [r.turn] : [])] })));
+    change(patchViva(v.id, (x) => ({ ...x, map: r.map ?? x.map, ...(r.result && { result: r.result }), turns: [...x.turns.slice(0, -1), { ...x.turns.at(-1)!, answer: text, claims: r.claims ?? [], ...(r.depth !== undefined && { depth: r.depth }), ...(r.righted !== undefined && { righted: r.righted }) }, ...(r.turn ? [r.turn] : [])] })));
     if (r.result) noise(r.result.marks.some((m) => m.level > 1) ? "happy" : "sad", "professor");
   }, [v, lang, open, think, change]), { who: "professor", lang: own, words: listenFor(report), asks: q?.question, ...(q && { ahead: think }) });
   const line = q ? `${q.reply ?? ""} ${q.question}`.trim() : "";
