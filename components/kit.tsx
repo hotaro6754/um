@@ -6,7 +6,7 @@ import type { Chat, LangCode, Part, Session, State, TakeKind, Viva } from "@/lib
 
 export type View =
   | { name: "intro"; step: 0 | 1 | 2 } | { name: "setup" } | { name: "show" } | { name: "home" } | { name: "stories" }
-  | { name: "tell"; id?: string } | { name: "know" | "story"; id: string } | { name: "talk"; id: string; kind: TakeKind; idea?: string }
+  | { name: "tell"; id?: string; /** All of it once more, not only something new. */ again?: true } | { name: "know" | "story"; id: string } | { name: "talk"; id: string; kind: TakeKind; idea?: string }
   | { name: "remember"; /** Only this topic. */ id?: string; /** Before the day has come, as practice. */ now?: boolean }
   | { name: "ears" } | { name: "bun"; id?: string; from?: string }
   | { name: "pick" } | { name: "bring" } | { name: "report"; report: string } | { name: "viva"; id?: string; from?: string; chat?: string; report?: string };

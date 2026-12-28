@@ -4,7 +4,7 @@ import { flushSync } from "react-dom";
 import { Arrow, Back, Bun, Bye, Cast, Cross, Listening, Mic, Pages, PlugFace, Pushing, Sheet, Spitting, Strict, Whispering, Worried, u } from "@/components/faces";
 import { EMPTY, forget, latest, load, post, save, speak, wake } from "@/lib/client";
 import { LANGUAGES, lang, mix, phrases } from "@/lib/languages";
-import { gained, known, saidInEnglish, saidNow, splitEnglish, stuck, takeOf } from "@/lib/logic";
+import { gained, joined, known, once, saidInEnglish, saidNow, splitEnglish, stuck, takeOf } from "@/lib/logic";
 import { chatOf, ideasOut, saidOut, scoreLine, topics, turnOf } from "@/lib/topic";
 import type { LangCode, Line, Point, Session, State, Take, TakeKind, Verdicts, Word } from "@/lib/types";
 import { noise, setQuiet, poke, type Who } from "@/lib/noise";
@@ -104,28 +104,35 @@ function Setup({ state, go, change }: P) {
 }
 
 /* ---------- Talking ---------- */
-/** Say it once, in any order. Um hands back the ideas that were in it. With an id, this adds to what he already has. */
-function Tell({ state, go, change, id }: P & { id?: string }) {
+/** Say it once, in any order. Um hands back the ideas that were in it. With an id, new ideas join the list he already has, and nothing on it is lost. */
+function Tell({ state, go, change, id, again }: P & { id?: string; again?: true }) {
   const code = state.profile!.lang, s = state.sessions.find((x) => x.id === id), now = s?.lang ?? startIn(state.profile!);
   const onTake = useCallback(async (_: Blob, text: string) => {
-    const takes: Take[] = [...(s?.takes ?? []), { kind: "own", text, at: Date.now(), verdicts: {} }], tongue = spoken(text, code, now);
-    const r = await post<{ title: string; field: string; ask: string; points: Point[] }>("/api/points", { text: takes.filter((t) => t.kind === "own").map((t) => t.text).join("\n").slice(-9000), lang: tongue });
+    const take: Take = { kind: "own", text, at: Date.now(), verdicts: {} }, tongue = spoken(text, code, now);
+    const r = await post<{ title: string; field?: string; ask?: string; points: Point[]; mixed?: true }>("/api/points", { text: text.slice(-9000), lang: tongue, home: code, ...(s?.points.length && { had: s.points }) });
+    if (s) {
+      const points = joined(s.points, r.points), lang = s.lang === "en" ? tongue : s.lang;
+      const next: Session = { ...s, lang, points, ask: r.ask || undefined, takes: [...s.takes, take], ...(r.mixed && { mixed: true as const }) };
+      // What they had already said in English stays said, also when they mix the next time.
+      if (once(s) && !once(next)) next.takes = [...s.takes, { kind: "english", text: s.takes.map((t) => t.text).join("\n"), at: Date.now(), verdicts: Object.fromEntries(s.points.map((p) => [p.id, "said" as const])) }, take];
+      change((st) => spokeIn(tongue)({ ...st, sessions: [next, ...st.sessions.filter((x) => x.id !== next.id)] }));
+      go({ name: "know", id: next.id }, true);
+      return;
+    }
     if (!r.points.length) throw new Error("I heard you, but found no idea in it yet. Pick one thing and tell me how it works.");
     const next: Session = {
-      ...(s ?? { id: newId(), createdAt: Date.now(), topic: "talk", lines: {} }), lang: tongue, title: s?.title ?? (r.title || "My topic"), field: r.field, ask: r.ask,
-      question: s?.question ?? `Tell me about ${r.title || "your topic"}.`, points: r.points,
-      // New ideas make an old English practice out of date, so it starts again.
-      takes: takes.filter((t) => t.kind === "own"), ...(s && { lines: {}, recalls: [] }),
+      id: newId(), createdAt: Date.now(), topic: "talk", lines: {}, lang: tongue, title: r.title || "My topic", field: r.field, ask: r.ask,
+      question: `Tell me about ${r.title || "your topic"}.`, points: r.points, takes: [take], ...(r.mixed && { mixed: true as const }),
     };
     change((st) => spokeIn(tongue)({ ...st, sessions: [next, ...st.sessions.filter((x) => x.id !== next.id)] }));
     go({ name: "know", id: next.id }, true);
   }, [change, code, now, go, s]);
-  return <TalkScreen title={s?.ask || "What’s on your mind?"} hint={s ? "Only the new part. I have the rest." : `Any subject. ${mix(code)} is fine. Go in any order. Soon you’ll teach it to Bun.`} line={s?.ask || phrases(now).tell} voice={{ lang: now }} hears={code} onTake={onTake} back={() => go(s ? { name: "know", id: s.id } : { name: "home" }, true)} />;
+  return <TalkScreen title={again ? "Tell me all of it again." : s?.ask || "What’s on your mind?"} hint={again ? "Your list stays. Anything new joins it." : s ? "Only the new part. I have the rest." : `Any subject. ${mix(code)} is fine. Go in any order. Soon you’ll teach it to Bun.`} line={again ? "Tell me all of it again. Your list stays." : s?.ask || phrases(now).tell} voice={{ lang: again ? "en" : now }} hears={code} onTake={onTake} back={() => go(s ? { name: "know", id: s.id } : { name: "home" }, true)} />;
 }
 
-/** The ideas come out of Um's mouth one by one. Next they say the same thing once more, only in English. Someone who speaks English tells it again with the list out of sight. */
+/** The ideas come out of Um's mouth one by one. Next they say the same thing once more, only in English. Someone who told it in English is done here, and goes on to Bun. */
 function Know({ s, state, go, change }: P & { s: Session }) {
-  const n = s.points.length, [count] = useState(n), chat = chatOf(state, s), mixed = s.lang !== "en", tried = !!takeOf(s, "english");
+  const n = s.points.length, [count] = useState(n), chat = chatOf(state, s), single = once(s), tried = !!takeOf(s, "english");
   const bun: View = chat ? { name: "bun", id: chat.id } : { name: "bun", from: s.id };
   useEffect(() => { const ids = Array.from({ length: count }, (_, i) => setTimeout(() => noise("pop"), 480 + i * 340)); return () => ids.forEach(clearTimeout); }, [count]);
   return (
@@ -136,19 +143,20 @@ function Know({ s, state, go, change }: P & { s: Session }) {
           <h1 style={{ fontSize: u(28), letterSpacing: "-.045em", paddingBottom: 6 }}>{n === 1 ? "idea" : "ideas"} came out of your head.</h1>
           <Cast body="peek" face={<Spitting />} className="gulp" scale={0.68} style={{ right: 0, bottom: 0, pointerEvents: "none", "--n": count } as CSSProperties} />
         </div>
-        <p style={{ borderTop: "2px solid", padding: "14px 0 8px" }}>{s.title}. Throw out anything I misheard.</p>
+        <p style={{ borderTop: "2px solid", padding: "14px 0 8px" }}>{s.title}. Throw out anything I misheard.{!single && !tried && " Then say it once more, only in English. That way I find the words you’re missing."}</p>
         {s.points.map((p, i) => (
           <div key={p.id} className="row spit" style={{ padding: "6px 0", "--i": i } as CSSProperties}>
             <span style={{ fontSize: 20, letterSpacing: "-.025em", lineHeight: 1.14 }}><Own>{p.own || p.en}</Own></span>
             {n > 1 && <button className="round" aria-label={`I didn’t say: ${p.own || p.en}`} onClick={() => { noise("tap"); change(patch(s.id, (x) => ({ ...x, points: x.points.filter((y) => y.id !== p.id) }))); }}><Cross /></button>}
           </div>))}
         <button className="row in" onClick={() => go({ name: "tell", id: s.id })} style={{ borderTop: 0, marginTop: 14, background: "#ffffff59", borderRadius: 26, padding: "14px 20px" }}><span><span style={{ fontWeight: 650 }}>Add more, if you want</span>{s.ask && <><br /><Own>{s.ask}</Own></>}</span><Mic /></button>
-        <button className="row" style={{ borderTop: 0 }} onClick={() => go(bun)}><b>{chat ? "Back to Bun" : "Explain it to Bun"}</b><Arrow /></button>
+        {!single && <button className="row" style={{ borderTop: 0 }} onClick={() => go(bun)}><b>{chat ? "Back to Bun" : "Explain it to Bun"}</b><Arrow /></button>}
         <button className="row" onClick={() => go({ name: "viva", from: s.id, chat: chat?.id })}><b>Face the examiner</b><Arrow /></button>
+        {single && <button className="link" onClick={() => go({ name: "tell", id: s.id, again: true })} style={{ marginTop: 10 }}>Try again</button>}
       </div>
       <div className="veil" />
       <div className="top"><button className="round" aria-label="Home" onClick={() => go({ name: "home" })} style={{ background: "var(--blue)" }}><Back /></button></div>
-      <Go onClick={() => go(tried ? { name: "story", id: s.id } : { name: "talk", id: s.id, kind: "english" })}>{tried ? "See your ums" : mixed ? "Now only in English" : "Now without the list"}</Go>
+      <Go onClick={() => go(single ? bun : tried ? { name: "story", id: s.id } : { name: "talk", id: s.id, kind: "english" })}>{single ? (chat ? "Back to Bun" : "Explain it to Bun") : tried ? "See your ums" : "Now only in English"}</Go>
     </main>
   );
 }
@@ -171,6 +179,11 @@ function Talk({ s, state, kind, idea, go, change }: P & { s: Session; kind: Take
     // The first try is kept even when they start again, so nothing they already said is lost.
     const take: Take = { kind: slip ? "retry" : kind, text: without(english, words.map((w) => w.own)), at: Date.now(), verdicts, ...(all.length && { slipped: all }) };
     change(patch(s.id, (x) => ({ ...x, takes: [...x.takes, take] })));
+    // Something new that only came out this time joins the list too. It comes a moment later, and nobody waits for it.
+    if (kind === "english" && english.split(/\s+/).length > 5) void post<{ points: Point[] }>("/api/points", { text: take.text, lang: "en", had: s.points }).then(({ points }) => points.length && change(patch(s.id, (x) => {
+      const all = joined(x.points, points), new1 = all.slice(x.points.length).map((p) => p.id);
+      return { ...x, points: all, takes: x.takes.map((t) => (t.at === take.at ? { ...t, verdicts: { ...t.verdicts, ...Object.fromEntries(new1.map((id) => [id, "said" as const])) } } : t)) };
+    })), () => {});
     if (first && all.length) { setSlip([...(help?.words ?? []), ...words].slice(0, 4)); return; } // Even with no words to give, they still get to start again.
     go({ name: "story", id: s.id }, true);
   }, [s, home, kind, slip, change, go]);
@@ -181,7 +194,6 @@ function Talk({ s, state, kind, idea, go, change }: P & { s: Session; kind: Take
     const l = s.lines[cur.id];
     return <TalkScreen {...talk} title={l?.en ?? "Say it in English"} hint="Say this one idea. Your own way is fine." note={l?.words?.length ? <Swaps list={l.words} /> : undefined} line="Your turn." />;
   }
-  if (s.lang === "en") return <TalkScreen {...talk} title="The same ideas. Now without the list." hint="Tell it like the examiner is here. Where you get stuck, I’ll give you the words after." line="Now tell me all of it again, without the list." />;
   return <TalkScreen {...talk} title="The same ideas. Now only in English." hint="Broken English is fine. Where you get stuck, I’ll give you the words after." line="Now tell me the same thing, only in English." />;
 }
 
@@ -267,7 +279,7 @@ function HomeScreen({ state, go }: P) {
   const old = waiting(state).length, spoken = saidOut(state), n = old || spoken || ideasOut(state), big = n ? String(n) : "Hi", digits = big.length, x = digits === 1 ? 160 : digits === 2 ? 220 : 262, turn = turnOf(state);
   const last = topics(state)[0], chat = last && state.chats.find((c) => c.id === last.chat);
   // They always ask what you want to talk about. Picking for you would be rude.
-  const says = { um: state.profile!.lang === "en" ? "Messy, any subject" : "First mixed, then English", bun: chat?.review ? `He got it: ${chat.title}` : "He knows nothing yet", exam: "He reads everything first" };
+  const says = { um: "Messy, any subject", bun: chat?.review ? `He got it: ${chat.title}` : "He knows nothing yet", exam: "He reads everything first" };
   return (
     <main className="s" style={colours("paper")}>
       <h1 className="sr">{old ? `${old} ${old === 1 ? "um" : "ums"} came back.` : `${n || "No"} ideas ${spoken ? "said in English" : "out of your head"}.`} Who do you want to talk to?</h1>
@@ -360,7 +372,7 @@ function Screen({ view, ...p }: P & { view: View }) {
   const report = view.name === "report" && p.state.reports.find((r) => r.id === view.report);
   if (report) return <ReportScreen {...p} report={report} />;
   if (view.name === "remember") return <Remember key={view.id} {...p} id={view.id} now={view.now} />;
-  if (view.name === "tell") return <Tell {...p} id={view.id} />;
+  if (view.name === "tell") return <Tell {...p} id={view.id} again={view.again} />;
   if (s) {
     if (view.name === "know") return <Know {...p} s={s} />;
     if (view.name === "talk") return <Talk {...p} s={s} kind={view.kind} idea={view.idea} />;

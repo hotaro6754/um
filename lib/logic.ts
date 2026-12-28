@@ -1,4 +1,4 @@
-import type { Session, Take, Verdict, Word } from "./types.ts";
+import type { Point, Session, Take, Verdict, Word } from "./types.ts";
 
 export const SAID = 0.7;
 export const MISSING = 0.3;
@@ -39,8 +39,21 @@ export function theirWords(list: Word[], from: string): Word[] {
 
 const ENGLISH_KINDS = new Set(["english", "retry", "professor", "retest"]); // "professor" is only in things saved before the viva
 
+/**
+ * Told in English from the start, so nothing has to be said a second time. One slipped word of their own language still counts as mixed.
+ * Stories from before this, that had their English round already, keep it.
+ */
+export const once = (s: Session): boolean => s.lang === "en" && !s.mixed && !s.takes.some((t) => ENGLISH_KINDS.has(t.kind) || /[\u0900-\u0D7F]/.test(t.text));
+
+/** One list for a story, however often it is told: what was there stays as it is, and only new ideas join it. */
+export function joined(had: Point[], more: Point[]): Point[] {
+  const top = Math.max(0, ...had.map((p) => Number(p.id.slice(1)) || 0)), same = (a: string, b: string) => a.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "") === b.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  return [...had, ...more.filter((m) => !had.some((h) => same(h.en, m.en))).map((m, i) => ({ ...m, id: `p${top + i + 1}` }))].slice(0, 16);
+}
+
 /** Point ids said in English in any take so far. */
 export function saidInEnglish(s: Session): Set<string> {
+  if (once(s)) return new Set(s.points.map((p) => p.id));
   const out = new Set<string>();
   for (const t of s.takes)
     if (ENGLISH_KINDS.has(t.kind)) for (const [id, v] of Object.entries(t.verdicts)) if (v === "said") out.add(id);

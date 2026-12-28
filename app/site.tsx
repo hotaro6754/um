@@ -315,7 +315,7 @@ export default function Site() {
               <div className="but"><h2>But one word will not come out in English.</h2><Sentence /></div>
               <div className="sayit">
                 <div className="fat verb" aria-hidden="true">Say it</div>
-                <div className="words"><div className="chest"><h2>Say it to Um.</h2><p>First mixed, any way it comes. Then only in English. Where you got stuck, he gives you the words.</p></div></div>
+                <div className="words"><div className="chest"><h2>Say it to Um.</h2><p>Any way it comes. If you mixed, once more only in English. Where you got stuck, he gives you the words.</p></div></div>
               </div>
             </div>
 

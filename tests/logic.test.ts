@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { gained, known, saidNow, splitEnglish, stuck, theirWords, verdictOf } from "../lib/logic.ts";
+import { gained, joined, known, once, saidNow, splitEnglish, stuck, theirWords, verdictOf } from "../lib/logic.ts";
 import type { Session, Take } from "../lib/types.ts";
 
 const day = 86_400_000, now = new Date(2026, 11, 28, 12).getTime();
@@ -39,4 +39,18 @@ test("a slipped word still counts when speech to text spelled it a little wrong"
   assert.deepEqual(own([{ own: "గుర్తుంచకుంటై", en: "remember" }]), ["గుర్తుంచకుంటై"]);
   assert.deepEqual(own([{ own: "పోరాడుతుంది", en: "fights" }, { own: "శత్రువు", en: "enemy" }]), []);
   assert.deepEqual(own([{ own: "గుర్తుంచుకుంటాయి", en: "గుర్తు" }, { own: "memory", en: "memory" }]), []);
+});
+test("told in English once is told, and one slipped word still counts as mixed", () => {
+  const s: Session = { ...story([{ ...take("own", ""), text: "Plants make food from light." }]), lang: "en" };
+  assert.equal(once(s), true);
+  assert.deepEqual([[...saidNow(s)], stuck(s)], [["p1", "p2", "p3"], []]);
+  assert.equal(once({ ...s, lang: "te" }), false);
+  assert.equal(once({ ...s, mixed: true }), false, "veganga, in English letters");
+  assert.equal(once({ ...s, takes: [{ ...s.takes[0], text: "Plants make ఆహారం from light." }] }), false);
+  assert.equal(once({ ...s, takes: [...s.takes, take("english", "ynn")] }), false, "an old story keeps the round it had");
+});
+test("telling it again adds what is new, and never changes or repeats what was there", () => {
+  const p = (id: string, en: string) => ({ id, own: "", en }), had = [p("p1", "Plants make food."), p("p3", "Roots drink water.")];
+  assert.deepEqual(joined(had, [p("p1", "plants make food"), p("p2", "Leaves let water out.")]), [...had, p("p4", "Leaves let water out.")]);
+  assert.deepEqual(joined(had, []), had);
 });

@@ -20,8 +20,16 @@ export async function fits(points: Point[], lines: Record<string, Line>): Promis
   }));
 }
 
+/** Which of these ideas are not on their list yet? The model is told to leave the old ones out, and still brings some back in other words. */
+export async function news(had: Point[], list: Point[]): Promise<Point[]> {
+  if (!list.length) return [];
+  const p = await judge(`Ideas that are on the list already:\n${had.map((x) => `- ${x.en}`).join("\n")}`, Object.fromEntries(list.map((x) => [x.id, `Is this on the list already, in the same or in other words: ${x.en}`])));
+  return list.filter((x) => p[x.id] < 0.5);
+}
+
 /** Keeps only ideas the student really said, and a question that does not rest on something untrue. */
 export async function ideas(said: string, list: Point[], ask: string): Promise<{ points: Point[]; ask: string }> {
+  if (!list.length) return { points: [], ask: "" };
   const p = await judge(`Student's spoken answer: ${said}`, {
     ...Object.fromEntries(list.flatMap((x) => [
       [x.id, `Does the student's answer state this idea, in any language or grammar: ${x.en}?`],

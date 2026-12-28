@@ -123,6 +123,8 @@ export type Session = {
   takes: Take[];
   lines: Record<string, Line>;
   recalls?: Recall[];
+  /** Told in English, but with a word of their own language in it, written in English letters. */
+  mixed?: true;
 };
 
 /** One time Um asked for an old um again, with no help. An empty text means they asked for the words instead. */

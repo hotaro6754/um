@@ -59,10 +59,12 @@ export const text = (x: unknown, max: number, what = "text"): string => {
   return x.trim();
 };
 
+/** One telling gives at most 8 ideas. A story that is told again can hold more. */
+export const MOST_POINTS = 16;
 export const pointList = (x: unknown): Point[] => {
-  if (!Array.isArray(x) || !x.length || x.length > 8) throw new BadInput("Missing points.");
+  if (!Array.isArray(x) || !x.length || x.length > MOST_POINTS) throw new BadInput("Missing points.");
   return x.map((p, i) => ({
-    id: /^p\d$/.test(p?.id) ? p.id : `p${i + 1}`,
+    id: /^p\d{1,2}$/.test(p?.id) ? p.id : `p${i + 1}`,
     own: typeof p?.own === "string" ? p.own.slice(0, 200) : "",
     en: text(p?.en, 240, "point"),
   }));

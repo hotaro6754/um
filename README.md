@@ -41,7 +41,7 @@ So Um has one rule: **it never answers for you before you have tried.** You alwa
 <td width="33%" valign="top"><img src="docs/defend.webp" width="100%" alt="Recording: the examiner asks what memory cells keep, if they do not hold the virus itself, and the student answers."></td>
 </tr>
 <tr>
-<td valign="top"><h3>Um</h3><b>Say it.</b> First mixed, any way it comes. Then the same thing only in English. If your language slips in, he shows the English for those words and you start again, once. An Um sits on every idea that got stuck. He gives you the line, you practise it, and he jumps off.</td>
+<td valign="top"><h3>Um</h3><b>Say it.</b> Any way it comes, mixed or in English. If it was all in English, once is enough. If you mixed, you say the same thing once more only in English, so he can find the words you are missing. Both go on one list, and a new idea joins it. If your language slips in, he shows the English for those words and you start again, once. An Um sits on every idea that got stuck. He gives you the line, you practise it, and he jumps off.</td>
 <td valign="top"><h3>Bun</h3><b>Explain it.</b> Um tells him what you said, so you never explain twice. Bun checks every point. If one is not true he stops you, says what is true and why, and holds on to it if you argue. If you don't know the answer to his question, he gives it to you. He marks each part clear, thin, lost or not right, and asks about the gaps. He keeps a list of what you said at the start and ticks off what he has asked about, so he moves on to the next gap and does not circle around one. What is clear stays clear. Then he tells it back, and shows what got cleared up, what still isn't right, which points to add, and a better order to tell it in.</td>
 <td valign="top"><h3>The examiner</h3><b>Defend it.</b> He reads everything Um and Bun heard, or your PDF, or photos of your notes. He says what he understood before he asks, and starts where Bun was still lost. One short question at a time, from your last answer. If something is wrong he says so, gives you one hint and one more try. Ask him something and he answers.</td>
 </tr>
@@ -161,8 +161,8 @@ A wrapper sends your words to a model and shows you its reply. Here the models n
 | With 40 beginners in programming, an AI learner that asked questions got them to explain and build on ideas more, effect size 0.71 for how much of the talk did that. It did not test whether they learned more. [Jin and others, CHI 2024](https://arxiv.org/abs/2309.14534) | Bun knows **only** what you told him. At the end he shows what worked and a better order, since questions alone were not enough |
 | Being tested helps on new questions too, d = 0.40 over 122 experiments. The gain shrinks a lot without the right conditions. [Pan and Rickard, 2018](https://sc-pan.github.io/pdf/PR_2018.pdf) | You say it from memory, come back to it later with no help, and face questions you did not prepare |
 | 116 Japanese learners of English practised speaking in four sessions, one day or one week apart. Both groups had similar gains 7 and 28 days later. [Kakitani and Kormos, 2024](https://doi.org/10.1017/S0272263124000251) | What got stuck comes back **on another day**, and a daily gap is enough |
-| 72 university students planned a talk together, then gave it alone in English. Those who planned in mixed languages had more ideas. Those who planned in English paused less mid-sentence. [Luo and Sun, 2025](https://doi.org/10.1177/13621688241307029) | First mixed, to get the ideas out. **Then only English**, to get it flowing |
-| 32 learners of English gave the same talk six times. Their speed improved most over the first three, and some things kept improving after that. [Lambert, Kormos and Minn, 2017](https://doi.org/10.1017/S0272263116000085) | Um asks for the whole thing **three times at most**: mixed, in English, and once more only if you mixed. After that you practise single ideas |
+| 72 university students planned a talk together, then gave it alone in English. Those who planned in mixed languages had more ideas. Those who planned in English paused less mid-sentence. [Luo and Sun, 2025](https://doi.org/10.1177/13621688241307029) | First mixed, to get the ideas out. **Then only English**, to get it flowing. If you already tell it in English, you tell it once |
+| 32 learners of English gave the same talk six times. Their speed improved most over the first three, and some things kept improving after that. [Lambert, Kormos and Minn, 2017](https://doi.org/10.1017/S0272263116000085) | Um asks for the whole thing **three times at most**: mixed, in English, and once more only if you mixed again. A story told in English is asked for once. After that you practise single ideas |
 | Second-language speakers pause more, and longer, in the middle of a thought. [Huensch, 2023](https://doi.org/10.1017/S0272263123000323) | It waits for you. A pause halfway through a sentence is not the end of your turn |
 | In a small study of 23 students in four low-fee schools in Delhi, 78% felt anxious speaking English, and named fear of mistakes. That is one group, not all of India. [Shashidhara and others, 2026](https://arxiv.org/abs/2601.19304) | No score out of 100. **Nothing here grades your accent, grammar or confidence.** Only: did the idea arrive? |
 
@@ -219,7 +219,7 @@ npm run build && npm start     # http://localhost:3000
 The microphone needs `localhost` or `https`. The front page is at `/` and the app is at `/talk`. On a laptop the app is drawn inside a phone.
 
 ```bash
-npm test                       # 181 tests, no key needed
+npm test                       # 183 tests, no key needed
 npm run typecheck
 ```
 
