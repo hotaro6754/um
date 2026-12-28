@@ -41,8 +41,15 @@ export const withSlips = (parts: Part[], slips: Slip[]): Part[] => parts.map((p)
   return s ? { ...p, how: "wrong", why: s.fact } : done ? { idea: done.name || p.idea, how: "clear", why: done.fact } : p;
 });
 
+/** One fact can put two parts right, and then both have its name. They are shown and counted once. */
+export const distinct = (parts: Part[]) => parts.filter((p, i) => !parts.slice(0, i).some((x) => x.idea === p.idea));
+
 /** Is this idea only the mistake he already spoke about? It is settled, so asking about it again would treat it as true. */
 export const settled = (idea: string, slips: Slip[]) => slips.some((s) => (s.told > 0 || s.fixed) && (alike(idea, s.said) >= 0.6 || alike(idea, s.wrong) >= 0.6));
+
+/** "the light bends" becomes "The light bends." mRNA and pH stay as they are. */
+export const capital = (x: string) => x.trim().replace(/^[a-z](?=[a-z]*(?:[\s,.’'?!-]|$))/, (l) => l.toUpperCase());
+export const sentence = (x: string) => capital(x).replace(/([\p{L}\p{M}\p{N}"”’)])$/u, "$1.");
 
 /** The model sometimes leaves the mark off a question, most often in Malayalam. A line that ends like a statement stays one. */
 export const marked = (ask: string) => /[\p{L}\p{M}\p{N}"”’)]$/u.test(ask.trim()) ? `${ask.trim()}?` : ask.trim();

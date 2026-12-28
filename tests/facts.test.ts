@@ -114,3 +114,21 @@ test("one mistake in two sentences is on the list once", async () => {
   const twice = [claim, { ...claim, said: "far from the Sun it gets cold" }], s = sarvam({ facts: { ...facts, claims: twice }, right: { fixes: [put.fixes[0], { ...put.fixes[0], n: 2 }] }, second: { checks: [1, 2].map((n) => ({ n, truth: "Winter comes from the tilt.", student: "wrong" })) } }, both);
   try { assert.equal((await check({ ...far, turns: [{ who: "you", text: "It is winter when the Earth is far from the Sun. So far from the Sun it gets cold." }] })).slips.length, 1); } finally { s.stop(); }
 });
+test("all the mistakes in one telling are kept, not only the first three", async () => {
+  const said = ["Alpha rays come from the moon", "Bread grows on tall trees", "Copper is a kind of wood", "Dogs lay eggs in spring"], claims = said.map((x) => ({ said: x, meaning: `${x}.`, truth: "It is not so.", ok: "wrong" }));
+  const s = sarvam({ facts: { ...facts, claims }, right: { fixes: said.map((x, i) => ({ ...put.fixes[0], n: i + 1, fact: `The truth about number ${i + 1}.`, name: `Truth ${i + 1}` })) }, second: { checks: said.map((_, i) => ({ n: i + 1, truth: "It is not so at all.", student: "wrong" })) } }, both);
+  try { assert.deepEqual((await check({ ...far, turns: [{ who: "you", text: said.join(". ") + "." }] })).slips.map((x) => x.said), said); } finally { s.stop(); }
+});
+test("a correction is not said twice in the same words", async () => {
+  const line = "It is not the distance. It is the tilt.", turns = [far.turns[0], { who: "bun" as const, text: `${line} Why does the tilt make it cold?` }, { who: "you" as const, text: "No, it is winter when the Earth is far from the Sun." }], slip: Slip = { said: claim.said, wrong: claim.meaning, fact: put.fixes[0].fact, told: 1 };
+  const run = async (fix: object) => { const s = sarvam({ facts, right: { fixes: [{ ...put.fixes[0], ...fix }] }, second: says("wrong") }, (x) => (/still claim this/.test(x) ? 0.9 : both(x))); try { return await check({ ...far, turns, slips: [slip] }); } finally { s.stop(); } };
+  assert.equal((await run({ line: "In January the Earth is closest to the Sun, and Delhi is still cold." })).kind, "fix");
+  assert.equal((await run({ line: "It is not the distance. It is the tilt.", fact: "It is the tilt, not the distance." })).kind, undefined);
+});
+test("a part that looked false is checked at the next turn, in the student's own words", async () => {
+  const turns = [{ who: "you" as const, text: "Stones fall. The force of your hand stays in the ball." }, { who: "bun" as const, text: "Why do stones fall?" }, { who: "you" as const, text: "Because gravity pulls them down." }], ball = "Hand force stays in ball";
+  const s = sarvam({ facts: { ...facts, claims: [] }, right: put, second: says("wrong") }, (x) => (/^Is "The force of your hand stays in the ball\."/.test(x) ? 0.9 : both(x)));
+  try { const r = await check({ ...far, turns, doubts: [ball] }); assert.equal(r.kind, "fix"); assert.equal(r.slips[0].said, "The force of your hand stays in the ball."); } finally { s.stop(); }
+  const t = sarvam({ facts: { ...facts, claims: [] }, right: put, second: says("wrong") }, (x) => (/take this back later/.test(x) ? 0.9 : both(x)));
+  try { assert.equal((await check({ ...far, turns, doubts: [ball] })).kind, undefined, "they took it back themselves"); } finally { t.stop(); }
+});

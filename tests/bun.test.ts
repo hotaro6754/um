@@ -146,3 +146,38 @@ test("a mistake they took back leaves the list, also one Bun never spoke about, 
   const late = await go([had[0]], [{ ...carbon, idea: undefined }], [had[0], lost("They never use carbon dioxide")]);
   assert.deepEqual(late.parts.map((p) => [p.idea, p.how]), [["Sunlight makes sugar", "clear"], ["Carbon dioxide becomes sugar", "clear"]]);
 });
+
+/* Someone who is wrong, sure of it, and argues. */
+const heavy: Slip = { said: "Heavy things fall faster than light things", wrong: "Heavy things fall faster than light things.", fact: "Without air, all things fall at the same speed.", name: "Same speed without air", told: 1, idea: "Gravity pulls heavy things more" };
+const argue = [{ who: "you" as const, text: "Heavy things fall faster than light things, because gravity pulls them more. The force of your hand stays in the ball." }, { who: "bun" as const, text: "Without air, all things fall at the same speed. Why does a feather fall slower than a stone in air?" }, { who: "you" as const, text: "No. The feather is slower because it is light. Weight decides the speed." }];
+const falls = (more: object = {}) => ({ title: "Falling", main: "Why things fall the way they fall.", got: "weight decides the speed", parts: [{ idea: "Heavy things fall faster", how: "clear", why: "You gave a reason" }, { idea: "Gravity pulls heavy things more", how: "clear", why: "" }, { idea: "Hand force stays in ball", how: "clear", why: "You gave an example" }], gap: q("Hand force stays in ball", "How does the stored force run out at the top?"), follow: q("x", "How does air slow a feather down?"), other: q("x", "Why do astronauts float on the moon?"), ...more });
+const known = (x: string) => (/only another way to say this wrong belief/.test(x) ? (/^Is "Heavy things fall faster"/i.test(x) ? 0.9 : 0.05) : /factually wrong as a school textbook/.test(x) ? (/force stays/i.test(x) ? 0.9 : 0.05) : /take for granted|false belief inside/.test(x) ? (/stored force|astronauts float/.test(x) ? 0.95 : 0.1) : /explain how or why|Would the answer/.test(x) ? 0.9 : 0.05);
+const argued = async (facts: Checked, more = {}, turns = argue, left = ["Hand force stays in ball"], agree = "wrong") => { const s = sarvam({ bun: falls(more), more: { questions: [] }, second: { checks: [{ n: 1, truth: "A force is not stored.", student: agree }] } }, known); try { return await listen({ lang: "en", title: "Falling", turns, not: [], most: 4, left, had: [], slips: facts.slips, facts: Promise.resolve(facts) }); } finally { s.stop(); } };
+
+test("arguing does not make a wrong idea clear, and a false part he has not checked yet is not clear either", async () => {
+  const r = await argued({ slips: [heavy], note: "Drop a stone and a coin. They land together.", kind: "fix", ask: "How does air slow a feather down?" });
+  assert.deepEqual(r.parts.map((p) => p.how), ["wrong", "wrong", "thin"]);
+  assert.deepEqual(r.parts.map((p) => !!p.off), [false, false, true]);
+  // The outside model says that it is true after all, so nothing is held against them.
+  assert.equal((await argued({ slips: [], note: "", ask: "" }, {}, argue, [], "right")).parts[2].how, "clear");
+});
+test("a correction never comes with a question he already asked, and no question rests on something false", async () => {
+  const again = await argued({ slips: [heavy], note: "Drop a stone and a coin. They land together.", kind: "fix", ask: "Why does a feather fall slower than a stone in air?" });
+  assert.equal(again.ask, "How does air slow a feather down?");
+  assert.equal("kind" in again && again.kind, "fix");
+  assert.equal((await argued({ slips: [], note: "", ask: "" })).ask, "How does air slow a feather down?");
+});
+test("what they made clear at the start is not asked about again, and he stops sooner", async () => {
+  const clear = teaParts.map((x) => ({ ...x, how: "clear" as const })), draft = { ...stuck, parts: clear, gap: q("Drying the leaves", "How does drying keep tea fresh?"), follow: q("x", "What would happen to wet leaves in a box?"), other: q("Packing the tea", "Why is tea packed so tight?") };
+  const s = sarvam({ bun: draft }, (x) => (/explain how or why|Would the answer/.test(x) ? 0.9 : /already give the answer/.test(x) ? (/wet leaves/.test(x) ? 0.05 : 0.9) : 0.05));
+  const go = (n: number) => listen({ lang: "en", title: "Tea", turns: [{ who: "you", text: "Leaves are rolled, dried and packed, so they keep. Hot air takes the water out." }, ...["What does the hot air do?", "What if nobody rolls the leaf?"].slice(0, n).flatMap((x) => [{ who: "bun" as const, text: x }, { who: "you" as const, text: "It takes the water out, so nothing grows in it." }])], not: [], most: 4, left: ["Drying the leaves", "Packing the tea"], had: [], slips: [], facts: none() });
+  try { const one = await go(0); assert.equal(one.ask, "What would happen to wet leaves in a box?"); assert.deepEqual(one.left, []); assert.equal((await go(2)).ask, ""); } finally { s.stop(); }
+});
+test("his lines start with a capital letter and end like a sentence", async () => {
+  const r = await argued({ slips: [], note: "", ask: "" }, { follow: q("x", "how does air slow a feather down?"), parts: [{ idea: "air slows things", how: "thin", why: "you only named it" }] });
+  assert.deepEqual([r.got || "Weight decides the speed.", r.ask, r.parts[0].idea, r.parts[0].why], ["Weight decides the speed.", "How does air slow a feather down?", "Air slows things", "You only named it"]);
+});
+test("he does not ask about an idea he doubts, as if it were true", async () => {
+  const r = await argued({ slips: [], note: "", ask: "" }, { gap: q("Hand force stays in ball", "How long does the force of the hand stay in the ball?"), other: q("Hand force stays in ball", "Where does the force stay when the ball falls?") });
+  assert.equal(r.ask, "How does air slow a feather down?");
+});

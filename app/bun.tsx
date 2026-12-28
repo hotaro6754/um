@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Arrow, Back, Bun, Check, Cross, Mic, Play, Sound, u, type Mood } from "@/components/faces";
 import { Block, Dots, Go, HOW, Heard, Own, Quote, Said, Steps, colours, fit, newId, patchChat, spokeIn, type P, type View } from "@/components/kit";
 import { heardByUm as everything } from "@/lib/topic";
-import { clearedUp, gotWrong, ownPart } from "@/lib/ground";
+import { clearedUp, distinct, gotWrong, ownPart } from "@/lib/ground";
 import { hush, keepAudio, post, prepare, replay, speak } from "@/lib/client";
 import { phrases } from "@/lib/languages";
 import { isQuiet, noise } from "@/lib/noise";
@@ -33,7 +33,7 @@ export function Ears({ state, go }: P) {
 
 const NOTE = { background: "#fff", borderRadius: 22, padding: "11px 16px 13px", fontSize: 16.5, lineHeight: 1.25 };
 type Reply = { title: string; parts: Part[]; slips?: Slip[]; kind?: "fix" | "add"; got: string; ask: string; tip?: string; word?: string; left?: string[]; lines?: string[] };
-const score = (parts: Part[]): Score => ({ clear: parts.filter((p) => p.how === "clear").length, of: parts.length });
+const score = (parts: Part[]): Score => ({ clear: distinct(parts).filter((p) => p.how === "clear").length, of: distinct(parts).length });
 
 export function Explain({ state, go, change, view }: P & { view: Extract<View, { name: "bun" }> }) {
   const [id, setId] = useState(view.id);
@@ -221,7 +221,7 @@ function Done({ c, home, again, exam, gone, play }: { c: Chat; home: () => void;
           <p style={{ marginTop: 9, fontSize: 19, lineHeight: 1.25, fontWeight: 550, letterSpacing: "-.02em" }}><Own>{x.fact}</Own></p>
         </div>)}</Block>}
         <Block title="Your explanation, part by part">
-          {c.parts.map((p, i) => <div key={i + p.idea} style={{ display: "grid", gridTemplateColumns: "30px 1fr", gap: 12, padding: "11px 0", borderTop: "2px solid #17110f1f" }}>
+          {distinct(c.parts).map((p) => <div key={p.idea} style={{ display: "grid", gridTemplateColumns: "30px 1fr", gap: 12, padding: "11px 0", borderTop: "2px solid #17110f1f" }}>
             <span aria-hidden="true" style={{ display: "grid", placeItems: "center", width: 30, height: 30, borderRadius: 15, background: p.how === "clear" ? "var(--green)" : p.how === "wrong" ? "var(--red)" : p.how === "thin" ? "var(--yellow)" : "var(--pink)", color: p.how === "clear" || p.how === "wrong" ? "#fff" : "var(--ink)" }}>{p.how === "clear" ? <Check /> : p.how === "wrong" ? <Cross /> : <b>{p.how === "thin" ? "…" : "?"}</b>}</span>
             <span><b style={{ fontWeight: 650 }}><Own>{p.idea}</Own></b> <span style={{ fontSize: 15, opacity: 0.72 }}>{HOW[p.how]}</span><br /><span style={{ fontSize: 16 }}><Own>{p.why}</Own></span>{adds.filter((a) => a.idea === p.idea && p.how !== "wrong").map((a) => <span key={a.fact} style={{ display: "block", marginTop: 7, padding: "9px 13px", borderRadius: 16, background: "#fff", fontSize: 16 }}><b style={{ fontWeight: 650 }}>Add this: </b><Own>{a.fact}</Own></span>)}</span>
           </div>)}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { alike, pageOf, trim, onWrong, marked, onward, withSlips, clearedUp, gotWrong, madeUp, ownPart } from "../lib/ground.ts";
+import { alike, pageOf, trim, onWrong, marked, onward, withSlips, clearedUp, gotWrong, madeUp, ownPart, distinct, capital } from "../lib/ground.ts";
 const pages = ["We built a phone app.\nIt takes a photo of a leaf.", "Random For-\nest was selected because the relation is not linear. It ends", "on this page with ﬁve trees."];
 test("a real quote is found on its page, through line breaks and hyphens", () => {
   assert.equal(pageOf("takes a photo of a leaf", pages), 1);
@@ -78,3 +78,5 @@ test("a price that is not in what they brought is made up", () => {
   assert.equal(madeUp(asked, "It depends on the camera and the internet.", ""), false);
   assert.equal(madeUp("How long does urea take?", "About 2 to 3 weeks.", ""), false);
 });
+test("two parts put right by the same fact are one part", () => assert.deepEqual(distinct([{ idea: "Moon gravity", how: "clear", why: "a" }, { idea: "Moon gravity", how: "clear", why: "a" }, { idea: "Tides", how: "thin", why: "" }]).map((p) => p.idea), ["Moon gravity", "Tides"]));
+test("a capital letter only where a sentence needs one", () => assert.deepEqual(["the moon pulls", "mRNA is copied", "pH drops", "you", "తెలుగు"].map(capital), ["The moon pulls", "mRNA is copied", "pH drops", "You", "తెలుగు"]));

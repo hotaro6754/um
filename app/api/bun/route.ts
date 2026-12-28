@@ -16,12 +16,12 @@ export const POST = route(async (req) => {
   const turns: { who: "you" | "bun"; text: string }[] = b.turns.map((t: { who?: string; text?: unknown }) => ({ who: t?.who === "bun" ? "bun" : "you", text: text(t?.text, HEARD + 100, "answer") }));
   const not = (Array.isArray(b.not) ? b.not : []).slice(0, 6).map((w: unknown) => String(w).slice(0, 40));
   const left = Array.isArray(b.left) ? b.left.slice(0, 7).map((w: unknown) => String(w).slice(0, 80)) : undefined;
-  const had: Part[] = (Array.isArray(b.had) ? b.had : []).slice(0, 7).filter((x: Partial<Part> | null) => typeof x?.idea === "string" && x.idea && ["clear", "thin", "lost", "wrong"].includes(x.how as string)).map((x: Part) => ({ idea: x.idea.slice(0, 70), how: x.how, why: String(x.why ?? "").slice(0, 160) }));
+  const had: Part[] = (Array.isArray(b.had) ? b.had : []).slice(0, 7).filter((x: Partial<Part> | null) => typeof x?.idea === "string" && x.idea && ["clear", "thin", "lost", "wrong"].includes(x.how as string)).map((x: Part) => ({ idea: x.idea.slice(0, 70), how: x.how, why: String(x.why ?? "").slice(0, 160), ...(x.off === true && { off: true as const }) }));
   const title = typeof b.title === "string" ? b.title.slice(0, 80) : undefined;
   const s = (x: unknown, n: number) => (typeof x === "string" ? x.slice(0, n) : "");
   const slips: Slip[] = (Array.isArray(b.slips) ? b.slips : []).slice(0, 8).filter((x: Partial<Slip> | null) => x?.said && x.wrong && x.fact).map((x: Slip) => ({ said: s(x.said, 200), wrong: s(x.wrong, 240), fact: s(x.fact, 260), name: s(x.name, 70), told: Number(x.told) || 0, ...(x.fixed === true && { fixed: true }), ...(x.idea && { idea: s(x.idea, 70) }) }));
   // Is it true? This runs next to everything else. A last telling stands alone, but what they put right before still counts.
-  const facts = b.do === "review" && !b.fresh ? null : check({ lang: b.lang, title, turns, slips, not, again: b.fresh === true });
+  const facts = b.do === "review" && !b.fresh ? null : check({ lang: b.lang, title, turns, slips, not, doubts: b.fresh ? [] : had.filter((x) => x.off).map((x) => x.idea), again: b.fresh === true });
   facts?.catch(() => {}); // the turn itself reports it
   if (b.do === "review") return Response.json(await review({ lang: b.lang, title: title ?? "This topic", turns, slips: facts ? (await facts).slips : slips, had: b.fresh ? [] : had }));
   // He may not need to ask anything, so he gets both ready at once when the questions are nearly used up.

@@ -27,7 +27,7 @@ export type Take = {
 };
 
 /** One idea as Bun heard it. "thin": named but not explained. "lost": he could not follow. "wrong": he followed, but it is not true. */
-export type Part = { idea: string; how: "clear" | "thin" | "lost" | "wrong"; why: string };
+export type Part = { idea: string; how: "clear" | "thin" | "lost" | "wrong"; why: string; /** It looks false and nobody has checked it yet. Bun does that at the next turn. */ off?: true };
 /** Something they said that is not true. said: their words. wrong: the same in plain English. told: how often Bun has said so. fixed: they have it right now. name: the right idea in a few words, which takes the place of the wrong one. */
 export type Slip = { said: string; wrong: string; fact: string; name?: string; told: number; fixed?: boolean; idea?: string };
 export type Score = { clear: number; of: number };
