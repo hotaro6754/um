@@ -64,6 +64,13 @@ async function call(path: string, init: RequestInit, timeout = 25_000, free = fa
 const post = (path: string, body: unknown, timeout?: number) =>
   call(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }, timeout);
 
+/** Now and then one call hangs for 20 seconds while the next one is quick. So a late one gets a second try next to it, and the first answer counts. */
+export async function twice<T>(go: () => Promise<T>, ms: number): Promise<T> {
+  let late = false, timer: ReturnType<typeof setTimeout> | undefined;
+  const first = go(), spare = new Promise<T>((ok, no) => { timer = setTimeout(() => { late = true; go().then(ok, no); }, ms); });
+  try { return await Promise.race([first.catch((e) => { if (!late) throw e; return spare; }), spare.catch(() => first)]); } finally { clearTimeout(timer); }
+}
+
 export async function transcribe(file: Blob, languageCode: string, mode: "codemix" | "translit" = "codemix", words: string[] = []): Promise<string> {
   const f = new FormData();
   f.set("file", file, "take.wav");
@@ -72,7 +79,7 @@ export async function transcribe(file: Blob, languageCode: string, mode: "codemi
   f.set("language_code", languageCode);
   // Names it should expect. This nudges the spelling, it never forces a word in.
   if (words.length) f.set("keyterms", JSON.stringify(words));
-  const r = await call("/speech-to-text", { method: "POST", body: f });
+  const r = await twice(() => call("/speech-to-text", { method: "POST", body: f }), 4000); // it takes about half a second
   return joinNumbers(String(r.transcript ?? "").trim());
 }
 
