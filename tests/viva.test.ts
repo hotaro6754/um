@@ -57,6 +57,8 @@ test("only two checks together call something wrong, and one alone is a doubt he
   assert.deepEqual(opinion("wrong"), { ok: "unsure" }, "when the second check is down, nobody is called wrong");
   assert.deepEqual(opinion("wrong", 0.9, "right"), { ok: "unsure", doubt: true }, "the outside model does not agree");
   assert.deepEqual(opinion("right", 0.7, "wrong"), { ok: "wrong" });
+  assert.deepEqual(opinion("wrong", 0.04, "wrong"), { ok: "unsure", doubt: true }, "both models slip at the same time, and Prism is sure that it is right");
+  assert.deepEqual(opinion("wrong", undefined, "wrong"), { ok: "wrong" });
   assert.deepEqual(opinion("right", 0.2, "wrong"), { ok: "right" }, "one model alone is not enough");
   assert.deepEqual(opinion("right", 0.9, "right"), { ok: "right" }, "two of three say it is right");
   assert.deepEqual(opinion("unsure", 0.4, "wrong"), { ok: "unsure", doubt: true }, "worth a push, and nobody is called wrong");

@@ -1,5 +1,6 @@
 import "server-only";
 import { judge } from "./sarvam.ts";
+import { SURE } from "./topic.ts";
 import type { Second, Verdict } from "./second.ts";
 
 type Read = { meaning: string; ok: Verdict };
@@ -20,6 +21,6 @@ export function agree(claims: Read[], wrong: (number | undefined)[], other: Seco
     // "Therefore rust is less" means nothing by itself and scored 0.64. When the three who know what was said before it all say right, that is no reason to ask.
     const sure = x.ok === "right" && third === "right" && (w ?? 1) < 0.15;
     const no = x.ok === "wrong" || (w ?? 0) >= 0.6 || third === "wrong" || (!sure && (b ?? 0) >= 0.5);
-    return { open: (no || (w === undefined && !third)) && !holds, holds, wrong: third === "wrong" && (b ?? 0) >= 0.5 };
+    return { open: (no || (w === undefined && !third)) && !holds, holds, wrong: third === "wrong" && (b ?? 0) >= 0.5 && (w ?? 1) >= SURE };
   });
 }

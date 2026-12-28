@@ -6,6 +6,8 @@ export const LEVEL = ["Not reached", "Mentioned", "Explained", "Applied", "Defen
 /** Why this level, in words that belong to the level. Code picks them, so the reason and the bar can't disagree. */
 export const REASON = ["This answer did not get to it.", "You named it. The how or why is still missing.", "You said how or why.", "You used it on a real case.", "It held when he pushed."] as const;
 export const QUESTIONS = 6;
+/** Prism, with the talk around it: under this it is sure that nothing is wrong. */
+export const SURE = 0.1;
 
 /** Everything they said about one thing, wherever they said it. This is what the examiner reads before he opens his mouth. */
 export function told(state: State, from: { from?: string; chat?: string; report?: string }): string {
@@ -85,7 +87,10 @@ export function moves(turns: Turn[], map: Topic[], most: number, lost = false, /
  * Without it, "the interest is becoming less" looked wrong. With it, 14 test claims split at 0.29 and 0.40.
  * third is the outside model. When it answered, it has to agree too: 105B sometimes turns what they said around, and Prism only sees that version.
  */
-export function opinion(first: Claim["ok"], wrong = 0, third?: Claim["ok"]): Pick<Claim, "ok" | "doubt"> {
+export function opinion(first: Claim["ok"], given?: number, third?: Claim["ok"]): Pick<Claim, "ok" | "doubt"> {
+  const wrong = given ?? 0;
+  // When Prism is this sure that it is right, both models can slip together: once they called "rice takes longer on a mountain" wrong. On 294 talks with a mistake this kept one from being named, and he asks about that one.
+  if (third === "wrong" && first === "wrong" && given !== undefined && given < SURE) return { ok: "unsure", doubt: true };
   if (third === "wrong" && (first === "wrong" || wrong >= 0.6)) return { ok: "wrong" };
   if (third === "right" && first === "right") return { ok: "right" }; // two of three
   if (third) return wrong >= 0.75 || (third === "wrong" && first === "unsure") ? { ok: "unsure", doubt: true } : { ok: first === "wrong" ? "unsure" : first };
