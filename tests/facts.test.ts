@@ -94,8 +94,9 @@ test("the mistake is pinned on the sentence that has it, not on a true one next 
   const day = { said: "The sky looks blue in the day", meaning: "The sky looks blue because it reflects the sea.", truth: "Air scatters blue light.", ok: "wrong" }, sea = { ...day, said: "It is blue because it reflects the sea" };
   const sky = { ...far, title: "Sky", turns: [{ who: "you" as const, text: "The sky looks blue in the day. It is blue because it reflects the sea." }] };
   const two = { checks: [1, 2].map((n) => ({ n, truth: "Air scatters blue light.", student: "wrong" })) }, line = { ...put.fixes[0], line: "It is not the sea. Air scatters blue light.", fact: "Air scatters blue light.", name: "Scattered light", ask: "Why is blue scattered more?" };
-  const run = async (claims: object[]) => { const s = sarvam({ facts: { ...facts, claims }, right: { fixes: claims.map((_, i) => ({ ...line, n: i + 1 })) }, second: two }, (x) => (/true on its own/.test(x) ? (/looks blue/.test(x) ? 0.96 : 0.04) : both(x))); try { return (await check(sky)).slips.map((x) => x.said); } finally { s.stop(); } };
+  const run = async (claims: object[], finds = 0) => { const s = sarvam({ facts: { ...facts, claims }, right: { fixes: claims.map((_, i) => ({ ...line, n: i + 1 })) }, second: two }, (x) => (/true on its own/.test(x) ? (/looks blue/.test(x) ? 0.96 : 0.04) : /^Is "It is blue because/.test(x) ? finds : both(x))); try { return (await check(sky)).slips.map((x) => x.said); } finally { s.stop(); } };
   assert.deepEqual(await run([day, sea]), [sea.said]);
+  assert.deepEqual(await run([day], 0.9), [`${sea.said}.`], "the model only quoted the true one, so the right one is looked up");
   assert.deepEqual(await run([day]), [day.said], "with nothing else to pin it on, the mistake is not lost");
 });
 test("a fact that does not go against what they said is no correction", async () => {

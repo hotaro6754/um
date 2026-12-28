@@ -35,7 +35,7 @@ export async function check(c: { lang: LangCode; title?: string; turns: Said; sl
     { "The conversation before": talk(c.turns.slice(0, -1)) || "Nothing yet.", "Their newest message": said }, "facts",
     obj({ field: must(), claims: { type: "array", maxItems: 7, items: obj({ said: must(), meaning: must(), truth: must(), ok: { type: "string", enum: ["right", "wrong", "unsure"] } }) }, gap: str }), 2000, undefined, (o) => !o.claims.length || o.claims.some((x) => theirs(x.said, said))).catch(unless(null));
   if (!r) return quiet;
-  const stated = said.split(/(?<=[.!?।])\s+/).filter((x) => !/[?？]\s*$/.test(x)).join(" ");
+  const lines = said.split(/(?<=[.!?।])\s+/).filter((x) => !/[?？]\s*$/.test(x)), stated = lines.join(" ");
   const claims = r.claims.filter((x, i, all) => theirs(x.said, stated) && !c.not.some((w) => x.said.includes(w)) && !all.slice(0, i).some((y) => theirs(x.said, y.said) || theirs(y.said, x.said))), gap = asked ? some(r.gap) : "";
   const open = c.slips;
   const p = await judge(`Subject: ${r.field}.${asked ? `\nBun asked: ${asked}` : ""}\nThe student said: ${said}`, {
@@ -62,7 +62,11 @@ export async function check(c: { lang: LangCode; title?: string; turns: Said; sl
   const bad = (x: (typeof claims)[number], i: number) => opinion(x.ok, p[`w${i}`], third(x)?.student).ok === "wrong" || (!other && of("w", i) >= 0.85);
   const found = claims.flatMap((x, i) => (reads(i) && of("y", i) < 0.7 && bad(x, i) ? [{ said: x.said.trim(), wrong: x.meaning.trim(), truth: third(x)?.truth || x.truth.trim(), sure: !!other, alone: of("o", i) >= 0.85 }] : []));
   // "The sky looks blue in the day" is true. The mistake sits in the next sentence, so it is pinned there.
-  const fresh = found.some((x) => !x.alone) ? found.filter((x) => !x.alone) : found;
+  const fresh = found.some((x) => !x.alone) ? found.filter((x) => !x.alone) : lines.length < 2 ? found : await Promise.all(found.map(async (x) => {
+    const p = await judge(`The student said: ${said}`, Object.fromEntries(lines.slice(0, 20).map((l, i) => [`l${i}`, OLD(l, x)]))).catch(() => none);
+    const top = lines.map((l, i) => ({ l, n: p[`l${i}`] ?? 0 })).sort((a, b) => b.n - a.n)[0];
+    return top.n >= 0.5 ? { ...x, said: top.l.trim() } : x;
+  }));
   // Saying the same wrong thing again is holding on to it, not a second mistake.
   const held = before.filter((s, i) => !s.fixed && s.told > 0 && (of("k", i) >= 0.6 || fresh.some((x) => alike(x.wrong, s.wrong) >= 0.6)));
   // One mistake drags others along. Once it is put right, the ones he never mentioned are gone too, unless they say them again.
@@ -147,7 +151,7 @@ export async function place(slips: Slip[], parts: Part[]): Promise<Slip[]> {
     return at ? { ...s, idea: at.x.idea } : s;
   });
 }
-const OLD = (idea: string, s: Slip) => `Is "${idea}" only another way to say this wrong belief: "${s.wrong}"`;
+const OLD = (idea: string, s: { wrong: string }) => `Is "${idea}" only another way to say this wrong belief: "${s.wrong}"`;
 
 /** The model reads the whole talk every time, so it can put a mistake they took back on the list once more. Which of these new parts are only that? */
 export async function stale(slips: Slip[], ideas: string[]): Promise<boolean[]> {
