@@ -257,6 +257,6 @@ h1 .ind, h2 .ind { line-height: 1.24; font-weight: 600; }
 
 /* Show me first: the um sits on the missing word, then jumps off and the word is there. */
 .late { animation: seen .3s 3.6s both, mark .7s 3.8s var(--out) forwards; background: linear-gradient(var(--yellow), var(--yellow)) 0 85% / 0 .5em no-repeat; }
-.stuck { animation: leap 1s 3.3s var(--out) both; }
+.leaves { animation: leap 1s 3.3s var(--out) both; }
 .still, .still *, .still *::before { animation-play-state: paused !important; }
-@media (prefers-reduced-motion: reduce) { .stuck { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { .leaves { display: none !important; } }

@@ -26,7 +26,7 @@ const SCENES: Scene[] = [
     <div className="abs" style={{ ...at(62, 424), width: u(266), height: u(150), display: "grid", placeItems: "center", textAlign: "center", color: "var(--milk)", fontSize: "max(17px, calc(var(--u) * 20))", lineHeight: 1.25, letterSpacing: "-.02em" }}><div><Said text={RUN.own} from={6} /><Small style={{ marginTop: 8, fontSize: 15, animationDelay: "1.8s" }}>{RUN.means}</Small></div></div>
   </> },
   { bg: "paper", ms: 7500, who: "um", title: ["Now only in English.", "One word is stuck."], text: <>
-    <p style={{ marginTop: u(26), fontSize: u(38), letterSpacing: "-.045em", lineHeight: 1.17 }}>The memory cells <span style={{ position: "relative", whiteSpace: "nowrap" }}><span className="late">{RUN.word.en}</span><span className="abs" style={{ left: 0, bottom: 0 }}><Plug className="stuck" /></span></span> the virus.</p>
+    <p style={{ marginTop: u(26), fontSize: u(38), letterSpacing: "-.045em", lineHeight: 1.17 }}>The memory cells <span style={{ position: "relative", whiteSpace: "nowrap" }}><span className="late">{RUN.word.en}</span><span className="abs" style={{ left: 0, bottom: 0 }}><Plug className="leaves" /></span></span> the virus.</p>
     <p className="in" style={{ display: "inline-flex", alignItems: "center", gap: 9, marginTop: u(22), padding: "9px 18px", borderRadius: 24, background: "var(--ink)", color: "var(--milk)", animationDelay: "1.5s" }}><Own>{RUN.word.own}</Own><Arrow /><b style={{ color: "var(--yellow)", fontWeight: 600 }}>{RUN.word.en}</b></p>
     <Small style={{ marginTop: 12, animationDelay: "2.1s" }}>Um gives only that word. You say the rest.</Small>
   </>, view: <Cast body="big" face={<Relieved />} className="rise" scale={0.8} style={at(-2, 470)} /> },
