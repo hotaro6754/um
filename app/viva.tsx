@@ -5,7 +5,7 @@ import { Block, By, Go, Heard, Letters, Own, Quote, Said, Steps, at, colours, fi
 import { findShelf, keepShelf, post, prepare, send } from "@/lib/client";
 import { mix } from "@/lib/languages";
 import { noise } from "@/lib/noise";
-import { LEVEL, QUESTIONS, REASON, pushedOn, told as toldOf, vivaOf } from "@/lib/topic";
+import { LEVEL, QUESTIONS, REASON, pushedOn, told as toldOf, verdict, vivaOf } from "@/lib/topic";
 import type { Claim, Depth, LangCode, Report, Result, Shelf, Topic, Turn, Viva as Exam } from "@/lib/types";
 import type { PDFDocumentProxy } from "unpdf/pdfjs";
 import { useLine, useTake } from "@/lib/useTake";
@@ -147,12 +147,12 @@ export function Viva({ state, go, change, view }: P & { view: Extract<View, { na
 function Outcome({ v, r, back, home, more }: { v: Exam; r: Result; back: () => void; home: () => void; more: () => void }) {
   // What he never tested is said out loud, so a short bar is not read as a failure.
   const left = v.map.filter((m) => !r.marks.some((x) => x.name === m.name)).map((m) => m.name);
-  const held = r.marks.filter((m) => m.level > 1).length, all = held === r.marks.length, wrong = v.turns.flatMap((t) => t.claims ?? []).filter((c) => c.ok === "wrong" && !r.mended?.includes(c.said));
+  const { title, proud, wrong } = verdict(v.turns, r);
   return (
     <main className="s" style={colours("green", "milk")}>
-      <div className="lean"><Cast body="examiner" face={<Strict look={held >= r.marks.length / 2 ? "impressed" : "unmoved"} />} scale={0.72} style={at(74, 66)} /></div>
+      <div className="lean"><Cast body="examiner" face={<Strict look={proud ? "impressed" : "unmoved"} />} scale={0.72} style={at(74, 66)} /></div>
       <div className="scroll up sheet" style={{ top: u(286) }}>
-        <h1 style={{ fontSize: u(44) }}>{all ? "I believe you." : held ? `${held} of ${r.marks.length} parts held up.` : "Not yet. But now you know where."}</h1>
+        <h1 style={{ fontSize: u(44) }}>{title}</h1>
         <p style={{ marginTop: 10 }}>{v.title}, {v.turns.filter((t) => t.answer).length} questions</p>
         <Block title="How deep you went">
           {r.marks.map((m) => <div key={m.name} style={{ padding: "13px 0", borderTop: "2px solid #17110f1f" }}>
@@ -171,11 +171,11 @@ function Outcome({ v, r, back, home, more }: { v: Exam; r: Result; back: () => v
         </Block>}
         <Block title="Tell it like this"><Steps list={r.plan} /></Block>
         {r.talk && <Block title="How it was to follow"><p><Own>{r.talk}</Own></p></Block>}
-        <section className="dark" style={{ borderRadius: 34, padding: 20, marginTop: 24 }}>
+        {r.next && <section className="dark" style={{ borderRadius: 34, padding: 20, marginTop: 24 }}>
           <p style={{ fontWeight: 650 }}>Be ready for this one</p>
           <p style={{ fontSize: 21, lineHeight: 1.2, letterSpacing: "-.02em", margin: "8px 0 14px" }}><Own>{r.next}</Own></p>
           <button className="press" onClick={more} style={{ minHeight: 50, padding: "0 22px", borderRadius: 26, background: "var(--yellow)", color: "var(--ink)", fontWeight: 600 }}>Answer it now</button>
-        </section>
+        </section>}
         <details style={{ marginTop: 22 }}><summary style={{ minHeight: 48, fontWeight: 600, cursor: "pointer" }}>Everything we said</summary>
           {v.turns.map((t, i) => <div key={i} style={{ margin: "8px 0 16px" }}><p style={{ fontWeight: 600 }}><Own>{`${t.reply ? `${t.reply} ` : ""}${t.question}`}</Own></p><p style={{ marginTop: 4 }}><Own>{t.answer || "No answer"}</Own></p></div>)}</details>
       </div>

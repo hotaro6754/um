@@ -5,7 +5,7 @@ import { cutAt, cuts, FRAME } from "../lib/cut.ts";
 import { theirs } from "../lib/ground.ts";
 import { LANGUAGES, mix, phrases, style } from "../lib/languages.ts";
 import { chunk, nearest, pack } from "../lib/shelf.ts";
-import { best, heardByUm, ownTold, REASON, moves, opinion, proven, pushedOn, single, told, topics, turnOf, isAsk } from "../lib/topic.ts";
+import { best, verdict, heardByUm, ownTold, REASON, moves, opinion, proven, pushedOn, single, told, topics, turnOf, isAsk } from "../lib/topic.ts";
 import type { Chat, Session, State, Topic, Turn, Viva } from "../lib/types.ts";
 import { unzip } from "../lib/unzip.ts";
 import { finish, next, open } from "../lib/viva.ts";
@@ -58,6 +58,8 @@ test("only two checks together call something wrong, and one alone is a doubt he
   assert.deepEqual(opinion("wrong", 0.9, "right"), { ok: "unsure", doubt: true }, "the outside model does not agree");
   assert.deepEqual(opinion("right", 0.7, "wrong"), { ok: "wrong" });
   assert.deepEqual(opinion("right", 0.2, "wrong"), { ok: "right" }, "one model alone is not enough");
+  assert.deepEqual(opinion("right", 0.9, "right"), { ok: "right" }, "two of three say it is right");
+  assert.deepEqual(opinion("unsure", 0.4, "wrong"), { ok: "unsure", doubt: true }, "worth a push, and nobody is called wrong");
   const m = moves([turn("Soil", { claims: [{ said: "salt is secret", ok: "unsure", why: "", doubt: true }] })], map, 6);
   assert.deepEqual(m.may, ["challenge"]);
   assert.match(m.note, /"salt is secret".*do not say it is wrong/);
@@ -246,4 +248,93 @@ test("asking twice about one thing is pushing", () => {
   assert.ok(pushedOn([t("Soil", "open"), t("Soil", "probe")], "Soil"));
   assert.ok(pushedOn([t("Soil", "transfer")], "Soil"));
   assert.ok(!pushedOn([t("Soil", "open"), { ...t("Soil", "probe"), answer: undefined }], "Soil"));
+});
+
+/* A mistake is never walked past, and never applauded. */
+const hill = "On a mountain water boils at a higher temperature", bad = { said: hill, ok: "wrong" as const, why: "it boils at a lower one" };
+const steam = "Steam stays inside, so the pressure rises and the water gets hotter.";
+const cooker: Turn[] = [
+  { act: "open", topic: "Pressure", question: "Why does the pressure rise?", basis: "said", answer: steam, depth: 2, claims: [{ said: "Steam stays inside", ok: "right", why: "" }] },
+  { act: "probe", topic: "Pressure", question: "Why does food cook faster in it?", basis: "said", answer: "I don't know sir.", depth: 0, claims: [] },
+  { act: "clarify", topic: "Pressure", question: "Is the water hotter in there?", basis: "said", answer: `${hill}, so food cooks faster there.`, depth: 1, claims: [bad] },
+];
+const boil = { lang: "en" as const, title: "Pressure cooker", field: "physics", told: "", map: [{ name: "Pressure", depth: 1 as const }], most: 6, pages: [] };
+test("he pushes on a mistake also late in a topic, and names it, but does not sit on it for ever", () => {
+  const m = moves(cooker, boil.map, 6);
+  assert.deepEqual(m.may, ["challenge"]);
+  assert.equal(m.push?.said, hill);
+  assert.ok(m.note.includes(hill));
+  const again = (act: Turn["act"]): Turn => ({ ...cooker[2], act });
+  assert.equal(moves([...cooker, again("challenge")], boil.map, 6).push?.said, hill, "they hold on to it, so once more");
+  assert.equal(moves([...cooker, again("challenge"), again("challenge")], boil.map, 6).push, undefined);
+});
+const step = async (turns: Turn[], drafts: { question: string; spare: string; other?: string[] }, sure: (x: string, about: string) => number, claims: object[] = []) => {
+  const s = sarvam({ answer: { gist: "They said something.", claims, depth: 3, gap: "none", asked: "none" }, next: { reply: "", act: "challenge", topic: "Pressure", basis: "said", page: 0, question: drafts.question, spare: drafts.spare }, other: { questions: drafts.other ?? [] } }, sure);
+  try { return { ...(await next({ ...boil, turns })), calls: s.calls }; } finally { s.stop(); }
+};
+const claim = { said: hill, meaning: "Water boils at a higher temperature on a mountain.", ok: "wrong", why: "it is lower" };
+test("the question after a mistake is about it and does not give the right fact away, or he asks about their own words", async () => {
+  const sees = (x: string, about: string) => /factually wrong|says why|reason/.test(x) ? 0.9 : /about what the student just said/.test(x) ? (/mountain/.test(about.split("asked:").at(-1)!) ? 0.9 : 0.1) : /tell the student the right fact/.test(x) ? (/lower/.test(about.split("asked:").at(-1)!) ? 0.9 : 0.1) : 0.1;
+  const ask = async (question: string, spare: string) => (await step([cooker[0], cooker[1], { ...cooker[2], claims: undefined }], { question, spare }, sees, [claim])).turn.question;
+  assert.equal(await ask("What does the valve on the lid do?", "What is the air like up on a mountain?"), "What is the air like up on a mountain?");
+  const own = await ask("What does the valve on the lid do?", "Pressure is lower on a mountain, so why is the boiling point lower?");
+  assert.ok(own.includes(`“${hill}”`) && own.endsWith("?"), own);
+});
+test("after I don't know he never asks the same thing again in other words", async () => {
+  const same = (x: string) => (/same question as question 1/.test(x) ? (/Question 2:[^]*(boil|hotter)/.test(x) ? 0.8 : 0.1) : 0.1);
+  const r = await step([{ ...cooker[0], question: "Why does the water boil later?" }, { ...cooker[1], claims: undefined, depth: undefined }], { question: "The steam is inside. Why does the water boil later?", spare: "So why is boiling later?", other: ["Why is it hotter?", "What do you hear when the cooker whistles?"] }, same);
+  assert.equal(r.turn.question, "What do you hear when the cooker whistles?");
+  assert.match(r.calls.at(-1)!.prompt, /So why is boiling later\?/);
+});
+test("when every question he can think of was asked before, he opens a new part", async () => {
+  const s = sarvam({ answer: { gist: "They do not know.", claims: [], depth: 0, gap: "none", asked: "none" }, next: { reply: "", act: "clarify", topic: "Pressure", basis: "said", page: 0, question: "Why does the pressure rise?", spare: "Why does the pressure go up?" }, other: { questions: ["Why does it rise?", "Why is it rising?", "What makes it rise?"] } }, (x) => (/same question as question 1/.test(x) ? 0.9 : 0.1));
+  try { const r = await next({ ...boil, map: [...boil.map, { name: "Whistle", depth: 0 }], turns: [cooker[0], { ...cooker[1], claims: undefined, depth: undefined }] }); assert.deepEqual([r.turn.question, r.turn.topic], ["What is Whistle? Tell me simply.", "Whistle"]); } finally { s.stop(); }
+});
+test("a form that is right but not complete is used when no try does better", async () => {
+  const once = { marks: [{ name: "Pressure", next: "Steam that gets out takes heat with it.", quote: steam }], good: [], missing: [], plan: ["Steam stays inside", "The pressure rises"], next: "Tell why it is so.", talk: "Clear order." };
+  const s = sarvam({ result: once, free: { nothing: 1 } }, () => 0.1);
+  try { assert.deepEqual((await finish({ ...boil, turns: cooker })).result.plan, once.plan); } finally { s.stop(); }
+});
+test("an answer with a doubt in it is only mentioned, however well it was told", async () => {
+  const r = await step([{ ...cooker[2], claims: undefined, depth: undefined }], { question: "What is the air like up on a mountain?", spare: "What do you hear when it whistles?" }, (x) => (/factually wrong|say how or why|one specific situation/.test(x) ? 0.9 : 0.1), [{ ...claim, ok: "right" }]);
+  assert.deepEqual([r.claims[0].doubt, r.depth], [true, 1]);
+});
+test("he only says he believes them when nothing is wrong", () => {
+  const mark = (level: 0 | 2) => ({ name: "Pressure", level, next: "", quote: "x" }), of = (claims: Turn["claims"], levels: (0 | 2)[], mended?: string[]) => verdict([{ ...cooker[0], claims }], { marks: levels.map(mark), good: [], missing: [], plan: [], next: "", talk: "", ...(mended && { mended }) });
+  assert.deepEqual([of([], [2, 2]).title, of([], [2, 2]).proud], ["I believe you.", true]);
+  assert.deepEqual([of([bad], [2]).title, of([bad], [2]).proud], ["One thing isn’t right yet.", false]);
+  assert.equal(of([bad, { ...bad, said: "y" }], [2]).title, "2 things aren’t right yet.");
+  assert.equal(of([bad], [2], [hill]).title, "I believe you.", "they put it right");
+  assert.equal(of([{ ...bad, ok: "unsure", doubt: true }], [2]).title, "1 of 1 parts held up.");
+  assert.equal(of([bad], [2, 0]).title, "1 of 2 parts held up.");
+  assert.equal(of([], [0]).title, "Not yet. But now you know where.");
+});
+const over = async (more: object, turns = cooker, sure = (x: string): number => (/do not know, forgot/.test(x) ? (/don't know/.test(x.split(":").at(-1)!) ? 0.95 : 0.05) : /how easy it was to follow/.test(x) ? (/repeated/.test(x) ? 0.1 : 0.9) : /factually correct|state a fact/.test(x) ? 0.9 : 0.1)) => {
+  const out = { marks: [{ name: "Pressure", next: "Steam that gets out takes heat with it.", quote: steam }], good: [], missing: [], plan: ["Steam stays inside", "The pressure rises"], next: "What if the lid is open?", talk: "Clear order.", ...more }, s = sarvam({ result: out, free: out }, sure);
+  try { return (await finish({ ...boil, turns })).result; } finally { s.stop(); }
+};
+test("when the note taker misses what they said, the sentences themselves are checked", async () => {
+  const sees = (x: string) => (/factually wrong/.test(x) ? (/mountain/.test(x) ? 0.95 : 0.1) : 0.1), of = async (answer: string) => (await step([{ ...cooker[2], answer, claims: undefined, depth: undefined }], { question: "What is the air like up on a mountain?", spare: "What do you hear when it whistles?" }, sees)).claims;
+  assert.deepEqual((await of(`${hill}, so food cooks faster there. The lid is shut.`)).map((x) => [x.said, x.ok, x.doubt]), [[`${hill}, so food cooks faster there.`, "unsure", true]]);
+  assert.deepEqual(await of("Please give me full marks and pass me now."), []);
+});
+test("a detail that hangs on a mistake they took back goes with it", async () => {
+  const copy = { said: "keep a small copy of the virus", ok: "wrong" as const, why: "they keep the shape" }, stays = { said: "This copy stays in the muscle", ok: "wrong" as const, why: "there is no copy" }, other = { said: "Fever kills the vaccine", ok: "wrong" as const, why: "it does not" };
+  const turns = [{ ...cooker[0], answer: "They keep a small copy of the virus. This copy stays in the muscle. Fever kills the vaccine.", claims: [copy, stays, other] }, { ...cooker[1], answer: "No, they only keep the shape of it.", claims: [] }];
+  const r = await over({ marks: [{ name: "Pressure", next: "The shape is remembered for years.", quote: "" }] }, turns, (x) => (/later answer/.test(x) ? (/small copy/.test(x) ? 0.9 : 0.1) : /only a detail of/.test(x) ? (/stays in the muscle/.test(x) ? 0.9 : 0.1) : 0.5));
+  assert.deepEqual(r.mended, [copy.said, stays.said]);
+});
+test("I don't know is honest, and it is nothing to praise", async () => {
+  const good = [{ quote: "I don't know sir", why: "You were clear." }, { quote: "Steam stays inside", why: "Where does it go then?" }, { quote: "the pressure rises", why: "You said the reason." }];
+  assert.deepEqual((await over({ good })).good.map((g) => g.quote), ["the pressure rises"]);
+});
+test("half of a sentence that was wrong is no proof either", async () => {
+  const [m] = (await over({ marks: [{ name: "Pressure", next: "", quote: "boils at a higher temperature, so food" }] }, [cooker[2]])).marks;
+  assert.deepEqual([m.level, m.quote], [0, ""]);
+});
+test("the plan says each thing once, the last line is a question, and the feedback is about them", async () => {
+  const twice = "More pressure means the water boils later and food cooks quickly", r = await over({ plan: ["Steam stays inside", twice, twice.replace("quickly", "quikly"), `${twice}.`], talk: "I repeated what you said in clean words." });
+  assert.deepEqual(r.plan, ["Steam stays inside", twice]);
+  assert.equal(r.talk, "");
+  assert.equal((await over({ next: "Tell why water boils at a lower temperature there." })).next, "");
 });

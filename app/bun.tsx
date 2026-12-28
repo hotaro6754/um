@@ -189,7 +189,7 @@ export function Explain({ state, go, change, view }: P & { view: Extract<View, {
       {body}
       <div className="top" style={{ right: 16 }}>
         <button className="round" aria-label="Home" onClick={home}><Back /></button>
-        {at !== "done" && c && c.parts.length > 0 && <span style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 15 }}><Dots parts={c.parts} />{n.clear} of {n.of} clear</span>}
+        {at !== "done" && c && c.parts.length > 0 && <span style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 15 }}><Dots parts={distinct(c.parts)} />{n.clear} of {n.of} clear</span>}
         {at !== "done" && line && !busy ? <button className="round" aria-label="Hear Bun again" onClick={() => void t.say(line, at === "back" ? { lang } : { lang, then: "listen" })}><Sound /></button> : at !== "done" && <span className="round" />}
       </div>
     </main>

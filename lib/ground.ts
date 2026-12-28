@@ -25,6 +25,12 @@ export const theirs = (quote: string, said: string) => { const q = bare(quote); 
 /** Does this quote rest on something that was checked and wrong? Then it can't be praised. */
 export const onWrong = (quote: string, wrong: { said: string }[]) => wrong.some((x) => theirs(x.said, quote) || theirs(quote, x.said));
 
+/** Does this quote share a piece of the answer with something wrong in it? "Boils at a higher temperature, so food" holds half of the mistake. */
+export const touches = (quote: string, said: string, wrong: { said: string }[]) => {
+  const all = bare(said), at = (x: string) => { const b = bare(x), i = b ? all.indexOf(b) : -1; return i < 0 ? null : [i, i + b.length]; }, q = at(quote);
+  return !!q && wrong.some((w) => { const x = at(w.said); return !!x && x[0] < q[1] && q[0] < x[1]; });
+};
+
 const words = (s: string) => new Set(s.toLowerCase().match(/[\p{L}\p{M}\p{N}]{4,}/gu) ?? []);
 
 /** Do two texts talk about the same thing? Share of the shorter one's words found in the other. */

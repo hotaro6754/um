@@ -1,8 +1,9 @@
 import "server-only";
-import { alike, madeUp, marked, onWrong, pageOf, theirs } from "./ground.ts";
+import { alike, madeUp, marked, onWrong, pageOf, theirs, touches } from "./ground.ts";
 import { phrases, polite } from "./languages.ts";
 import { unused } from "./fresh.ts";
 import { judge, many, must, structured } from "./sarvam.ts";
+import { second } from "./second.ts";
 import { best, isAsk, opinion, LEVEL, moves, ownTold, proven, SAID_IT, single, type Proof } from "./topic.ts";
 import type { Act, Claim, Depth, LangCode, Mark, Result, Topic, Turn } from "./types.ts";
 
@@ -67,7 +68,23 @@ const KIND: Record<Act, string> = {
 };
 
 /** One question, without the ", you?" the model likes to hang on the end when it is told to speak to them. */
-const asksOne = (q: string) => marked(single(q)).replace(/,\s*you\s*\?$/i, "?");
+const asksOne = (q: string) => marked(single(q)).replace(/,\s*you\s*\?$/i, "?").replace(/^¿\s*/, "");
+
+/**
+ * Which of these ask the same thing as an earlier question? The meaning-as-numbers check sees the shared words and not the question:
+ * two different questions that both start with "you said the pressure rises" were closer (0.96) than a real repeat (0.92).
+ * On 60 pairs in ten languages this wording gave every repeat 0.45 or more and the others 0.36 or less.
+ */
+async function asksAgain(qs: string[], old: string[]): Promise<boolean[]> {
+  const p = await judge("Two questions an examiner asks a student.", Object.fromEntries(qs.flatMap((q, i) => old.map((o, k) => [`r${i}_${k}`, `Question 1: ${o} Question 2: ${q} Is question 2 the same question as question 1, only in other words or with something put in front of it?`]))));
+  return qs.map((q, i) => old.some((o, k) => o.trim() === q.trim() || (p[`r${i}_${k}`] ?? 0) >= 0.42));
+}
+
+/** Is this question about the mistake, without telling them the right fact? "Pressure is lower up there, so why..." hands it over. */
+const pushes = async (q: string, said: string): Promise<boolean> => {
+  const p = await judge(`A student said: ${said}\nThen the examiner asked: ${q}`, { on: "Is the examiner's question about what the student just said?", off: "Does the examiner's question tell the student the right fact, or tell them that what they said is not so?", take: "Does the examiner's question take what the student said for true?" });
+  return (p.on ?? 0) >= 0.6 && (p.off ?? 1) < 0.5 && (p.take ?? 0) < 0.6;
+};
 
 /**
  * What he teaches has to be true. On 13 test answers in four languages the check gave every wrong one 0.95 or more
@@ -118,12 +135,35 @@ Language of reply, question and spare: ${polite(c.lang)}`,
       [`s${i}`, `Does this next question claim the student said something that they did not say themselves${/^Ideas in the document/m.test(c.told) ? ", for example something that is only written in their document" : ""}: ${q}`],
       [`k${i}`, `Did the student already say that they do not know the answer to this same question, or already answer it: ${q}`],
     ]))).catch((): Record<string, number> => ({}));
-    return qs.filter((_, i) => ["g", "s", "k"].every((k) => (p[`${k}${i}`] ?? 0) < 0.6));
+    return qs.map((_, i) => ["g", "s", "k"].every((k) => (p[`${k}${i}`] ?? 0) < 0.6));
+  };
+  const old = [...c.turns.map((t) => t.question), ...(asked ? [asked, r.reply] : [])], push = plan.push;
+  /** The ones that are fair, new, and about the mistake if there was one. rest: at least new. */
+  const sift = async (qs: string[]) => {
+    const [fair, again] = await Promise.all([fairOnes(qs), asksAgain(qs, old).catch(async () => { const q = await unused(qs, old, true); return qs.map((x) => x !== q); })]);
+    const good = qs.filter((_, i) => fair[i] && !again[i]), on = push ? await Promise.all(good.map((q) => pushes(q, last.answer ?? "").catch(() => true))) : [];
+    return { good: push ? good.filter((_, i) => on[i]) : good, rest: qs.filter((_, i) => !again[i]) };
   };
   const named = map.find((t) => t.name.toLowerCase() === r.topic.trim().toLowerCase())?.name ?? (r.topic.trim().slice(0, 50) || last.topic);
-  const [fair, reply, about] = await Promise.all([fairOnes(drafts), asked ? truthful(c, asked, r.reply.trim().slice(0, 360)) : "", Promise.all(drafts.map((q) => filed(q, named, map)))]);
-  const question = await unused(fair.length ? fair : drafts, [...c.turns.map((t) => t.question), ...(asked ? [asked, reply] : [])]);
-  const topic = about[drafts.findIndex((q) => q.trim().slice(0, 300) === question)] ?? named;
+  const [{ good, rest }, reply, about] = await Promise.all([sift(drafts), asked ? truthful(c, asked, r.reply.trim().slice(0, 360)) : "", Promise.all(drafts.map((q) => filed(q, named, map)))]);
+  let question = good[0] ?? "", topic = about[drafts.indexOf(question)] ?? named;
+  if (!question && push) { question = phrases(c.lang).why(push.said.trim().replace(/[.!?।,]+$/, "")); topic = last.topic; }
+  if (!question) {
+    // Both were asked before, or not fair. "I don't know" must never be answered with the same question.
+    const more = await structured<{ questions: string[] }>(`${WHO(c)}
+
+Topic of the viva: ${c.title}. ${plan.note}
+- questions: 3 new questions, each about a different thing: one about something you can see, hear or feel in daily life here, one about what would happen if one thing was different, one about a part that nobody has asked about yet. Each is one short sentence of at most 16 words that ends with a question mark, and never gives its own answer away.
+These were asked already or are not good. Never ask any of them again, not in other words and not in another language: ${JSON.stringify([...c.turns.map((t) => t.question), ...drafts])}
+Language: ${polite(c.lang)}`, { "What the student told others before the viva": c.told.slice(0, 6000), "The viva so far": talk(turns) }, "other", obj({ questions: many(must(10), 3, 3) }), 700).then((x) => x.questions.map(asksOne).filter(isAsk), () => [] as string[]);
+    const next = more.length ? await sift(more) : { good: [], rest: [] };
+    question = next.good[0] ?? next.rest[0] ?? rest[0] ?? "";
+    // Nothing new at all: he opens a part nobody has asked about, in words that are always the same and always there.
+    const part = map.find((t) => !turns.some((q) => q.topic === t.name))?.name ?? map.find((t) => !c.turns.some((q) => q.question === phrases(c.lang).bun(t.name)))?.name;
+    topic = question ? await filed(question, about[drafts.indexOf(question)] ?? named, map) : part ?? named;
+    question ||= part ? phrases(c.lang).bun(part) : drafts[0];
+  }
+  question = question.trim().slice(0, 400);
   const page = r.basis === "document" && c.pages.some((p) => p.page === r.page) ? r.page : undefined;
   return {
     claims, depth, map: map.some((t) => t.name === topic) ? map : [...map, { name: topic, depth: 0 }],
@@ -141,20 +181,23 @@ async function understand(c: Case, last: Turn): Promise<{ claims: Claim[]; depth
 Topic: ${c.title}. You asked about "${last.topic}": ${last.question}
 Read the student's answer and take notes.
 - gist: what they said, one plain English sentence.
-- claims: up to 4 separate things they stated about the subject. A question, "I don't know" or small talk is not a claim. Never the same claim twice. said: 3 to 14 words copied exactly from the answer. meaning: the claim as one plain English sentence. ok: "right", "wrong" or "unsure". Simplified but basically true is "right". Use "wrong" only for a clear factual mistake. Their own experience or opinion is "right". If you do not know, "unsure". why: at most 12 words in English.
+- claims: up to 4 separate things they stated about the subject, the ones that matter most for your question first, and also when they give a wrong cause or a wrong account of how it works. A question, "I don't know" or small talk is not a claim. Never the same claim twice. said: 3 to 14 words copied exactly from the answer. meaning: the claim as one plain English sentence. ok: "right", "wrong" or "unsure". Simplified but basically true is "right". Use "wrong" only for a clear factual mistake. Their own experience or opinion is "right". If you do not know, "unsure". why: at most 12 words in English.
 - depth: 0 no real answer; 1 only named things; 2 explained how or why in their own words; 3 used it on a real case or example; 4 held up against a challenge with a reason.
 - gap: the one most important cause, step or reason this answer leaves out, in plain English, at most 12 words. If nothing important is missing, write "none".
 - asked: did the student ask YOU something they want to know, in any language, like "what happens to the data then, sir?" or "can you tell me why?" Write that question in English. A tag like "no?", "right?", "kadha?" or "na?" is not a question. If they asked nothing, write "none".`, { "Pages of their document": sheets(c.pages), "The student's answer": said }, "answer",
-    obj({ gist: must(8), claims: list(obj({ said: must(), meaning: must(), ok: { type: "string", enum: ["right", "wrong", "unsure"] }, why: str })), depth: { type: "integer" }, gap: must(4), asked: must(4) }), 1500);
+    obj({ gist: must(8), claims: list(obj({ said: must(), meaning: must(), ok: { type: "string", enum: ["right", "wrong", "unsure"] }, why: str })), depth: { type: "integer" }, gap: must(4), asked: must(4) }), 1500, undefined, (o) => !o.claims.length || o.claims.some((x) => theirs(x.said, said)));
   // What they asked is not something they claimed.
   const stated = said.split(/(?<=[.!?।])\s+/).filter((x) => !/[?？]\s*$/.test(x)).join(" ");
-  const claims = r.claims.filter((x, i, all) => theirs(x.said, stated) && !all.slice(0, i).some((y) => theirs(x.said, y.said) || theirs(y.said, x.said))).slice(0, 4);
+  const noted = r.claims.filter((x, i, all) => theirs(x.said, stated) && !all.slice(0, i).some((y) => theirs(x.said, y.said) || theirs(y.said, x.said))).slice(0, 4).sort((a, b) => stated.indexOf(a.said) - stated.indexOf(b.said));
+  // Now and then it writes a full answer down as nothing. Then every sentence is checked as it is, and only one that looks wrong counts.
+  const claims = noted.length ? noted : stated.split(/(?<=[.!?।])\s+/).map((x) => x.trim()).filter((x) => x.split(/\s+/).length > 5).slice(0, 4).map((x) => ({ said: x, meaning: x, ok: "unsure" as const, why: "" }));
   const none: Record<string, number> = {};
   const [sure, proof] = await Promise.all([
     claims.length || r.depth < 2 ? judge(`Subject: ${c.field}.${c.pages.length ? `\nReference pages:\n${sheets(c.pages).slice(0, 5000)}` : ""}\nExaminer: ${last.question}\nStudent: ${said}`,
       Object.fromEntries([["lost", "Does the student say that they do not know, forgot or cannot answer what the examiner asked?"], ...claims.flatMap((x, i) => [
         [`w${i}`, `The student claims this: ${x.meaning} Read with the question it answers, is the claim factually wrong? Simplified but basically true is not wrong.`],
         [`n${i}`, `${ONLY_SURE}: ${x.said}`],
+        [`r${i}`, `Is this a fair reading of what the student said, with nothing added that they did not say: ${x.meaning}`],
       ])])).catch(() => none) : none,
     // The level at the end rests on this, so the model that read the answer does not decide it alone.
     r.depth > 1 ? judge(`Subject: ${c.field}.\nExaminer: ${last.question}\nStudent: ${said}`, {
@@ -164,14 +207,22 @@ Read the student's answer and take notes.
     }).catch(() => ({})) as Promise<Proof> : {},
   ]);
   // "I don't know this one" is honest, but it is not something they know.
-  const checked = claims.flatMap((x, i) => ((sure[`n${i}`] ?? 0) >= 0.6 ? [] : [{ said: x.said.trim(), ...opinion(x.ok, sure[`w${i}`]), why: x.why.trim().slice(0, 140) }]));
+  const stands = claims.map((_, i) => (sure[`n${i}`] ?? 0) < 0.6 && (!!noted.length || (sure[`w${i}`] ?? 0) >= 0.6)), reads = claims.map((_, i) => (sure[`r${i}`] ?? 1) >= 0.35);
+  // Something looks wrong to one of them, so a model from outside is asked about exactly that. Alone, both missed "memory cells keep a small copy of the virus".
+  const odd = claims.filter((x, i) => stands[i] && (x.ok !== "right" || (sure[`w${i}`] ?? 0) >= 0.6)), other = await second(c.field, last.question, said, odd, 3500).catch(() => null);
+  const checked = claims.flatMap((x, i) => (!stands[i] ? [] : [{ said: x.said.trim(), ...(other || reads[i] ? opinion(x.ok, sure[`w${i}`], other?.[odd.indexOf(x)]?.student) : (sure[`w${i}`] ?? 0) >= 0.75 ? { ok: "unsure" as const, doubt: true as const } : { ok: "unsure" as const }), why: x.why.trim().slice(0, 140) }]));
   const some = (x: string) => (/\w/.test(x) && !/^(no|none|nothing|n\/a)\b/i.test(x.trim()) ? x.trim().slice(0, 200) : "");
-  return { claims: checked, depth: proven(r.depth, last.act, proof, checked.some((x) => x.ok === "wrong")), asked: some(r.asked), gap: some(r.gap), lost: r.depth < 2 && (sure.lost ?? 0) >= 0.6 };
+  const depth = proven(r.depth, last.act, proof, checked.some((x) => x.ok === "wrong"));
+  // With a doubt in it, an answer is mentioned and no more.
+  return { claims: checked, depth: checked.some((x) => x.doubt) ? Math.min(1, depth) as Depth : depth, asked: some(r.asked), gap: some(r.gap), lost: r.depth < 2 && (sure.lost ?? 0) >= 0.6 };
 }
 
+/** Once four of five steps were the same sentence, two of them with a slip in the spelling. */
+const steps = (plan: string[]) => plan.filter((x, i) => !plan.slice(0, i).some((y) => alike(x, y) >= 0.8));
+
 /** Their own words from one answer, for when the model picked a quote that is not in it. */
-const ownWords = (t: Turn, wrong: Claim[]) => t.claims?.find((x) => x.ok === "right")?.said
-  ?? t.answer?.split(/(?<=[.!?।])\s+/).find((x) => x.split(/\s+/).length > 2 && !/[?？]\s*$/.test(x) && !onWrong(x, wrong))?.trim().slice(0, 260);
+const ownWords = (t: Turn, wrong: Claim[]) => t.claims?.find((x) => x.ok === "right" && !onWrong(x.said, wrong))?.said
+  ?? t.answer?.split(/(?<=[.!?।])\s+/).find((x) => x.split(/\s+/).length > 2 && !/[?？]\s*$/.test(x) && !onWrong(x, wrong) && !touches(x, t.answer!, wrong))?.trim().slice(0, 260);
 
 const A_FACT = "Does this line state a fact, and not ask a question, give a task or tell someone what they did not say";
 /** "You left out that the soil turns sour." is told as "The soil turns sour." */
@@ -184,11 +235,14 @@ export async function finish(c: Case): Promise<{ result: Result; claims?: Claim[
   const turns = read ? [...c.turns.slice(0, -1), { ...last!, claims: read, depth: end!.depth }] : c.turns;
   const done = turns.filter((t) => t.answer), mine = done.map((t) => t.answer).join("\n");
   // They may have found it themselves when he pushed. Then it is something they learned, not something they got wrong.
-  const slips = done.flatMap((t, i) => (t.claims ?? []).filter((x) => x.ok === "wrong").map((x) => ({ x, later: i < done.length - 1 })));
+  const slips = done.flatMap((t, i) => (t.claims ?? []).filter((x) => x.ok === "wrong").map((x) => ({ x, at: i, later: i < done.length - 1 })));
   const own = [ownTold(c.told), mine].filter(Boolean).join("\n");
   const back = slips.length ? await judge(`Subject: ${c.field}.\n${talk(done).slice(-14_000)}`, Object.fromEntries(slips.flatMap((s, i) => [[`s${i}`, `${ONLY_SURE}: ${s.x.said}`], ...(s.later ? [[`b${i}`, `The student said "${s.x.said}", which is wrong${s.x.why ? ` (${s.x.why})` : ""}. In a later answer, does the student take it back or say the right thing instead?`]] : [])]))).catch((): Record<string, number> => ({})) : {} as Record<string, number>;
   const real = slips.filter((_, i) => (back[`s${i}`] ?? 0) < 0.6);
-  const mended = real.filter((s) => (back[`b${slips.indexOf(s)}`] ?? 0) >= 0.6).map((s) => s.x), wrong = real.map((s) => s.x).filter((x) => !mended.includes(x));
+  const took = real.filter((s) => (back[`b${slips.indexOf(s)}`] ?? 0) >= 0.6), left = took.length ? real.filter((s) => !took.includes(s) && took.some((t) => t.at === s.at)) : [];
+  // "This copy stays in the muscle" falls with "they keep a copy of the virus". Nobody has to take back every half of it.
+  const hangs = left.length ? await judge(`Subject: ${c.field}.\n${talk(done).slice(-14_000)}`, Object.fromEntries(left.map((s, i) => [`h${i}`, `The student took back this mistake: ${took.filter((t) => t.at === s.at).map((t) => `"${t.x.said}"`).join(", ")}. Is this other line only a detail of that same mistake, so that it falls with it: "${s.x.said}"`]))).catch((): Record<string, number> => ({})) : {} as Record<string, number>;
+  const mended = real.filter((s) => took.includes(s) || (hangs[`h${left.indexOf(s)}`] ?? 0) >= 0.6).map((s) => s.x), wrong = real.map((s) => s.x).filter((x) => !mended.includes(x));
   const seen = [...new Set(done.map((t) => t.topic))], levels = new Map(seen.map((name) => [name, best(name, done)]));
   const r = await structured<{ marks: { name: string; next: string; quote: string }[]; good: { quote: string; why: string }[]; missing: string[]; plan: string[]; next: string; talk: string }>(
     `${WHO(c)}
@@ -202,25 +256,27 @@ ${seen.map((name) => { const b = levels.get(name)!; return `  ${name}: ${["no re
   name: the topic. quote: the best 4 to 25 words of that best answer, copied exactly. next: the one fact, cause or step about this topic that would take them further and that they never said, as one plain sentence about the subject itself, at most 18 words. Never "you", never what they did or did not do.
 - good: 1 to 3 things they explained well, never one that was checked and wrong. quote: copied exactly from the viva. why: what was good about it, at most 14 words.
 - missing: up to 4 specific facts, causes or examples that they had wrong and never put right, or never said, not in the viva and not before it. Read everything they said first. Each is the right idea itself, one short sentence about the subject, never "you left out" or "you did not say", and each a different one. Fewer is fine.
-- plan: a better way to tell this, 3 to 5 steps in order. Each step names the actual content to say from this topic, at most 14 words. Never general advice like "speak clearly".
-- talk: one sentence on how it was to follow: order, examples, unexplained words. Never accent, grammar, language or speed.
-- next: one harder question for next time, at most 22 words.
+- plan: a better way to tell this, 3 to 5 steps in order, and no two steps say the same. Each step names the actual content to say from this topic, at most 14 words. Never general advice like "speak clearly".
+- talk: one sentence to the student on how easy it was to follow what they said: their order, their examples, words they did not explain. Nothing about you or your questions. Never accent, grammar, language or speed.
+- next: one harder question for next time, at most 22 words, in short everyday words and the subject words the student has used, ending with a question mark. It gives nothing away.
 Remember the language: ${polite(c.lang)}`, { "What they told others before": c.told.slice(0, 14_000), "The viva": talk(done) }, "result",
-    obj({ marks: many(obj({ name: must(), next: must(), quote: str }), 1, 8), good: list(obj({ quote: must(), why: must() })), missing: list(must(5)), plan: many(must(5), 2, 5), next: must(10), talk: must(5) }), 2600, 45_000);
-  const bad = [...wrong, ...mended]; // put right or not, it is never quoted as proof
+    obj({ marks: many(obj({ name: must(), next: must(), quote: str }), 1, 8), good: list(obj({ quote: must(), why: must() })), missing: list(must(5)), plan: many(must(5), 2, 5), next: must(10), talk: must(5) }), 2600, 45_000, (o) => steps(o.plan).length > 1 && isAsk(asksOne(o.next)));
+  const bad = [...wrong, ...mended, ...done.flatMap((t) => (t.claims ?? []).filter((x) => x.doubt))]; // put right or not, it is never quoted as proof
   const marks = seen.map((name) => {
     const { level, proof } = levels.get(name)!, m = r.marks.find((x) => x.name.trim().toLowerCase() === name.toLowerCase());
     // The proof has to come from the answer that earned the level.
-    const quote = m && proof?.answer && theirs(m.quote, proof.answer) && !onWrong(m.quote, bad) ? m.quote.trim().slice(0, 260) : (proof && ownWords(proof, bad)) ?? "";
+    const quote = m && proof?.answer && theirs(m.quote, proof.answer) && !onWrong(m.quote, bad) && !touches(m.quote, proof.answer, bad) ? m.quote.trim().slice(0, 260) : (proof && ownWords(proof, bad)) ?? "";
     return { name, level: quote ? level : 0, next: (m?.next ?? "").trim().slice(0, 200), quote: level ? quote : "" };
   });
   // What he teaches at the end has to be true, and something they have not said. "Missing" is no place for their own words.
   const teach = r.missing.map((x) => bare(x).slice(0, 260)).filter(Boolean).filter((x, i, all) => !all.slice(0, i).some((y) => alike(x, y) >= 0.8)).slice(0, 5);
-  const praise = r.good.filter((g) => theirs(g.quote, mine) && !onWrong(g.quote, bad)).slice(0, 3), none: Record<string, number> = {};
+  const praise = r.good.filter((g) => theirs(g.quote, mine) && !onWrong(g.quote, bad) && !touches(g.quote, mine, bad) && ![g.quote, g.why].some((x) => /[?？]\s*$/.test(x))).slice(0, 3), none: Record<string, number> = {};
   const [p, had] = await Promise.all([
-    judge(`Subject: ${c.field}. ${c.pages.length ? `Reference pages:\n${sheets(c.pages).slice(0, 5000)}` : ""}`, Object.fromEntries([...teach.map((x, i) => [`t${i}`, `Is this statement factually correct: ${x}`]), ...marks.flatMap((m, i) => (m.next ? [[`m${i}`, `Is this statement factually correct: ${m.next}`]] : [])), ...praise.map((g, i) => [`g${i}`, `A student said this. Is something in it factually wrong: ${g.quote}`])])).catch(() => null),
+    judge(`Subject: ${c.field}. ${c.pages.length ? `Reference pages:\n${sheets(c.pages).slice(0, 5000)}` : ""}`, Object.fromEntries([...teach.map((x, i) => [`t${i}`, `Is this statement factually correct: ${x}`]), ...marks.flatMap((m, i) => (m.next ? [[`m${i}`, `Is this statement factually correct: ${m.next}`]] : [])), ...praise.map((g, i) => [`g${i}`, `A student said this. Is something in it factually wrong: ${g.quote}`]), ...praise.map((g, i) => [`q${i}`, `${ONLY_SURE}: ${g.quote}`]), ...marks.flatMap((m, i) => (m.quote ? [[`u${i}`, `${ONLY_SURE}: ${m.quote}`]] : [])), ["talk", `Is this feedback to a student on how easy it was to follow their own explanation, and not about the examiner: ${r.talk}`]])).catch(() => null),
     judge(`Everything a student said about ${c.title}:\n${own.slice(-14_000)}`, Object.fromEntries([...teach.map((x, i) => [`t${i}`, `${SAID_IT}: ${x}`]), ...marks.flatMap((m, i) => (m.next ? [[`m${i}`, `${SAID_IT}: ${m.next}`], [`y${i}`, `${A_FACT}: ${m.next}`]] : [])), ...teach.map((x, i) => [`z${i}`, `${A_FACT}: ${x}`])])).catch(() => null),
   ]);
+  // "I don't know" is no proof. Then a claim of theirs that was right is, and without one the level goes too.
+  marks.forEach((m, i) => { if ((p?.[`u${i}`] ?? 0) < 0.6) return; m.quote = levels.get(m.name)?.proof?.claims?.find((x) => x.ok === "right" && x.said !== m.quote && !onWrong(x.said, bad))?.said ?? ""; if (!m.quote) m.level = 0; });
   const before = ownTold(c.told).trim() && marks.some((m) => !m.level) ? await judge(`What a student told a friend about ${c.title}:\n${ownTold(c.told).slice(-14_000)}`, Object.fromEntries(marks.map((m, i) => [`e${i}`, `Does the student explain "${m.name}" here, at least in a simple way?`]))).catch(() => none) : none;
   // Each thing is told once: next to its topic, or in the list.
   const once = (x: string, i: number) => !marks.slice(0, i).some((m) => alike(x, m.next) >= 0.8);
@@ -230,8 +286,8 @@ Remember the language: ${polite(c.lang)}`, { "What they told others before": c.t
   return {
     claims: read, depth: end?.depth,
     result: {
-      marks: marks.map((m, i): Mark => ({ ...m, next: m.level < 4 && fresh(`m${i}`) && once(m.next, i) ? m.next : "", ...(!m.level && (before[`e${i}`] ?? 0) >= 0.6 && { before: true }) })), good: praise.filter((_, i) => (p?.[`g${i}`] ?? 0) < 0.7).map((g) => ({ quote: g.quote.trim().slice(0, 260), why: g.why.trim().slice(0, 180) })).slice(0, 3),
-      missing: teach.filter((x, i) => fresh(`t${i}`) && !marks.some((m, j) => m.level < 4 && fresh(`m${j}`) && alike(x, m.next) >= 0.8)).slice(0, 4), plan: tidy(r.plan, 5), next: r.next.trim().slice(0, 260), talk: r.talk.trim().slice(0, 260),
+      marks: marks.map((m, i): Mark => ({ ...m, next: m.level < 4 && fresh(`m${i}`) && once(m.next, i) ? m.next : "", ...(!m.level && (before[`e${i}`] ?? 0) >= 0.6 && { before: true }) })), good: praise.filter((_, i) => (p?.[`g${i}`] ?? 0) < 0.7 && (p?.[`q${i}`] ?? 0) < 0.6).map((g) => ({ quote: g.quote.trim().slice(0, 260), why: g.why.trim().slice(0, 180) })).slice(0, 3),
+      missing: teach.filter((x, i) => fresh(`t${i}`) && !marks.some((m, j) => m.level < 4 && fresh(`m${j}`) && alike(x, m.next) >= 0.8)).slice(0, 4), plan: tidy(steps(r.plan), 5), next: isAsk(asksOne(r.next)) ? asksOne(r.next).slice(0, 260) : "", talk: (p?.talk ?? 1) >= 0.4 ? r.talk.trim().slice(0, 260) : "",
       ...(mended.length && { mended: mended.map((x) => x.said) }),
     },
   };
