@@ -120,7 +120,9 @@ export type Session = {
 export type Recall = { id: string; at: number; said: boolean; text: string };
 
 /** `exam`: the language the examiner speaks. English, unless they choose their own. */
-export type Profile = { name: string; lang: LangCode; createdAt: number; exam?: LangCode };
+export type Profile = { name: string; lang: LangCode; createdAt: number; exam?: LangCode;
+  /** What they really spoke last, if that was only English. */
+  spoke?: LangCode };
 
 export type State = {
   v: 1;

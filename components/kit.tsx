@@ -1,7 +1,7 @@
 "use client";
 import type { CSSProperties, ReactNode } from "react";
 import { Arrow, u } from "@/components/faces";
-import type { Chat, Part, Session, State, TakeKind, Viva } from "@/lib/types";
+import type { Chat, LangCode, Part, Session, State, TakeKind, Viva } from "@/lib/types";
 
 export type View =
   | { name: "intro"; step: 0 | 1 | 2 } | { name: "setup" } | { name: "show" } | { name: "home" } | { name: "stories" }
@@ -18,6 +18,8 @@ export const at = (x: number, y: number): CSSProperties => ({ left: `calc(50% + 
 export const colours = (bg: string, fg = "ink") => ({ "--bg": `var(--${bg})`, "--fg": `var(--${fg})` }) as CSSProperties;
 export const patch = (id: string, fn: (s: Session) => Session) => (st: State): State => ({ ...st, sessions: st.sessions.map((s) => (s.id === id ? fn(s) : s)) });
 
+/** Remember what they spoke, so the next talk starts in it. */
+export const spokeIn = (lang: LangCode) => (st: State): State => (st.profile && st.profile.spoke !== lang ? { ...st, profile: { ...st.profile, spoke: lang } } : st);
 export const patchChat = (id: string, fn: (c: Chat) => Chat) => (st: State): State => ({ ...st, chats: st.chats.map((c) => (c.id === id ? fn(c) : c)) });
 export const patchViva = (id: string, fn: (v: Viva) => Viva) => (st: State): State => ({ ...st, vivas: st.vivas.map((v) => (v.id === id ? fn(v) : v)) });
 

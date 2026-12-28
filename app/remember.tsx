@@ -7,6 +7,7 @@ import { post } from "@/lib/client";
 import { splitEnglish } from "@/lib/logic";
 import { noise } from "@/lib/noise";
 import { SITTING, ago, umsOf, waiting, type Um } from "@/lib/remember";
+import { homeOf } from "@/lib/spoken";
 import type { Take, Verdicts } from "@/lib/types";
 
 const EN = { voice: {}, by: "Prism checks if it came out" };
@@ -28,7 +29,7 @@ export function Remember({ state, go, change, id, now = false }: P & { id?: stri
   const [done, setDone] = useState<Record<number, boolean>>({});
   const [said, setSaid] = useState("");
   const [almost, setAlmost] = useState(false);
-  const x = list[i];
+  const x = list[i], own = homeOf(x?.session.lang ?? "en", state.profile!);
   const home = useCallback(() => go({ name: "home" }, true), [go]);
   const next = useCallback(() => { setAlmost(false); setStep("ask"); setI((n) => n + 1); }, []);
 
@@ -40,9 +41,9 @@ export function Remember({ state, go, change, id, now = false }: P & { id?: stri
   }, [x, i, change]);
   const judge = useCallback(async (heard: string) => {
     const { english } = splitEnglish(heard);
-    const r = english ? await post<{ verdicts: Verdicts }>("/api/check", { points: [x.point], question: x.session.question, text: english, lang: x.session.lang }) : { verdicts: {} as Verdicts };
+    const r = english ? await post<{ verdicts: Verdicts }>("/api/check", { points: [x.point], question: x.session.question, text: english, lang: own }) : { verdicts: {} as Verdicts };
     return { english, verdicts: r.verdicts, ok: r.verdicts[x.point.id] === "said", close: r.verdicts[x.point.id] === "unsure" };
-  }, [x]);
+  }, [x, own]);
   const onAsk = useCallback(async (_: Blob, heard: string) => { 
     const r = await judge(heard);
     // Not sure is not a no. They get one more go before any English is shown.
@@ -62,10 +63,10 @@ export function Remember({ state, go, change, id, now = false }: P & { id?: stri
   if (step === "help") {
     const line = x.session.lines[x.point.id], en = line?.en ?? x.point.en;
     return <TalkScreen key={`help${i}`} {...EN} title={en} hint="Say it once with me. Tomorrow I’ll ask again." note={line?.words?.length ? <div><Swaps list={line.words} /><p style={{ marginTop: 12, fontSize: 17, textWrap: "balance" }}>Say it once with me. Tomorrow I’ll ask again.</p></div> : undefined}
-      line={`${en.replace(/([^.!?])$/, "$1.")} Now you.`} hears={x.session.lang} asks={asks} onTake={onHelp} back={home} foot={{ label: "Skip", run: next }} />;
+      line={`${en.replace(/([^.!?])$/, "$1.")} Now you.`} hears={own} asks={asks} onTake={onHelp} back={home} foot={{ label: "Skip", run: next }} />;
   }
   return <TalkScreen key={`ask${i}${almost}`} title={almost ? "Almost.\nSay the whole idea" : `${list.length > 1 ? `${i + 1} of ${list.length}\n` : ""}Say this in English`} hint="" note={<p style={{ fontSize: `min(${u(fit(x.cue, 27))}, 27px)`, lineHeight: 1.3 }}><Own>{x.cue}</Own></p>}
-    line={almost ? "Almost. Say the whole idea once more." : x.cue} by={EN.by} voice={almost ? {} : { lang: x.session.lang }} hears={x.session.lang} asks={asks} onTake={onAsk} back={home} foot={{ label: "I’m stuck", run: () => keep(false, "") }} />;
+    line={almost ? "Almost. Say the whole idea once more." : x.cue} by={EN.by} voice={almost ? {} : { lang: x.session.lang }} hears={own} asks={asks} onTake={onAsk} back={home} foot={{ label: "I’m stuck", run: () => keep(false, "") }} />;
 }
 
 /** It came out. The um flies off and their own sentence stands where it was. */

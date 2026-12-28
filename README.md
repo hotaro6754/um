@@ -78,7 +78,7 @@ A PDF, a scan, or photos of your notes. A few seconds later you see the ideas in
 
 ## Eight ways to talk
 
-Telugu, Hindi, Tamil, Kannada, Malayalam, Marathi and Odia, each mixed with English, or only English. Um and Bun talk the way you chose. The examiner asks in English, because the real one usually will. One tap changes that, and he understands you either way.
+Telugu, Hindi, Tamil, Kannada, Malayalam, Marathi and Odia, each mixed with English, or only English. Um and Bun answer in what you spoke last: pick Hindi, explain in English, and they talk English until you go back. The examiner asks in English, because the real one usually will. One tap changes that, and he understands you either way.
 
 <br>
 
@@ -209,7 +209,7 @@ npm run build && npm start     # http://localhost:3000
 The microphone needs `localhost` or `https`. The front page is at `/` and the app is at `/talk`. On a laptop the app is drawn inside a phone.
 
 ```bash
-npm test                       # 98 tests, no key needed
+npm test                       # 105 tests, no key needed
 npm run typecheck
 ```
 

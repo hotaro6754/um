@@ -9,8 +9,9 @@ import { chatOf, ideasOut, saidOut, topics, turnOf } from "@/lib/topic";
 import type { LangCode, Line, Point, Session, State, Take, TakeKind, Verdicts, Word } from "@/lib/types";
 import { noise, setQuiet, poke, type Who } from "@/lib/noise";
 import { umsOf, waiting } from "@/lib/remember";
+import { homeOf, spoken, startIn } from "@/lib/spoken";
 import { without } from "@/lib/words";
-import { Go, Letters, Own, at, colours, newId, patch, type Change, type Go as Goto, type P, type View } from "@/components/kit";
+import { Go, Letters, Own, at, colours, newId, patch, spokeIn, type Change, type Go as Goto, type P, type View } from "@/components/kit";
 import { Swaps, TalkScreen } from "@/components/talk";
 import { Ears, Explain } from "./bun";
 import { Remember } from "./remember";
@@ -75,7 +76,7 @@ function Setup({ state, go, change }: P) {
     location.assign("/talk");
   };
   const done = () => {
-    change((s) => ({ ...s, profile: { createdAt: Date.now(), ...s.profile, name: name.trim(), lang: code } }));
+    change((s) => ({ ...s, profile: { createdAt: Date.now(), ...s.profile, name: name.trim(), lang: code, spoke: undefined } }));
     go({ name: "home" }, true);
   };
   return (
@@ -103,21 +104,21 @@ function Setup({ state, go, change }: P) {
 /* ---------- Talking ---------- */
 /** Say it once, in any order. Um hands back the ideas that were in it. With an id, this adds to what he already has. */
 function Tell({ state, go, change, id }: P & { id?: string }) {
-  const code = state.profile!.lang, s = state.sessions.find((x) => x.id === id);
+  const code = state.profile!.lang, s = state.sessions.find((x) => x.id === id), now = s?.lang ?? startIn(state.profile!);
   const onTake = useCallback(async (_: Blob, text: string) => {
-    const takes: Take[] = [...(s?.takes ?? []), { kind: "own", text, at: Date.now(), verdicts: {} }];
-    const r = await post<{ title: string; field: string; ask: string; points: Point[] }>("/api/points", { text: takes.filter((t) => t.kind === "own").map((t) => t.text).join("\n").slice(-9000), lang: code });
+    const takes: Take[] = [...(s?.takes ?? []), { kind: "own", text, at: Date.now(), verdicts: {} }], tongue = spoken(text, code, now);
+    const r = await post<{ title: string; field: string; ask: string; points: Point[] }>("/api/points", { text: takes.filter((t) => t.kind === "own").map((t) => t.text).join("\n").slice(-9000), lang: tongue });
     if (!r.points.length) throw new Error("I heard you, but found no idea in it yet. Pick one thing and tell me how it works.");
     const next: Session = {
-      ...(s ?? { id: newId(), createdAt: Date.now(), lang: code, topic: "talk", lines: {} }), title: s?.title ?? (r.title || "My topic"), field: r.field, ask: r.ask,
+      ...(s ?? { id: newId(), createdAt: Date.now(), topic: "talk", lines: {} }), lang: tongue, title: s?.title ?? (r.title || "My topic"), field: r.field, ask: r.ask,
       question: s?.question ?? `Tell me about ${r.title || "your topic"}.`, points: r.points,
       // New ideas make an old English practice out of date, so it starts again.
       takes: takes.filter((t) => t.kind === "own"), ...(s && { lines: {}, recalls: [] }),
     };
-    change((st) => ({ ...st, sessions: [next, ...st.sessions.filter((x) => x.id !== next.id)] }));
+    change((st) => spokeIn(tongue)({ ...st, sessions: [next, ...st.sessions.filter((x) => x.id !== next.id)] }));
     go({ name: "know", id: next.id }, true);
-  }, [change, code, go, s]);
-  return <TalkScreen title={s?.ask || "What’s on your mind?"} hint={s ? "Only the new part. I have the rest." : `Any subject. ${mix(code)} is fine. Go in any order. Soon you’ll teach it to Bun.`} line={s?.ask || phrases(code).tell} voice={{ lang: code }} hears={code} onTake={onTake} back={() => go(s ? { name: "know", id: s.id } : { name: "home" }, true)} />;
+  }, [change, code, now, go, s]);
+  return <TalkScreen title={s?.ask || "What’s on your mind?"} hint={s ? "Only the new part. I have the rest." : `Any subject. ${mix(code)} is fine. Go in any order. Soon you’ll teach it to Bun.`} line={s?.ask || phrases(now).tell} voice={{ lang: now }} hears={code} onTake={onTake} back={() => go(s ? { name: "know", id: s.id } : { name: "home" }, true)} />;
 }
 
 /** The ideas come out of Um's mouth one by one. Next they say the same thing once more, only in English. Someone who speaks English tells it again with the list out of sight. */
@@ -154,14 +155,14 @@ function Know({ s, state, go, change }: P & { s: Session }) {
  * The same ideas, only in English. If their own language slips in, Um stops there once, gives the English for
  * exactly those words, and they start again. A second slip is not stopped: it becomes an um on the next screen.
  */
-function Talk({ s, kind, idea, go, change }: P & { s: Session; kind: TakeKind; idea?: string }) {
-  const cur = s.points.find((p) => p.id === idea) ?? s.points.find((p) => stuck(s).includes(p.id)), own = lang(s.lang).english;
+function Talk({ s, state, kind, idea, go, change }: P & { s: Session; kind: TakeKind; idea?: string }) {
+  const cur = s.points.find((p) => p.id === idea) ?? s.points.find((p) => stuck(s).includes(p.id)), home = homeOf(s.lang, state.profile!), own = lang(home).english;
   const [slip, setSlip] = useState<Word[] | null>(null);
   const onTake = useCallback(async (_: Blob, heard: string) => {
-    const { english, slipped } = splitEnglish(heard), first = kind === "english" && !slip && s.lang !== "en";
+    const { english, slipped } = splitEnglish(heard), first = kind === "english" && !slip && home !== "en";
     const [{ verdicts, words = [] }, help] = await Promise.all([
-      english ? post<{ verdicts: Verdicts; words?: Word[] }>("/api/check", { points: s.points, question: s.question, text: english, lang: s.lang }) : { verdicts: {} as Verdicts, words: [] as Word[] },
-      first && slipped.length ? post<{ words: Word[] }>("/api/help", { lang: s.lang, mixed: heard }).catch(() => ({ words: [] })) : null,
+      english ? post<{ verdicts: Verdicts; words?: Word[] }>("/api/check", { points: s.points, question: s.question, text: english, lang: home }) : { verdicts: {} as Verdicts, words: [] as Word[] },
+      first && slipped.length ? post<{ words: Word[] }>("/api/help", { lang: home, mixed: heard }).catch(() => ({ words: [] })) : null,
     ]);
     // Their own language counts whichever letters it was written down in.
     const all = [...slipped, ...words.map((w) => w.own)];
@@ -170,9 +171,9 @@ function Talk({ s, kind, idea, go, change }: P & { s: Session; kind: TakeKind; i
     change(patch(s.id, (x) => ({ ...x, takes: [...x.takes, take] })));
     if (first && all.length) { setSlip([...(help?.words ?? []), ...words].slice(0, 4)); return; } // Even with no words to give, they still get to start again.
     go({ name: "story", id: s.id }, true);
-  }, [s, kind, slip, change, go]);
+  }, [s, home, kind, slip, change, go]);
   const back = () => go({ name: takeOf(s, "english") ? "story" : "know", id: s.id }, true);
-  const talk = { voice: {}, hears: s.lang, by: "Prism checks what came out", onTake, back };
+  const talk = { voice: {}, hears: home, by: "Prism checks what came out", onTake, back };
   if (slip) return <TalkScreen key="again" {...talk} title={`Some ${own} slipped in. Start again, only English.`} hint="" note={slip.length > 0 && <Swaps list={slip} />} line={["You mixed. No problem.", slip.length > 0 && `${slip.map((w) => w.en).join(", ")}.`, "Now start again, only in English."].filter(Boolean).join(" ")} />;
   if (kind === "retry" && cur) {
     const l = s.lines[cur.id];

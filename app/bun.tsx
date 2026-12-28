@@ -1,14 +1,15 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Arrow, Back, Bun, Check, Cross, Mic, Play, Sound, u, type Mood } from "@/components/faces";
-import { Block, Dots, Go, HOW, Heard, Own, Quote, Said, Steps, colours, fit, newId, patchChat, type P, type View } from "@/components/kit";
+import { Block, Dots, Go, HOW, Heard, Own, Quote, Said, Steps, colours, fit, newId, patchChat, spokeIn, type P, type View } from "@/components/kit";
 import { heardByUm as everything } from "@/lib/topic";
 import { clearedUp, gotWrong, ownPart } from "@/lib/ground";
 import { hush, keepAudio, post, prepare, replay, speak } from "@/lib/client";
 import { phrases } from "@/lib/languages";
 import { isQuiet, noise } from "@/lib/noise";
-import type { Chat, Part, Review, Score, Slip } from "@/lib/types";
+import type { Chat, LangCode, Part, Review, Score, Slip } from "@/lib/types";
 import { useLine, useTake } from "@/lib/useTake";
+import { homeOf, spoken, startIn } from "@/lib/spoken";
 import { listenFor } from "@/lib/words";
 import { Recorder } from "./viva";
 
@@ -37,7 +38,8 @@ const score = (parts: Part[]): Score => ({ clear: parts.filter((p) => p.how === 
 export function Explain({ state, go, change, view }: P & { view: Extract<View, { name: "bun" }> }) {
   const [id, setId] = useState(view.id);
   const c = state.chats.find((x) => x.id === id), s = state.sessions.find((x) => x.id === (c?.from ?? view.from));
-  const lang = c?.lang ?? s?.lang ?? state.profile!.lang, say = phrases(lang), title = c?.title ?? s?.title;
+  // He talks the way they talked last. What he listens for stays the language they picked.
+  const lang = c?.lang ?? s?.lang ?? startIn(state.profile!), own = homeOf(lang, state.profile!), say = phrases(lang), title = c?.title ?? s?.title;
   const [wrong, setWrong] = useState<number[]>([]);
   const [last, setLast] = useState(false);
   const [gone, setGone] = useState(false);
@@ -46,14 +48,15 @@ export function Explain({ state, go, change, view }: P & { view: Extract<View, {
   const home = () => go({ name: "home" });
 
   /** He starts thinking as soon as an answer sounds finished, so the reply is ready when the turn ends. */
-  const thought = useRef<{ text: string; reply: Promise<Reply> } | null>(null);
-  const think = useCallback((heard: string) => {
+  const thought = useRef<{ text: string; reply: Promise<Reply & { lang: LangCode }> } | null>(null);
+  const think = useCallback((heard: string, said = heard) => {
     if (thought.current?.text === heard) return thought.current.reply;
-    const reply = post<Reply>("/api/bun", { lang, title, turns: [...(c?.turns ?? []), { who: "you", text: heard }], not: c?.misheard, left: c?.left, had: c?.parts, slips: c?.slips, quiet: isQuiet(), do: c?.back ? "back" : undefined });
+    const tongue = spoken(said, own, lang);
+    const reply = post<Reply>("/api/bun", { lang: tongue, title, turns: [...(c?.turns ?? []), { who: "you", text: heard }], not: c?.misheard, left: c?.left, had: c?.parts, slips: c?.slips, quiet: isQuiet(), do: c?.back ? "back" : undefined }).then((r) => ({ ...r, lang: tongue }));
     thought.current = { text: heard, reply };
-    reply.then((r) => { if (r.ask) prepare(`${r.got} ${r.ask}`.trim(), "bun", lang); }, () => { thought.current = null; });
+    reply.then((r) => { if (r.ask) prepare(`${r.got} ${r.ask}`.trim(), "bun", tongue); }, () => { thought.current = null; });
     return reply;
-  }, [c, lang, title]);
+  }, [c, lang, own, title]);
 
   /** Um already heard this. Bun gets every word of it, so nobody explains the same thing twice. */
   const heardByUm = c ? "" : everything(s);
@@ -63,19 +66,20 @@ export function Explain({ state, go, change, view }: P & { view: Extract<View, {
     try {
       const r = await think(heardByUm);
       thought.current = null;
-      const next: Chat = { id: newId(), createdAt: Date.now(), lang, title: s!.title, from: s!.id, first: score(r.parts), start: r.parts, parts: r.parts, slips: r.slips, word: r.word, left: r.left, back: r.lines, turns: [{ who: "you", text: heardByUm }, ...(r.lines ? [] : [{ who: "bun" as const, text: `${r.got} ${r.ask}`.trim(), kind: r.kind }])] };
+      const next: Chat = { id: newId(), createdAt: Date.now(), lang: r.lang, title: s!.title, from: s!.id, first: score(r.parts), start: r.parts, parts: r.parts, slips: r.slips, word: r.word, left: r.left, back: r.lines, turns: [{ who: "you", text: heardByUm }, ...(r.lines ? [] : [{ who: "bun" as const, text: `${r.got} ${r.ask}`.trim(), kind: r.kind }])] };
       change((st) => ({ ...st, chats: [next, ...st.chats.filter((x) => x.from !== next.from)] }));
       setId(next.id);
       history.replaceState({ ...history.state, view: { name: "bun", id: next.id } }, "");
     } catch (e) { setErr((e as Error).message); }
-  }, [heardByUm, think, lang, s, change]);
+  }, [heardByUm, think, s, change]);
   useEffect(() => { if (heardByUm && !begun.current) { begun.current = true; void begin(); } }, [heardByUm, begin]);
 
   const t = useTake(useCallback(async (wav: Blob, heard: string) => {
     if (c && last) {
-      const r = await post<{ parts: Part[]; slips: Slip[]; review: Review }>("/api/bun", { do: "review", fresh: true, lang, title, turns: [{ who: "you", text: heard }], slips: c.slips });
+      const tongue = spoken(heard, own, lang);
+      const r = await post<{ parts: Part[]; slips: Slip[]; review: Review }>("/api/bun", { do: "review", fresh: true, lang: tongue, title, turns: [{ who: "you", text: heard }], slips: c.slips });
       await keepAudio(c.id, wav);
-      change(patchChat(c.id, (x) => ({ ...x, parts: r.parts, slips: r.slips, now: score(r.parts), review: r.review, final: { text: heard, at: Date.now() } })));
+      change(patchChat(c.id, (x) => ({ ...x, lang: tongue, parts: r.parts, slips: r.slips, now: score(r.parts), review: r.review, final: { text: heard, at: Date.now() } })));
       noise("happy", "bun");
       setLast(false);
       return;
@@ -83,20 +87,20 @@ export function Explain({ state, go, change, view }: P & { view: Extract<View, {
     // If they tapped a line he got wrong, he is told which one.
     const off = c?.back?.filter((_, i) => wrong.includes(i)) ?? [];
     const text = gotWrong(off, heard);
-    const r = await think(text);
+    const r = await think(text, heard);
     thought.current = null;
     const turns: Chat["turns"] = [...(c?.turns ?? []), { who: "you", text }], parts = r.parts.length ? r.parts : c?.parts ?? [];
     const next: Chat = {
-      ...(c ?? { id: newId(), createdAt: Date.now(), lang, title: title ?? (r.title || "Something new"), from: s?.id, first: score(parts), start: parts }),
-      parts, slips: r.slips ?? c?.slips, tip: r.tip, turns: r.lines ? turns : [...turns, { who: "bun", text: `${r.got} ${r.ask}`.trim(), kind: r.kind }], word: r.word, left: r.left, back: r.lines, review: undefined,
+      ...(c ?? { id: newId(), createdAt: Date.now(), title: title ?? (r.title || "Something new"), from: s?.id, first: score(parts), start: parts }),
+      lang: r.lang, parts, slips: r.slips ?? c?.slips, tip: r.tip, turns: r.lines ? turns : [...turns, { who: "bun", text: `${r.got} ${r.ask}`.trim(), kind: r.kind }], word: r.word, left: r.left, back: r.lines, review: undefined,
     };
     setWrong([]);
-    change((st) => ({ ...st, chats: [next, ...st.chats.filter((x) => x.id !== next.id)] }));
+    change((st) => spokeIn(r.lang)({ ...st, chats: [next, ...st.chats.filter((x) => x.id !== next.id)] }));
     if (!c) { setId(next.id); history.replaceState({ ...history.state, view: { name: "bun", id: next.id } }, ""); }
-  }, [c, s, lang, title, think, last, wrong, change]), {
-    who: "bun", lang, words: listenFor(),
+  }, [c, s, lang, own, title, think, last, wrong, change]), {
+    who: "bun", lang: own, words: listenFor(),
     // Only an answer to his question gets a quick reply. Nobody hurries a whole explanation.
-    ...(last || wrong.length ? {} : { ahead: think }), ...(c && !last && !c.back ? { asks: c.turns.at(-1)?.text } : {}),
+    ...(last || wrong.length ? {} : { ahead: (x: string) => void think(x) }), ...(c && !last && !c.back ? { asks: c.turns.at(-1)?.text } : {}),
   });
 
   /** Speech recognition got a word wrong and he is asking about it. Forget the word and ask the next thing. */
