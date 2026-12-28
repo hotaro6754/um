@@ -225,7 +225,7 @@ Remember the language: ${polite(c.lang)}`, { "What they told others before": c.t
   // Each thing is told once: next to its topic, or in the list.
   const once = (x: string, i: number) => !marks.slice(0, i).some((m) => alike(x, m.next) >= 0.8);
   // If nobody could check what they said, nothing is called missing.
-  const fresh = (k: string) => !!had && (p?.[k] ?? 1) >= 0.6 && (had[k] ?? 0) < 0.5 && (had[k.replace("m", "y").replace("t", "z")] ?? 1) >= 0.7;
+  const fresh = (k: string) => !!had && (p?.[k] ?? 1) >= 0.6 && (had[k] ?? 0) < 0.3 && (had[k.replace("m", "y").replace("t", "z")] ?? 1) >= 0.7;
   const tidy = (l: string[], n: number) => l.map((x) => x.trim().slice(0, 260)).filter(Boolean).slice(0, n);
   return {
     claims: read, depth: end?.depth,

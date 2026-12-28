@@ -68,7 +68,7 @@ function Intro({ step, go }: { step: 0 | 1 | 2; go: Goto }) {
 
 function Setup({ state, go, change }: P) {
   const [name, setName] = useState(state.profile?.name ?? "");
-  const [code, setCode] = useState<LangCode>(state.profile?.lang ?? "te");
+  const [code, setCode] = useState<LangCode | null>(state.profile?.lang ?? null); // never picked for them
   const [sure, setSure] = useState(false);
   const wipe = async () => {
     if (!sure) return setSure(true);
@@ -76,6 +76,7 @@ function Setup({ state, go, change }: P) {
     location.assign("/talk");
   };
   const done = () => {
+    if (!code) return;
     change((s) => ({ ...s, profile: { createdAt: Date.now(), ...s.profile, name: name.trim(), lang: code, spoke: undefined } }));
     go({ name: "home" }, true);
   };
@@ -85,9 +86,10 @@ function Setup({ state, go, change }: P) {
         <label htmlFor="name" style={{ fontSize: 20, fontWeight: 550, display: "block", marginTop: u(26) }}>I’m Um. And you are?</label>
         <input id="name" className="name" value={name} maxLength={24} autoComplete="given-name" enterKeyHint="done" placeholder="Your name" onChange={(e) => setName(e.target.value)} />
         <h1 style={{ fontSize: u(46), marginTop: u(40) }}>How do you talk with friends?</h1>
-        <p style={{ marginTop: 10, fontSize: 18, lineHeight: 1.25 }}>{code === "en" ? "All three will talk like that too." : "Um and Bun talk like that too. The examiner asks in English, until you change it."}</p>
+        <p style={{ marginTop: 10, fontSize: 18, lineHeight: 1.25 }}>{!code ? "Um and Bun will talk like that too." : code === "en" ? "All three will talk like that too." : "Um and Bun talk like that too. The examiner asks in English, until you change it."}</p>
         <div role="radiogroup" aria-label="Language" style={{ position: "relative", display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 18 }}>
-          {LANGUAGES.map((l) => {
+          {/* English is first, because it has no other language beside it and the last row sits under the button. */}
+          {[...LANGUAGES].sort((a, b) => Number(b.code === "en") - Number(a.code === "en")).map((l) => {
             const on = l.code === code;
             return <button key={l.code} role="radio" aria-checked={on} onClick={() => setCode(l.code)} className="press" style={{ ...(l.code === "en" && { gridColumn: "1 / -1" }), height: u(76), borderRadius: 30, background: on ? "var(--ink)" : "#fff", color: on ? "var(--milk)" : "var(--ink)", textAlign: "left", padding: "0 20px", fontSize: u(27), fontWeight: 500, letterSpacing: "-.045em", lineHeight: 1.05, transition: "background .25s, color .25s, scale .25s var(--spring)" }}>{l.english}{l.code !== "en" && <span style={{ display: "block", fontSize: 15, letterSpacing: 0, opacity: 0.72 }}>+ English</span>}</button>;
           })}
@@ -96,7 +98,7 @@ function Setup({ state, go, change }: P) {
         {state.profile && <button onClick={wipe} style={{ minHeight: 48, marginTop: 14, fontWeight: 600, textDecoration: "underline", textUnderlineOffset: 4 }}>{sure ? "Tap again to delete everything" : "Delete everything on this phone"}</button>}
       </div>
       <div className="veil" />
-      <Go onClick={done} disabled={!name.trim()} icon={<Arrow />} style={{ position: "fixed" }}>{state.profile && name.trim() ? "Save" : name.trim() ? `Nice to meet you, ${name.trim()}` : "Type your name first"}</Go>
+      <Go onClick={done} disabled={!name.trim() || !code} icon={<Arrow />} style={{ position: "fixed" }}>{!name.trim() ? "Type your name first" : !code ? "Pick a language" : state.profile ? "Save" : `Nice to meet you, ${name.trim()}`}</Go>
     </main>
   );
 }

@@ -195,7 +195,7 @@ Remember the language: ${style(c.lang)}`, { "The whole conversation": talk(c.tur
     parts: withSlips(parts, slips), slips,
     review: {
       good: kept(good, 0).map((g) => ({ quote: cut(g.quote, 260), why: cut(g.why) })).slice(0, 3),
-      add: add.filter((_, i) => ok[good.length + i] && had && (had[`h${i}`] ?? 0) < 0.5).slice(0, 5), plan: steps.slice(0, 5), start: ok.at(-1) ? start : "",
+      add: add.filter((_, i) => ok[good.length + i] && had && (had[`h${i}`] ?? 0) < 0.3).slice(0, 5), plan: steps.slice(0, 5), start: ok.at(-1) ? start : "",
     },
   };
 }
