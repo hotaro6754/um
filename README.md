@@ -138,7 +138,7 @@ A wrapper sends your words to a model and shows you its reply. Here the models n
 * **Turn taking is ours.** A speech detector runs in your browser. If you stopped halfway through a thought, it keeps waiting.
 * **The examiner checks his own answers.** When a student asks him something, Prism reads his reply before it is spoken. On 13 test replies in four languages, every wrong one scored 0.95 or more and every right one 0.34 or less. A wrong reply is written again, and if that fails too he says he is not sure. It is still a model checking a model. A price is different, because he can't know it: once he told a student a village would pay "about five thousand rupees". Now code stops any amount that is not in the student's own pages.
 * **"I don't know" is a real answer.** He leaves that question and asks an easier one, closer to something you did say. It is never counted as something you got right.
-* **Bun does not nod along.** He used to call a wrong point "clear" when it was explained well. Now 105B lists every claim in an answer, Prism gives a second opinion, and he has to write the real fact and pass one more check before he says anything. We tuned this on 16 short talks and then tried 12 new ones on other subjects. Of the 28, 14 had mistakes in them. He caught something wrong in all 14, and never corrected any of the right ones. We wrote those talks ourselves with clear mistakes, so real talks will be harder. If Bun is the one who got something wrong, you tap his line and it is never counted against you.
+* **Bun does not nod along.** He used to call a wrong point "clear" when it was explained well. Now 105B lists every claim in an answer, Prism gives a second opinion, and he has to write the real fact and pass one more check before he says anything. We tuned this on 16 short talks and then tried 12 new ones on other subjects. Of the 28, 14 had mistakes in them. The first time he caught something wrong in all 14, and never corrected any of the right ones. When we ran them again he still left every right one alone, but one Malayalam mistake about veins got past him twice in three tries. We wrote those talks ourselves with clear mistakes, so real talks will be harder. If Bun is the one who got something wrong, you tap his line and it is never counted against you.
 * **Bun's memory is code, not a prompt.** Told to "stay away from what you already asked", 105B still asked about judicial review four times in one Hindi talk and never about the other ideas. Now the list of ideas is made once, the app keeps it, and each question is checked against it. In the next Hindi talks, all four questions were about different ideas.
 * **We measured the model and worked around it.** On one real story, 105B handed back an empty form in 8 of 8 tries. With a smallest length on each field it was 0 of 8.
 
@@ -209,7 +209,7 @@ npm run build && npm start     # http://localhost:3000
 The microphone needs `localhost` or `https`. The front page is at `/` and the app is at `/talk`. On a laptop the app is drawn inside a phone.
 
 ```bash
-npm test                       # 81 tests, no key needed
+npm test                       # 98 tests, no key needed
 npm run typecheck
 ```
 
