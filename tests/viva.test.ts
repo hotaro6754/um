@@ -255,6 +255,14 @@ test("the last question is not one they answered already", async () => {
   assert.equal((await over({ next: cooker[0].question }, [cooker[0]])).next, "", "nothing left to practise");
   assert.equal((await over({ next: cooker[1].question })).next, cooker[1].question, "they did not know it, so it is worth practising");
 });
+test("he never tells a mistake of theirs as a fact, not in his question and not in the last one", async () => {
+  const f = "damp air dries sweat faster", bad = "Damp air dries sweat faster, so who takes the heat from the skin?", fine = "What does the fan do to the sweat?";
+  const falls = (x: string) => (/take the wrong statement for granted|goes against the truth/.test(x) ? (x.includes(bad) ? 0.9 : 0.1) : /about what the student just said/.test(x) ? 0.9 : 0.1);
+  const one = async (first: string, spare: string) => { const s = sarvam({ answer: { gist: "Sweat.", claims: [{ said: f, meaning: "Damp air dries sweat faster.", ok: "wrong", why: "It is slower." }], depth: 1, gap: "none", asked: "none" }, second: { checks: [{ n: 1, truth: "It is slower.", student: "wrong" }] }, next: { reply: "", act: "challenge", topic: "Sweat", basis: "said", page: 0, question: first, spare } }, (x) => (/factually wrong/.test(x) ? 0.9 : falls(x)));
+    try { return (await next({ ...viva, map: [{ name: "Sweat", depth: 1 }], turns: [{ act: "open", topic: "Sweat", question: "What dries sweat?", basis: "said", answer: `I think ${f} on every day.` }] })).turn.question; } finally { s.stop(); } };
+  assert.equal(await one(bad, fine), fine);
+  assert.equal(await one(bad, bad), `You said “${f}”. Why do you think so?`);
+});
 test("asking twice about one thing is pushing", () => {
   const t = (topic: string, act: Turn["act"]) => ({ act, topic, question: "?", basis: "said", answer: "Because it does." }) as Turn;
   assert.ok(!pushedOn([t("Soil", "open")], "Soil"));

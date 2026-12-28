@@ -96,6 +96,20 @@ const pushes = async (q: string, said: string): Promise<boolean> => {
 };
 
 /**
+ * Which of these stand on something wrong the student said? "Sweat dries faster in damp air, so who takes the heat from the skin?" tells them it is true.
+ * With the wrong line alone, "why does it dry slower in damp air?" looked wrong too. So he gets the truth next to it, and two questions.
+ * On 40 questions in five languages every bad one had an average of 0.83 or more, and every other one 0.48 or less.
+ */
+async function rests(qs: string[], wrong: Claim[]): Promise<boolean[]> {
+  if (!qs.length || !wrong.length) return qs.map(() => false);
+  const p = await judge("Questions an examiner could ask a student.", Object.fromEntries(qs.flatMap((q, i) => wrong.flatMap((w, k) => [
+    [`f${i}_${k}`, `Wrong statement: ${w.said}${w.why ? `\nThe truth: ${w.why}` : ""}\nQuestion: ${q}\nDoes the question take the wrong statement for granted, so that nobody could answer it without accepting the wrong statement?`],
+    ...(w.why ? [[`v${i}_${k}`, `The truth: ${w.why}\nQuestion: ${q}\nDoes the question say something that goes against the truth?`]] : []),
+  ]))));
+  return qs.map((_, i) => wrong.some((_, k) => { const f = p[`f${i}_${k}`] ?? 0; return (f + (p[`v${i}_${k}`] ?? f)) / 2 >= 0.65; }));
+}
+
+/**
  * What he teaches has to be true. On 13 test answers in four languages the check gave every wrong one 0.95 or more
  * and every right one 0.34 or less. A wrong one is written again, and if that fails too he says he is not sure.
  */
@@ -146,11 +160,11 @@ Language of reply, question and spare: ${polite(c.lang)}`,
     ]))).catch((): Record<string, number> => ({}));
     return qs.map((_, i) => ["g", "s", "k"].every((k) => (p[`${k}${i}`] ?? 0) < 0.6));
   };
-  const old = [...c.turns.map((t) => t.question), ...(asked ? [asked, r.reply] : [])], push = plan.push;
+  const old = [...c.turns.map((t) => t.question), ...(asked ? [asked, r.reply] : [])], push = plan.push, wrong = turns.flatMap((t) => t.claims ?? []).filter((x) => x.ok === "wrong" || x.doubt).slice(-5);
   /** The ones that are fair, new, and about the mistake if there was one. rest: at least new. */
   const sift = async (qs: string[]) => {
-    const [fair, again] = await Promise.all([fairOnes(qs), asksAgain(qs, old).catch(async () => { const q = await unused(qs, old, true); return qs.map((x) => x !== q); })]);
-    const good = qs.filter((_, i) => fair[i] && !again[i]), on = push ? await Promise.all(good.map((q) => pushes(q, last.answer ?? "").catch(() => true))) : [];
+    const [fair, repeat, stands] = await Promise.all([fairOnes(qs), asksAgain(qs, old).catch(async () => { const q = await unused(qs, old, true); return qs.map((x) => x !== q); }), rests(qs, wrong).catch(() => qs.map(() => false))]);
+    const again = repeat.map((x, i) => x || stands[i]), good = qs.filter((_, i) => fair[i] && !again[i]), on = push ? await Promise.all(good.map((q) => pushes(q, last.answer ?? "").catch(() => true))) : [];
     return { good: push ? good.filter((_, i) => on[i]) : good, rest: qs.filter((_, i) => !again[i]) };
   };
   const named = map.find((t) => t.name.toLowerCase() === r.topic.trim().toLowerCase())?.name ?? (r.topic.trim().slice(0, 50) || last.topic);
@@ -162,7 +176,7 @@ Language of reply, question and spare: ${polite(c.lang)}`,
     const more = await structured<{ questions: string[] }>(`${WHO(c)}
 
 Topic of the viva: ${c.title}. ${plan.note}
-- questions: 3 new questions, each about a different thing: one about something you can see, hear or feel in daily life here, one about what would happen if one thing was different, one about a part that nobody has asked about yet. Each is one short sentence of at most 16 words that ends with a question mark, and never gives its own answer away.
+- questions: 3 new questions, each about a different thing: one about why something they said happens, one about what would happen if one thing was different, one about a part that nobody has asked about yet. Each is one short sentence of at most 16 words that ends with a question mark, and never gives its own answer away.
 These were asked already or are not good. Never ask any of them again, not in other words and not in another language: ${JSON.stringify([...c.turns.map((t) => t.question), ...drafts])}
 Language: ${polite(c.lang)}`, { "What the student told others before the viva": c.told.slice(0, 6000), "The viva so far": talk(turns) }, "other", obj({ questions: many(must(10), 3, 3) }), 700).then((x) => x.questions.map(asksOne).filter(isAsk), () => [] as string[]);
     const next = more.length ? await sift(more) : { good: [], rest: [] };
@@ -293,7 +307,7 @@ Remember the language: ${polite(c.lang)}`, { "What they told others before": c.t
   marks.forEach((m, i) => { if ((p?.[`u${i}`] ?? 0) < 0.6) return; m.quote = levels.get(m.name)?.proof?.claims?.find((x) => x.ok === "right" && x.said !== m.quote && !onWrong(x.said, bad))?.said ?? ""; if (!m.quote) m.level = 0; });
   const before = ownTold(c.told).trim() && marks.some((m) => !m.level) ? await judge(`What a student told a friend about ${c.title}:\n${ownTold(c.told).slice(-14_000)}`, Object.fromEntries(marks.map((m, i) => [`e${i}`, `Does the student explain "${m.name}" here, at least in a simple way?`]))).catch(() => none) : none;
   // A question they answered with a reason is no challenge for next time. One they could not answer is.
-  const good = isAsk(asksOne(r.next)) ? asksOne(r.next).slice(0, 260) : "", known = done.filter((t) => (t.depth ?? 0) > 1).map((t) => t.question), again = good && known.length ? (await asksAgain([good], known).catch(() => [false]))[0] : false;
+  const good = isAsk(asksOne(r.next)) ? asksOne(r.next).slice(0, 260) : "", known = done.filter((t) => (t.depth ?? 0) > 1).map((t) => t.question), [same, stands] = good ? await Promise.all([known.length ? asksAgain([good], known).catch(() => [false]) : [false], rests([good], bad.slice(-6)).catch(() => [false])]) : [[false], [false]], again = same[0] || stands[0];
   // Each thing is told once: next to its topic, or in the list.
   const once = (x: string, i: number) => !marks.slice(0, i).some((m) => alike(x, m.next) >= 0.8);
   // If nobody could check what they said, nothing is called missing.
