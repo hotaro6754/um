@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Arrow, u } from "@/components/faces";
+import { SPARE } from "@/lib/intime";
 import type { Chat, LangCode, Part, Session, State, TakeKind, Viva } from "@/lib/types";
 
 export type View =
@@ -45,9 +46,9 @@ export const By = ({ children }: { children: string }) => <small className="by">
 /** What speech recognition wrote down from their last answer, so they can see it before he goes on. */
 /** Says that it is still going when an answer takes long, so a slow line does not look like a dead one. */
 export function Busy({ says }: { says: string }) {
-  const [long, setLong] = useState(false);
-  useEffect(() => { const t = setTimeout(() => setLong(true), 8000); return () => clearTimeout(t); }, []);
-  return <>{long ? "Still thinking" : says}</>;
+  const [long, setLong] = useState("");
+  useEffect(() => { const t = [setTimeout(() => setLong("Still thinking"), 8000), setTimeout(() => setLong("Slow line. Trying again"), SPARE + 1000)]; return () => t.forEach(clearTimeout); }, []);
+  return <>{long || says}</>;
 }
 /** Indian scripts need more room for the same words, and a long line would run onto his face. */
 export const Heard = ({ text }: { text?: string }) => { const n = /[\u0900-\u0DFF]/.test(text ?? "") ? 56 : 90; return text ? <p className="in heard">I heard: “<Own>{text.length > n ? `${text.slice(0, n).replace(/\s+\S*$/, "")}…` : text}</Own>”</p> : null; };

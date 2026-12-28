@@ -78,7 +78,7 @@ export function Explain({ state, go, change, view }: P & { view: Extract<View, {
     if (c && last) {
       const tongue = spoken(heard, own, lang);
       const r = await post<{ parts: Part[]; slips: Slip[]; review: Review }>("/api/bun", { do: "review", fresh: true, lang: tongue, title, turns: [{ who: "you", text: heard }], slips: c.slips });
-      await keepAudio(c.id, wav);
+      void keepAudio(c.id, wav);
       change(patchChat(c.id, (x) => ({ ...x, lang: tongue, parts: r.parts, slips: r.slips, now: score(r.parts), review: r.review, final: { text: heard, at: Date.now() } })));
       noise("happy", "bun");
       setLast(false);
@@ -169,9 +169,9 @@ export function Explain({ state, go, change, view }: P & { view: Extract<View, {
         {c!.back!.map((l, i) => { const x = wrong.includes(i); return (
           <button key={l} aria-pressed={x} aria-label={`${l} Tap if this is wrong.`} onClick={() => { noise("tap"); setWrong(x ? wrong.filter((k) => k !== i) : [...wrong, i]); }} className="press in" style={{ animationDelay: `${0.5 + i * 0.35}s`, background: x ? "var(--ink)" : "#fff", color: x ? "var(--milk)" : "var(--ink)", borderRadius: 26, padding: "11px 12px 11px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, textAlign: "left", fontSize: 17.5, lineHeight: 1.2, letterSpacing: "-.02em", textDecoration: x ? "line-through" : "none" }}><Own>{l}</Own><span style={{ opacity: x ? 1 : 0.55, display: "flex" }}><Cross /></span></button>); })}
       </div>
-      {err && <p role="alert" style={{ marginTop: 14, fontWeight: 600 }}>{err}</p>}
+      {err && !reading && <div role="alert" style={{ marginTop: 14 }}><p style={{ fontWeight: 600 }}>{err}</p><button className="link" onClick={() => go({ name: "viva", from: s?.id, chat: c!.id })}>Go on to the examiner</button></div>}
     </div>
-    {fix || busy || t.phase === "error" ? <Recorder t={t} ready label="Let me fix that" /> : <Go onClick={finish} disabled={reading}>{reading ? "Thinking about how you told it" : "Yes, that’s it"}</Go>}
+    {fix || busy || t.phase === "error" ? <Recorder t={t} ready label="Let me fix that" /> : <Go onClick={finish} disabled={reading}>{reading ? <Busy says="Thinking about how you told it" /> : err ? "Try again" : "Yes, that’s it"}</Go>}
   </>;
   else body = <>
     <div className="abs scroll" style={{ left: 26, right: 24, top: u(72), maxHeight: u(kind ? 350 : 268), paddingBottom: 8 }} aria-live="polite">

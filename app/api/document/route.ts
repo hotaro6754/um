@@ -1,4 +1,5 @@
 import { trim } from "@/lib/ground";
+import { READING } from "@/lib/intime";
 import { isLang, lang } from "@/lib/languages";
 import { BadInput, route } from "@/lib/route";
 import { embed, readScan } from "@/lib/sarvam";
@@ -33,4 +34,4 @@ export const POST = route(async (req) => {
   ]);
   if (!doc.ideas.length) throw new BadInput("I couldn't find anything to ask about. Try a fuller document.");
   return Response.json({ ...doc, shelf: { chunks, vectors: pack(vectors.flat()) } });
-}, 60);
+}, 60, READING - 3000);

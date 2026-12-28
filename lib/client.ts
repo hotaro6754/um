@@ -4,6 +4,7 @@ import { isQuiet, wakeNoise } from "./noise.ts";
 import { loadEars, toWav } from "./mic.ts";
 import { soften } from "./soft.ts";
 import { pieces } from "./pieces.ts";
+import { intime, READING } from "./intime.ts";
 
 import { KEY } from "./store.ts";
 export { EMPTY, latest, load, save } from "./store.ts";
@@ -13,12 +14,16 @@ async function read<T>(r: Response): Promise<T> {
   if (!r.ok) throw new Error(j.error || "That didn't work. Try again.");
   return j;
 }
-const net = async (path: string, init: RequestInit) => {
-  try { return await fetch(path, init); } catch { throw new Error("You're offline. Your recording is still here."); }
-};
-export const post = async <T,>(path: string, body: unknown) =>
-  read<T>(await net(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
-export const send = async <T,>(path: string, form: FormData) => read<T>(await net(path, { method: "POST", body: form }));
+/** The second try leaves out the cookies, which this app has none of: then the browser opens a new connection, and the first one may be dead. */
+const net = <T,>(path: string, init: RequestInit, take: (r: Response) => Promise<T>, limit?: number, spare?: number) => intime(async (signal, again) => {
+  let r: Response;
+  try { r = await fetch(path, { ...init, signal, ...(again && { credentials: "omit" }) }); } catch { throw new Error("You're offline. Your recording is still here."); }
+  return take(r);
+}, limit, spare);
+const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+export const post = <T,>(path: string, body: unknown) => net(path, json(body), (r) => read<T>(r));
+/** A document, or a page of it. */
+export const bring = <T,>(x: FormData | object) => net("/api/document", x instanceof FormData ? { method: "POST", body: x } : json(x), (r) => read<T>(r), READING, READING);
 
 export type Heard = { text: string; /** Sounds like a finished answer. */ done: boolean };
 export async function hear(wav: Blob, language: LangCode, opt: { words?: string[]; asks?: string; /** A piece of a longer answer may be empty. */ quiet?: boolean } = {}): Promise<Heard> {
@@ -27,7 +32,7 @@ export async function hear(wav: Blob, language: LangCode, opt: { words?: string[
   f.set("lang", language);
   if (opt.words?.length) f.set("words", JSON.stringify(opt.words));
   if (opt.asks) f.set("asks", opt.asks.slice(0, 400));
-  const r = await send<Heard>("/api/transcribe", f);
+  const r = await net("/api/transcribe", { method: "POST", body: f }, (x) => read<Heard>(x));
   if (!r.text.trim() && !opt.quiet) throw new Error("I couldn't hear that. Come a little closer and try again.");
   return r;
 }
@@ -70,9 +75,7 @@ function clip(text: string, voice: Voice, lang?: LangCode): Promise<Clip> {
   let c = clips.get(key);
   if (!c) {
     c = (async () => {
-      const r = await fetch("/api/speak", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, voice, lang }) });
-      if (!r.ok) throw 0;
-      const blob = await r.blob(), rate = 24000;
+      const blob = await net("/api/speak", json({ text, voice, lang }), (r) => { if (!r.ok) throw 0; return r.blob(); }, 10_000, 5000), rate = 24000;
       try {
         const pcm = soften((await new OfflineAudioContext(1, 1, rate).decodeAudioData(await blob.arrayBuffer())).getChannelData(0), rate);
         return { blob: toWav([pcm], rate), open: shape(pcm, rate) };

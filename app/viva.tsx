@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Arrow, Back, Cast, Mic, Pages, Sheet, Sound, Strict, u, type Verdict } from "@/components/faces";
 import { Block, Busy, By, Go, Heard, Letters, Own, Quote, Said, Steps, at, colours, fit, newId, patchViva, type P, type View } from "@/components/kit";
-import { findShelf, keepShelf, post, prepare, send } from "@/lib/client";
+import { bring, findShelf, keepShelf, post, prepare } from "@/lib/client";
 import { mix } from "@/lib/languages";
 import { noise } from "@/lib/noise";
 import { LEVEL, QUESTIONS, REASON, pushedOn, scoreLine, told as toldOf, verdict, vivaOf } from "@/lib/topic";
@@ -129,7 +129,7 @@ export function Viva({ state, go, change, view }: P & { view: Extract<View, { na
     more={() => change(patchViva(v.id, (x) => ({ ...x, result: undefined, most: x.turns.length + 3, turns: [...x.turns, { act: "challenge", topic: x.result!.marks[0]?.name ?? x.title, question: x.result!.next, basis: "subject" }] })))} />;
   if (!v && !told) return <Stand t={t} back={back} lang={own} ready title="What do you want to defend?" size={50} note={`Tell me everything you know about it, in ${mix(own)}. Then I will ask.`}><Recorder t={t} ready label="Tell him" /></Stand>;
   if (!v || !v.begun || ending) return !v || ending || swapping
-    ? <Stand t={t} back={back} lang={lang} ready={false} reading={!err} title={err || (ending ? "Let me think about what you showed me." : "Let me read what you said first.")} size={err ? 32 : 46}>{err ? <Go onClick={() => { if (ending || v) return void end(); setErr(""); open(told, lang).catch((e) => setErr((e as Error).message)); }}>Try again</Go> : <Go onClick={() => {}} disabled>{ending ? "Looking for proof in your words" : "Reading"}</Go>}</Stand>
+    ? <Stand t={t} back={back} lang={lang} ready={false} reading={!err} title={err || (ending ? "Let me think about what you showed me." : "Let me read what you said first.")} size={err ? 32 : 46}>{err ? <Go onClick={() => { if (ending || v) return void end(); setErr(""); open(told, lang).catch((e) => setErr((e as Error).message)); }}>Try again</Go> : <Go onClick={() => {}} disabled><Busy key={String(ending)} says={ending ? "Looking for proof in your words" : "Reading"} /></Go>}</Stand>
     : <Stand t={t} back={back} lang={lang} low ready title={v.title} size={fit(v.title, 46)} before={<p style={{ fontSize: 17, marginBottom: 8, color: "#cfe8df" }}>So this is about</p>} note={<>
       {v.heard.length > 0 && <><p style={{ fontWeight: 650, color: "var(--milk)" }}>What I understood from you</p>{v.heard.map((h) => <p key={h} style={{ marginTop: 7, display: "flex", gap: 9 }}><i aria-hidden="true" style={{ width: 7, height: 7, marginTop: 8, borderRadius: 4, background: "var(--yellow)", flex: "none" }} /><Own>{h}</Own></p>)}</>}
       {own !== "en" && <button className="pill" onClick={swap} style={{ marginTop: 14 }} aria-label={`He speaks ${mix(lang)}. Tap to change.`}>He asks in {mix(lang)}. Change</button>}
@@ -202,7 +202,7 @@ async function shrink(file: File): Promise<File> {
 async function scan(file: File, lang: LangCode): Promise<string[]> {
   const f = new FormData();
   f.set("file", file, file.name.replace(/[^\w.-]/g, "_")); f.set("lang", lang);
-  return (await send<{ pages: string[] }>("/api/document", f)).pages;
+  return (await bring<{ pages: string[] }>(f)).pages;
 }
 /** A scan too big to send in one go is drawn here, on the phone, and sent page by page. */
 async function scanPages(pdf: PDFDocumentProxy, lang: LangCode, tell: Tell): Promise<{ pages: string[]; missed: number[] }> {
@@ -257,7 +257,7 @@ export function Bring({ state, go, change }: P) {
       let before = 0;
       const missed = read.flatMap((r) => { const from = before; before += r.pages.length; return (r.missed ?? []).map((n) => n + from); });
       setBusy(pages.length > 1 ? `Reading all ${pages.length} pages.` : "Reading it.");
-      const { shelf, ...r } = await post<{ title: string; field: string; ideas: Report["ideas"]; shelf: Shelf }>("/api/document", { pages });
+      const { shelf, ...r } = await bring<{ title: string; field: string; ideas: Report["ideas"]; shelf: Shelf }>({ pages });
       const report: Report = { id: newId(), createdAt: Date.now(), title: r.title || files[0].name.replace(/\.\w+$/, ""), field: r.field, pages: pages.length, ideas: r.ideas, ...(missed.length && { missed }) };
       await keepShelf(report.id, shelf);
       change((s) => ({ ...s, reports: [report, ...s.reports] }));

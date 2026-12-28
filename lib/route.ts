@@ -1,5 +1,6 @@
 import "server-only";
 import { BAD_ANSWER, caller, DAILY_CAP, NETWORK_CAP, SarvamError } from "./sarvam.ts";
+import { LATE, SERVER } from "./intime.ts";
 import type { Point } from "./types.ts";
 
 type Hits = Map<string, { n: number; until: number }>;
@@ -30,14 +31,14 @@ export class BadInput extends Error {}
 const say = (status: number, error: string) => Response.json({ error }, { status });
 
 /** Same errors everywhere, in words a student can act on. */
-export function route<A extends unknown[]>(fn: (req: Request, ...rest: A) => Promise<Response>, max = 120) {
+export function route<A extends unknown[]>(fn: (req: Request, ...rest: A) => Promise<Response>, max = 120, ms = SERVER) {
   const hits: Hits = new Map();
   return async (req: Request, ...rest: A): Promise<Response> => {
     if (!ours(req)) return say(403, "Open the app to use this.");
     const who = from(req);
     if (limited(hits, who, max, 60_000)) return say(429, "That was a lot in one minute. Wait a moment and try again.");
     try {
-      return await caller.run(who, () => fn(req, ...rest));
+      return await caller.run({ who, until: Date.now() + ms }, () => fn(req, ...rest));
     } catch (e) {
       if (e instanceof BadInput) return say(400, e.message);
       if (e instanceof SarvamError && e.status === 402) return say(503, "The app has used up its voice credits for now. Your work is saved.");
@@ -45,6 +46,7 @@ export function route<A extends unknown[]>(fn: (req: Request, ...rest: A) => Pro
       if (e instanceof SarvamError && e.message === DAILY_CAP) return say(503, "Um has talked enough for one day. Your work is saved. Come back tomorrow.");
       if (e instanceof SarvamError && e.status === 429) return say(503, "Too many people are talking right now. Try again in a minute.");
       if (e instanceof SarvamError && e.message === BAD_ANSWER) return say(502, "I heard you, but lost my train of thought. Nothing is lost. Try again.");
+      if ((e instanceof Error && e.name === "TimeoutError") || (e instanceof SarvamError && e.message === LATE)) return say(504, LATE);
       console.error(e);
       return say(502, "We couldn't reach the voice service. Your recording is still here. Try again.");
     }

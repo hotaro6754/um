@@ -288,7 +288,7 @@ ${seen.map((name) => { const b = levels.get(name)!; return `  ${name}: ${["no re
 - talk: one sentence to the student on how easy it was to follow what they said: their order, their examples, words they did not explain. Nothing about you or your questions. Never accent, grammar, language or speed.
 - next: one harder question for next time that was not asked in the viva, at most 22 words, in short everyday words and the subject words the student has used, ending with a question mark. It gives nothing away.
 Remember the language: ${polite(c.lang)}`, { "What they told others before": c.told.slice(0, 14_000), "The viva": talk(done) }, "result",
-    obj({ marks: many(obj({ name: must(), next: must(), quote: str }), 1, 8), good: list(obj({ quote: must(), why: must() })), missing: list(must(5)), plan: many(must(5), 2, 5), next: must(10), talk: must(5) }), 2600, 45_000, (o) => steps(o.plan).length > 1 && isAsk(asksOne(o.next)));
+    obj({ marks: many(obj({ name: must(), next: must(), quote: str }), 1, 8), good: list(obj({ quote: must(), why: must() })), missing: list(must(5)), plan: many(must(5), 2, 5), next: must(10), talk: must(5) }), 2600, undefined, (o) => steps(o.plan).length > 1 && isAsk(asksOne(o.next)));
   const bad = [...wrong, ...mended, ...done.flatMap((t) => (t.claims ?? []).filter((x) => x.doubt))]; // put right or not, it is never quoted as proof
   const marks = seen.map((name) => {
     const { level, proof } = levels.get(name)!, m = r.marks.find((x) => x.name.trim().toLowerCase() === name.toLowerCase());

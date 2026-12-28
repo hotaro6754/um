@@ -103,7 +103,7 @@ export function useMic(on: OnSound) {
     const ctx = new AudioContext();
     try {
       void ctx.resume();
-      await ctx.audioWorklet.addModule("/mic-1.js");
+      await Promise.race([ctx.audioWorklet.addModule("/mic-1.js"), new Promise((_, no) => setTimeout(no, 8000))]);
     } catch { quit(); void ctx.close(); opening.current = false; setState("idle"); return onFail(); }
     if (!opening.current) { quit(); return void ctx.close(); }
 

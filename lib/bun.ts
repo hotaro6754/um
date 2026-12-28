@@ -196,7 +196,7 @@ Language of everything you write, except quotes: ${style(c.lang)}
 - plan: the order to tell it next time, 3 to 5 steps. Each step says the actual content from this topic, at most 14 words: the thing itself and what follows from it. Never general advice, and never "explain" or "tell".
 - start: two or three sentences they could open with, built from their own best words and examples, easy to say aloud. Add no fact they did not say, except a right fact given above.
 Remember the language: ${style(c.lang)}`, { "The whole conversation": talk(c.turns) }, "review",
-    obj({ parts: partsOf, good: list(obj({ quote: must(), why: must() })), add: many(obj({ idea: must(), fact: must(12) }), 1, 5), plan: many(must(5), 2, 5), start: must(20) }), 3000, 40_000);
+    obj({ parts: partsOf, good: list(obj({ quote: must(), why: must() })), add: many(obj({ idea: must(), fact: must(12) }), 1, 5), plan: many(must(5), 2, 5), start: must(20) }), 3000);
   const cut = (s: string, n = 220) => s.trim().slice(0, n), parts = c.had.length ? c.had : tidy(r.parts), slips = await place(c.slips, parts);
   const good = r.good.filter((g) => theirs(g.quote, said) && !onWrong(g.quote, c.slips)), add = r.add.map((a) => ({ idea: parts.find((x) => alike(x.idea, a.idea) >= 0.6)?.idea ?? "", fact: cut(a.fact, 260) })).filter((a) => parts.find((x) => x.idea === a.idea)?.how !== "clear"), plan = r.plan.map((x) => cut(x)).filter(Boolean), start = cut(r.start, 500);
   // He is teaching now, so everything he says is checked first. A line that fails is left out.
