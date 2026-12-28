@@ -123,6 +123,9 @@ export function verdict(turns: Turn[], r: Result): { title: string; proud: boole
   return { title, proud: held > 0 && held >= of / 2 && !wrong.length, wrong };
 }
 
+/** The same in one line, for the lists. */
+export const scoreLine = (v: Viva): string => { const r = v.result!, n = verdict(v.turns, r).wrong.length; return `${r.marks.filter((m) => m.level > 1).length} of ${r.marks.length} parts held up${n ? `, ${n} to put right` : ""}`; };
+
 /** A real question and not a piece of the form, like "<&spare&>?" or ",Low pressure", which the model writes now and then. */
 export const isAsk = (q: string) => /[?？]$/.test(q) && /^["“‘']?[\p{L}\p{N}]/u.test(q) && !/[<>{}&]/.test(q) && q.split(/\s+/).length > 2;
 

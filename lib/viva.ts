@@ -237,8 +237,13 @@ export async function finish(c: Case): Promise<{ result: Result; claims?: Claim[
   // They may have found it themselves when he pushed. Then it is something they learned, not something they got wrong.
   const slips = done.flatMap((t, i) => (t.claims ?? []).filter((x) => x.ok === "wrong").map((x) => ({ x, at: i, later: i < done.length - 1 })));
   const own = [ownTold(c.told), mine].filter(Boolean).join("\n");
-  const back = slips.length ? await judge(`Subject: ${c.field}.\n${talk(done).slice(-14_000)}`, Object.fromEntries(slips.flatMap((s, i) => [[`s${i}`, `${ONLY_SURE}: ${s.x.said}`], ...(s.later ? [[`b${i}`, `The student said "${s.x.said}", which is wrong${s.x.why ? ` (${s.x.why})` : ""}. In a later answer, does the student take it back or say the right thing instead?`]] : [])]))).catch((): Record<string, number> => ({})) : {} as Record<string, number>;
-  const real = slips.filter((_, i) => (back[`s${i}`] ?? 0) < 0.6);
+  // Two questions, two readings: with the whole talk in front of it, an "I don't know" from another answer rubs off on every line.
+  const [sure, back] = await Promise.all([
+    slips.length ? judge(`Subject: ${c.field}.`, Object.fromEntries(slips.map((s, i) => [`s${i}`, `${ONLY_SURE}: ${s.x.said}`]))).catch((): Record<string, number> => ({})) : {} as Record<string, number>,
+    slips.some((s) => s.later) ? judge(`Subject: ${c.field}.\n${talk(done).slice(-14_000)}`, Object.fromEntries(slips.flatMap((s, i) => (s.later ? [[`b${i}`, `The student said "${s.x.said}", which is wrong${s.x.why ? ` (${s.x.why})` : ""}. In a later answer, does the student take it back or say the right thing instead?`]] : [])))).catch((): Record<string, number> => ({})) : {} as Record<string, number>,
+  ]);
+  // It was asked once already, when the answer came in. Alone, a half like "so food cooks faster there" scored 0.67 here, and "that is a proven fact" 0.95.
+  const real = slips.filter((_, i) => (sure[`s${i}`] ?? 0) < 0.85);
   const took = real.filter((s) => (back[`b${slips.indexOf(s)}`] ?? 0) >= 0.6), left = took.length ? real.filter((s) => !took.includes(s) && took.some((t) => t.at === s.at)) : [];
   // "This copy stays in the muscle" falls with "they keep a copy of the virus". Nobody has to take back every half of it.
   const hangs = left.length ? await judge(`Subject: ${c.field}.\n${talk(done).slice(-14_000)}`, Object.fromEntries(left.map((s, i) => [`h${i}`, `The student took back this mistake: ${took.filter((t) => t.at === s.at).map((t) => `"${t.x.said}"`).join(", ")}. Is this other line only a detail of that same mistake, so that it falls with it: "${s.x.said}"`]))).catch((): Record<string, number> => ({})) : {} as Record<string, number>;

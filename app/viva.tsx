@@ -5,7 +5,7 @@ import { Block, Busy, By, Go, Heard, Letters, Own, Quote, Said, Steps, at, colou
 import { findShelf, keepShelf, post, prepare, send } from "@/lib/client";
 import { mix } from "@/lib/languages";
 import { noise } from "@/lib/noise";
-import { LEVEL, QUESTIONS, REASON, pushedOn, told as toldOf, verdict, vivaOf } from "@/lib/topic";
+import { LEVEL, QUESTIONS, REASON, pushedOn, scoreLine, told as toldOf, verdict, vivaOf } from "@/lib/topic";
 import type { Claim, Depth, LangCode, Report, Result, Shelf, Topic, Turn, Viva as Exam } from "@/lib/types";
 import type { PDFDocumentProxy } from "unpdf/pdfjs";
 import { useLine, useTake } from "@/lib/useTake";
@@ -293,7 +293,7 @@ export function ReportScreen({ state, go, report }: P & { report: Report }) {
         </div>
         <h1 style={{ fontSize: 24, letterSpacing: "-.03em", lineHeight: 1.1, margin: "20px 0 16px" }}><Own>{report.title}</Own></h1>
         {!!report.missed?.length && <p style={{ margin: "-6px 0 16px" }}>{unread(report.missed)}</p>}
-        {past.filter((v) => v.result).map((v) => <button key={v.id} className="row" onClick={() => go({ name: "viva", id: v.id })}><span><b>Last viva</b><br />{v.result!.marks.filter((m) => m.level > 1).length} of {v.result!.marks.length} parts held up</span><Arrow /></button>)}
+        {past.filter((v) => v.result).map((v) => <button key={v.id} className="row" onClick={() => go({ name: "viva", id: v.id })}><span><b>Last viva</b><br />{scoreLine(v)}</span><Arrow /></button>)}
         {report.ideas.map((i) => <div key={i.name} className="row" style={{ alignItems: "flex-start" }}><span><span style={{ fontSize: 21, fontWeight: 600, letterSpacing: "-.03em" }}><Own>{i.name}</Own></span><br /><Own>{i.note}</Own></span><span style={{ flex: "none", fontSize: 15, paddingTop: 4 }}>page {i.page}</span></div>)}
       </div>
       <div className="veil" />

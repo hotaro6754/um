@@ -5,7 +5,7 @@ import { Arrow, Back, Bun, Bye, Cast, Cross, Listening, Mic, Pages, PlugFace, Pu
 import { EMPTY, forget, latest, load, post, save, speak, wake } from "@/lib/client";
 import { LANGUAGES, lang, mix, phrases } from "@/lib/languages";
 import { gained, known, saidInEnglish, saidNow, splitEnglish, stuck, takeOf } from "@/lib/logic";
-import { chatOf, ideasOut, saidOut, topics, turnOf } from "@/lib/topic";
+import { chatOf, ideasOut, saidOut, scoreLine, topics, turnOf } from "@/lib/topic";
 import type { LangCode, Line, Point, Session, State, Take, TakeKind, Verdicts, Word } from "@/lib/types";
 import { noise, setQuiet, poke, type Who } from "@/lib/noise";
 import { umsOf, waiting } from "@/lib/remember";
@@ -307,7 +307,7 @@ function Stories({ state, go }: P) {
     <main className="s" style={colours("blue")}>
       <div className="abs scroll" style={{ inset: 0, padding: "calc(max(12px, env(safe-area-inset-top)) + 58px) 24px 60px" }}>
         <h1 style={{ fontSize: u(61), marginBottom: 26 }}>Your topics</h1>
-        {state.vivas.map((v) => <button key={v.id} className="row" onClick={() => go({ name: "viva", id: v.id })}><span><b>{v.title}</b><br />{v.result ? `Examiner: ${v.result.marks.filter((m) => m.level > 1).length} of ${v.result.marks.length} parts held up` : `Examiner: question ${v.turns.length} is waiting`}</span><Arrow /></button>)}
+        {state.vivas.map((v) => <button key={v.id} className="row" onClick={() => go({ name: "viva", id: v.id })}><span><b>{v.title}</b><br />{v.result ? `Examiner: ${scoreLine(v)}` : `Examiner: question ${v.turns.length} is waiting`}</span><Arrow /></button>)}
         {list.map((t) => { const s = state.sessions.find((x) => x.id === t.from); return (
           <button key={t.from ?? t.chat} className="row" onClick={() => go(s ? { name: "know", id: s.id } : { name: "bun", id: t.chat })}>
             <span><b>{t.title}</b><br />{s && takeOf(s, "english") ? `${saidInEnglish(s).size} of ${s.points.length} said in English` : t.said}</span><Arrow />

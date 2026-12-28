@@ -49,7 +49,8 @@ export function Busy({ says }: { says: string }) {
   useEffect(() => { const t = setTimeout(() => setLong(true), 8000); return () => clearTimeout(t); }, []);
   return <>{long ? "Still thinking" : says}</>;
 }
-export const Heard = ({ text }: { text?: string }) => text ? <p className="in heard">I heard: “<Own>{text.length > 90 ? `${text.slice(0, 90).replace(/\s+\S*$/, "")}…` : text}</Own>”</p> : null;
+/** Indian scripts need more room for the same words, and a long line would run onto his face. */
+export const Heard = ({ text }: { text?: string }) => { const n = /[\u0900-\u0DFF]/.test(text ?? "") ? 56 : 90; return text ? <p className="in heard">I heard: “<Own>{text.length > n ? `${text.slice(0, n).replace(/\s+\S*$/, "")}…` : text}</Own>”</p> : null; };
 
 export const HOW: Record<Part["how"], string> = { clear: "Clear", thin: "Named, not explained", lost: "Lost me", wrong: "Not right" };
 /** One dot for each part of what they explained: full when Bun gets it. */

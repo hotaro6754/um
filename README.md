@@ -133,13 +133,14 @@ A wrapper sends your words to a model and shows you its reply. Here the models n
 
 * **Nothing is taken on trust.** 105B writes. Prism is asked about it separately and gives a probability. Plain code decides, and throws out what fails. Prism is itself [built on 105B](https://docs.sarvam.ai/api/token-factory/models/sarvam-prism), so this is a second look and not an independent judge. That is why quotes are matched by code, letter for letter.
 * **A hard question earns nothing.** "Applied" and "Defended" come only from what your answer showed, never from what he asked. What he did not test, he says he did not test. The reason next to each level is written by code, so it always fits the level. Nothing is listed as missing before Prism has compared it with everything you said, to him, to Bun and to Um.
-* **You are not called wrong on a hunch.** Both checks have to agree. If only one doubts you, he pushes on that point and never says it is wrong.
+* **You are not called wrong on a hunch.** 105B and Prism each check every claim. When something looks wrong, a model that other people trained is asked too. If they do not agree, he pushes on that point and never says it is wrong, and that answer counts as "Mentioned" at most.
+* **He does not walk past a mistake.** His next question is about the exact thing you had wrong, and it may not give the right fact away. If no question passes both checks, he reads your own words back and asks why you think so. If you take it back, the last page says you put it right yourself. While one mistake stands, he never says "I believe you".
 * **Code decides the next move.** [`moves`](lib/topic.ts) tells the examiner what he may do now: probe, challenge, try a real case, make it simpler, or move on. So he can't sit on one topic or go easy for the whole viva.
 * **One memory.** What you told Um goes to Bun, and both go to the examiner, in the words you used.
 * **Turn taking is ours.** A speech detector runs in your browser. If you stopped halfway through a thought, it keeps waiting.
 * **The examiner checks his own answers.** When a student asks him something, Prism reads his reply before it is spoken. On 13 test replies in four languages, every wrong one scored 0.95 or more and every right one 0.34 or less. A wrong reply is written again, and if that fails too he says he is not sure. It is still a model checking a model. A price is different, because he can't know it: once he told a student a village would pay "about five thousand rupees". Now code stops any amount that is not in the student's own pages.
-* **"I don't know" is a real answer.** He leaves that question and asks an easier one, closer to something you did say. It is never counted as something you got right.
-* **Bun does not nod along, and he does not correct on a hunch.** 105B lists every claim in an answer and Prism checks each one. When something looks wrong, a model that other people trained is asked too, because 105B and Prism can share a mistake. He speaks up only if it agrees, and only after the real fact is written down and has passed one more check. We wrote 112 short talks in 11 languages and marked them right or wrong before running them: 57 with a mistake, 55 with none. Many are hard on purpose, with one small mistake inside a good answer, or something true that sounds false. Each was played three times to the version before this one and to this one. Mistakes he let pass: **14 of 171 before, 6 of 171 now**. Right talks he corrected: 1 of 165, both times. We used 14 of the talks for tuning, and fixed some wording after seeing earlier runs of the others. Why not 105B for that second opinion too? We tried, with its own prompt, on the 98 talks not used for tuning: it let 6 of 150 mistakes pass and corrected 4 of 144 right talks. GLM let 4 pass and corrected 1. He still often accepts that thunder three seconds after the lightning means three kilometres. If Bun is the one who got something wrong, you tap his line and it is never counted against you. Two more checks came later: the claim has to be what you really said, and the fact has to go against it. With them, one run over the same 112 talks caught 54 of 57 mistakes and corrected none of the 55 right ones. A mistake you take back leaves his list.
+* **"I don't know" is a real answer.** He leaves that question and asks an easier one, closer to something you did say. It is never counted as something you got right, and he never asks the same thing again in other words.
+* **Bun does not nod along, and he does not correct on a hunch.** 105B lists every claim in an answer and Prism checks each one. When something looks wrong, a model that other people trained is asked too, because 105B and Prism can share a mistake. He speaks up only if it agrees, and only after the real fact is written down and has passed one more check. We wrote 112 short talks in 11 languages and marked them right or wrong before running them: 57 with a mistake, 55 with none. Many are hard on purpose, with one small mistake inside a good answer, or something true that sounds false. Each was played three times to the version before this one and to this one. Mistakes he let pass: **14 of 171 before, 6 of 171 now**. Right talks he corrected: 1 of 165, both times. We used 14 of the talks for tuning, and fixed some wording after seeing earlier runs of the others. Why not 105B for that second opinion too? We tried, with its own prompt, on the 98 talks not used for tuning: it let 6 of 150 mistakes pass and corrected 4 of 144 right talks. GLM let 4 pass and corrected 1. He still often accepts that thunder three seconds after the lightning means three kilometres. If Bun is the one who got something wrong, you tap his line and it is never counted against you. Two more checks came later: the claim has to be what you really said, and the fact has to go against it. With them, and with the last changes to this version, one run over the same 112 talks caught 53 of 57 mistakes and corrected none of the 55 right ones. A mistake you take back leaves his list. If you insist on one, he does not give in: that part never turns clear.
 * **Bun's memory is code, not a prompt.** Told to "stay away from what you already asked", 105B still asked about judicial review four times in one Hindi talk and never about the other ideas. Now the list of ideas is made once, the app keeps it, and each question is checked against it. In the next Hindi talks, all four questions were about different ideas.
 * **We measured the model and worked around it.** On one real story, 105B handed back an empty form in 8 of 8 tries. With a smallest length on each field it was 0 of 8.
 
@@ -184,8 +185,11 @@ Small checks on our own test sets, using computer-made voices.
 | Wrong things it caught, same 14 | **5 of 6** |
 | Words of 7 languages written in English letters, caught in the English round, 9 sentences | **9 of 9**, after a fix for the one it first missed |
 | Broken but clean English wrongly called mixed, 9 sentences | **0 of 9** |
-| Mistakes Bun let pass, 57 talks with a mistake, three times each | **6 of 171** |
-| Right talks Bun corrected by mistake, 55 talks, three times each | **1 of 165** |
+| Mistakes Bun let pass, 57 talks with a mistake, once each, this version | **4 of 57** |
+| Right talks Bun corrected by mistake, 55 talks, once each, this version | **0 of 55** |
+| The same two, an earlier version, three times each | 6 of 171, 1 of 165 |
+| Mistakes the examiner let pass, the same 57 talks as an answer to him, once each | **3 of 57** |
+| Right talks the examiner called wrong, the same 55 | **0 of 55** |
 | A 12 page scan of 17 MB read, page by page | **21 s** |
 
 <br>
@@ -213,7 +217,7 @@ npm run build && npm start     # http://localhost:3000
 The microphone needs `localhost` or `https`. The front page is at `/` and the app is at `/talk`. On a laptop the app is drawn inside a phone.
 
 ```bash
-npm test                       # 130 tests, no key needed
+npm test                       # 155 tests, no key needed
 npm run typecheck
 ```
 
