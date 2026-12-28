@@ -1,15 +1,16 @@
 import "server-only";
-import { alike, ownPart, sentence, theirs } from "./ground.ts";
+import { agree, alone } from "./agree.ts";
+import { alike, ownPart, plain, sentence, theirs } from "./ground.ts";
 import { friendly, lang } from "./languages.ts";
 import { SAID } from "./logic.ts";
 import { judge, many, must, structured, unless } from "./sarvam.ts";
 import { second } from "./second.ts";
 import { states } from "./states.ts";
 import { isAsk, opinion, single } from "./topic.ts";
-import type { Claim, LangCode, Part, Slip } from "./types.ts";
+import type { Claim, Doubt, LangCode, Part, Slip } from "./types.ts";
 
 type Said = { who: "you" | "bun"; text: string }[];
-export type Checked = { slips: Slip[]; /** What Bun says before his question: a wrong point put right, or the point they left out. */ note: string; kind?: "fix" | "add"; ask: string };
+export type Checked = { slips: Slip[]; /** What Bun says before his question: a wrong point put right, or the point they left out. */ note: string; kind?: "fix" | "add"; ask: string; /** Not settled: he asks why, and calls none of it clear. */ unsure?: Doubt[]; /** Nothing could be checked this time. */ blind?: true };
 
 const str = { type: "string", maxLength: 300 };
 const obj = (properties: Record<string, object>) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
@@ -23,26 +24,29 @@ const NOT_WRONG = "Simplified but basically true is right. An opinion, a story o
  * Is what they just said true? A friend who nods at everything is no help.
  * The model reads the claims, Prism and a model from outside Sarvam each give their own opinion, and the real fact has to be written before anyone is told they are wrong.
  */
-export async function check(c: { lang: LangCode; title?: string; turns: Said; slips: Slip[]; not: string[]; /** Parts of the earlier explanation that looked false and were not checked yet. */ doubts?: string[]; /** A last telling, all of it once more. */ again?: boolean }): Promise<Checked> {
+export async function check(c: { lang: LangCode; title?: string; turns: Said; slips: Slip[]; not: string[]; /** What was not settled before. */ doubts?: Doubt[]; /** A last telling, all of it once more. */ again?: boolean }): Promise<Checked> {
   const said = ownPart(c.turns.at(-1)!.text), asked = c.turns.at(-2)?.who === "bun" ? c.turns.at(-2)!.text : "", none: Record<string, number> = {};
-  const quiet: Checked = { slips: c.slips, note: "", ask: "" };
+  const quiet: Checked = { slips: c.slips, note: "", ask: "", unsure: c.doubts ?? [] };
   if (said.trim().split(/\s+/).length < 2) return quiet;
+  const lines = said.split(/(?<=[.!?।])\s+/).filter((x) => !/[?？]\s*$/.test(x)).slice(0, 30), stated = lines.join(" ");
+  // One changed word in the copy, like "the student's soil" for "the soil", and the claim used to vanish without a word.
+  const pin = (x: string) => theirs(x, stated) ? x : lines.map((l) => ({ l, n: alike(l, x) })).sort((a, b) => b.n - a.n).find((y) => y.n >= 0.7)?.l;
   const r = await structured<{ field: string; claims: { said: string; meaning: string; truth: string; ok: Claim["ok"] }[]; gap: string }>(
     `You check facts for a student who is explaining something out loud. ${c.title ? `The topic: ${c.title}. ` : ""}They speak an Indian language mixed with English, and the words come from speech recognition. Put real content in every field.
 - field: the school or college subject this belongs to.
 - claims: up to 7 separate things they state about the subject in their newest message, also small ones, and also when they give a wrong cause or mix two things up. A question or "I don't know" is not a claim. said: 3 to 16 words copied exactly from the message${c.lang !== "en" ? `, every letter as it is there: ${lang(c.lang).english} stays in ${lang(c.lang).script} letters, never in the letters of another language` : ""}. meaning: the claim as one plain English sentence that makes sense alone, with the condition or cause they gave for it, exactly as they mean it, also when it is wrong. truth: what is really true about exactly this, one plain English sentence. ok: "right", "wrong" or "unsure". ${NOT_WRONG} "wrong" only if a textbook would clearly say something else. Judge each claim alone: a true thing that follows after a wrong start is still right.
 - gap: ${asked ? `Bun asked them: ${asked} The one fact or reason that a full answer to this needs and that they have not said, one plain English sentence. If they do not know, the answer itself. If they answered it well, write "none".` : `write "none".`}`,
     { "The conversation before": talk(c.turns.slice(0, -1)) || "Nothing yet.", "Their newest message": said }, "facts",
-    obj({ field: must(), claims: { type: "array", maxItems: 7, items: obj({ said: must(), meaning: must(), truth: must(), ok: { type: "string", enum: ["right", "wrong", "unsure"] } }) }, gap: str }), 2000, undefined, (o) => !o.claims.length || o.claims.some((x) => theirs(x.said, said))).catch(unless(null));
-  if (!r) return quiet;
-  const lines = said.split(/(?<=[.!?।])\s+/).filter((x) => !/[?？]\s*$/.test(x)).slice(0, 30), stated = lines.join(" ");
-  const now = r.claims.filter((x, i, all) => theirs(x.said, stated) && !c.not.some((w) => x.said.includes(w)) && !all.slice(0, i).some((y) => theirs(x.said, y.said) || theirs(y.said, x.said))), gap = asked ? some(r.gap) : "";
-  const doubts = (c.doubts ?? []).filter((d) => !now.some((x) => alike(x.meaning, d) >= 0.6) && !c.slips.some((s) => alike(s.wrong, d) >= 0.6)).slice(0, 3);
+    obj({ field: must(), claims: { type: "array", maxItems: 7, items: obj({ said: must(), meaning: must(), truth: must(), ok: { type: "string", enum: ["right", "wrong", "unsure"] } }) }, gap: str }), 2000, undefined, (o) => !o.claims.length || o.claims.some((x) => theirs(x.said, said) || pin(x.said))).catch(unless(null));
+  if (!r) return { ...quiet, blind: true };
+  const now = r.claims.map((x) => ({ ...x, said: pin(x.said) ?? x.said })).filter((x, i, all) => theirs(x.said, stated) && !c.not.some((w) => x.said.includes(w)) && !all.slice(0, i).some((y) => theirs(x.said, y.said) || theirs(y.said, x.said))), gap = asked ? some(r.gap) : "";
+  const doubts = (c.doubts ?? []).filter((d) => !c.slips.some((s) => alike(s.wrong, d.means) >= 0.6)).slice(0, 3);
   // If they took it back by themselves, there is nothing left to put right. Putting another mistake right is not taking this one back: real ones scored 0.88 or more, the others 0.76 or less.
-  const gone = doubts.length ? await judge(`Everything a student said, in order:\n${c.turns.filter((t) => t.who === "you").map((t) => ownPart(t.text)).join("\n").slice(-12_000)}`, Object.fromEntries(doubts.map((d, i) => [`t${i}`, `Does the student say later that exactly this is not so: ${d}`]))).catch(() => none) : none;
-  const claims = [...now, ...doubts.filter((_, i) => (gone[`t${i}`] ?? 0) < 0.82).map((d) => ({ said: d, meaning: d, truth: "", ok: "wrong" as const }))];
+  const gone = doubts.length ? await judge(`Everything a student said, in order:\n${c.turns.filter((t) => t.who === "you").map((t) => ownPart(t.text)).join("\n").slice(-12_000)}`, Object.fromEntries(doubts.map((d, i) => [`t${i}`, `Does the student say later that exactly this is not so: ${d.means}`]))).catch(() => none) : none;
+  const claims = [...now, ...doubts.filter((_, i) => (gone[`t${i}`] ?? 0) < 0.82).map((d) => ({ said: d.said, meaning: d.means, truth: "", ok: d.ok }))];
   const open = c.slips;
-  const p = await judge(`Subject: ${r.field}.${asked ? `\nBun asked: ${asked}` : ""}\nThe student said: ${said}`, {
+  // Everyone is asked about everything, at the same time. Before, the outside model only heard of a claim when another check already called it wrong, and a wrong one got through 23 of 24 times.
+  const [p, other, bare] = await Promise.all([judge(`Subject: ${r.field}.${asked ? `\nBun asked: ${asked}` : ""}\nThe student said: ${said}`, {
     ...Object.fromEntries(claims.map((x, i) => [`w${i}`, `The student claims this: ${x.meaning} Is the claim factually wrong? Simplified but basically true is not wrong.`])),
     ...Object.fromEntries(claims.map((x, i) => [`o${i}`, `Is this true on its own, as it stands: ${x.said}`])),
     // Once "they remember the germ" was read as "they remember it for speech recognition", and he corrected that.
@@ -55,21 +59,36 @@ export async function check(c: { lang: LangCode; title?: string; turns: Said; sl
     ])),
     ...(asked ? { lost: "Does the student say that they do not know, forgot or cannot answer what Bun asked?" } : {}),
     ...(gap ? { gap: `Did the student already say this, in any language: ${gap}`, part: `Is this needed to answer what Bun asked: ${gap}` } : {}),
-  }).catch(unless(none));
+  }).catch(unless(none)), second(r.field, asked, said, claims, 4000), alone(r.field, claims)]);
   const of = (k: string, i: number) => p[`${k}${i}`] ?? 0;
   const agrees = claims.some((_, i) => of("y", i) >= 0.85);
   const before = c.slips.map((s, i) => (of("k", i) >= 0.7 && of("f", i) < 0.5 ? { ...s, fixed: false } : of("f", i) >= (agrees ? 0.4 : 0.6) && of("k", i) < 0.6 ? { ...s, fixed: true } : s));
-  // Something looks wrong to one of them, so the outside model is asked about exactly that. It has to agree before anyone is told they are wrong. Without its answer: both checks together, or Prism alone when it is very sure.
-  const reads = (i: number) => i >= now.length || (p[`r${i}`] ?? 1) >= 0.35;
-  const odd = claims.filter((x, i) => reads(i) && of("y", i) < 0.7 && (x.ok === "wrong" || of("w", i) >= 0.6)), other = await second(r.field, asked, said, odd);
-  const third = (x: (typeof claims)[number]) => other?.[odd.indexOf(x)];
+  // The outside model has to agree before anyone is told they are wrong. Without its answer: both checks together, or Prism alone when it is very sure.
+  const reads = (i: number) => i >= now.length || (p[`r${i}`] ?? 1) >= 0.35 || plain(claims[i].said, claims[i].meaning);
+  const third = (x: (typeof claims)[number]) => other?.[claims.indexOf(x)];
   const bad = (x: (typeof claims)[number], i: number) => opinion(x.ok, p[`w${i}`], third(x)?.student).ok === "wrong" || (!other && of("w", i) >= 0.85);
-  const found = claims.flatMap((x, i) => (reads(i) && of("y", i) < 0.7 && bad(x, i) ? [{ said: x.said.trim(), wrong: x.meaning.trim(), truth: third(x)?.truth || x.truth.trim(), sure: !!other, alone: of("o", i) >= 0.85 }] : []));
+  const found = claims.flatMap((x, i) => (reads(i) && of("y", i) < 0.7 && bad(x, i) ? [{ said: x.said.trim(), wrong: x.meaning.trim(), truth: third(x)?.truth || x.truth.trim(), sure: !!other, alone: of("o", i) >= 0.85 }] : [])).filter((x, i, all) => !all.slice(0, i).some((y) => alike(x.wrong, y.wrong) >= 0.6 && doubts.some((d) => d.said.trim() === x.said)));
+  const votes = agree(claims, claims.map((_, i) => p[`w${i}`]), other, bare);
+  /** This answer is about the doubt: he had just asked about it. */
+  const about = (d: Doubt) => asksAbout(d, asked), near = (means: string, d: Doubt) => alike(means, d.means) >= (about(d) ? 0.3 : 0.5);
+  const unsettled = (slips = c.slips): Doubt[] => {
+    const known = (x: { said: string; means: string }) => slips.some((s) => alike(s.wrong, x.means) >= 0.6 || alike(s.said, x.said) >= 0.8);
+    const opened = claims.flatMap((x, i): Doubt[] => {
+      const was = (c.doubts ?? []).find((d) => near(x.meaning, d));
+      // The outside model goes by their own words, so its no still counts when our reading of them was off.
+      return of("y", i) < 0.7 && votes[i].open && (reads(i) || third(x)?.student === "wrong") ? [{ said: (was?.said ?? x.said).trim().slice(0, 200), means: (was?.means ?? (reads(i) ? x.meaning : x.said)).trim().slice(0, 240), ok: x.ok, ...(was?.asked && { asked: true as const }), ...(was?.part && { part: true as const }) }] : [];
+    });
+    // One that was open stays open, unless they took it back, he put it right, or their answer about it holds. A check that did not answer closes nothing.
+    // Asking the checks again at every turn is rolling the dice until they say yes: "moving the soil keeps the moisture in" was let go that way, two answers after he asked.
+    // And what they say to it is often the same thing in other words, so it is their first sentence that has to hold.
+    const old = (c.doubts ?? []).filter((d) => { const at = doubts.indexOf(d); return !(at >= 0 && (gone[`t${at}`] ?? 0) >= 0.82) && !((d.part || about(d)) && claims.some((x, i) => (i >= now.length ? x.meaning === d.means : alike(x.meaning, d.means) >= 0.9) && (votes[i].holds || (third(x)?.student === "right" && x.ok !== "wrong" && (p[`w${i}`] ?? 1) < 0.3)))); });
+    return [...opened, ...old].filter((d, i, all) => !known(d) && !all.slice(0, i).some((y) => near(d.means, y))).slice(0, 5);
+  };
   // "The sky looks blue in the day" is true. The mistake sits in the next sentence, so it is pinned there.
-  const spoken = found.filter((x) => !doubts.includes(x.said)), pinned = spoken.some((x) => !x.alone) ? spoken.filter((x) => !x.alone) : spoken;
+  const past = new Set(claims.slice(now.length).map((x) => x.said.trim())), spoken = found.filter((x) => !past.has(x.said)), pinned = spoken.some((x) => !x.alone) ? spoken.filter((x) => !x.alone) : spoken;
   const every = c.turns.filter((t) => t.who === "you").flatMap((t) => ownPart(t.text).split(/(?<=[.!?।])\s+/)).slice(0, 30);
-  const fresh = await Promise.all([...pinned, ...found.filter((x) => doubts.includes(x.said))].map(async (x) => {
-    const old = doubts.includes(x.said), lines = old ? every : stated.split(/(?<=[.!?।])\s+/);
+  const fresh = await Promise.all([...pinned, ...found.filter((x) => past.has(x.said))].map(async (x) => {
+    const old = past.has(x.said), lines = old ? every : stated.split(/(?<=[.!?।])\s+/);
     if (!old && (!x.alone || lines.length < 2)) return x;
     const p = await judge(`The student said: ${lines.join(" ")}`, Object.fromEntries(lines.map((l, i) => [`l${i}`, OLD(l, x)]))).catch(() => none);
     const top = lines.map((l, i) => ({ l, n: p[`l${i}`] ?? 0 })).sort((a, b) => b.n - a.n)[0];
@@ -92,16 +111,19 @@ export async function check(c: { lang: LangCode; title?: string; turns: Said; sl
     const known = live.map((s) => { const i = todo.indexOf(s); return i >= 0 && put[i] && put[i] === first ? { ...s, told: s.told + 1 } : s; });
     const added = todo.flatMap((s, i) => (before.includes(s) || !put[i] ? [] : [{ said: s.said.slice(0, 200), wrong: s.wrong.slice(0, 240), fact: put[i]!.fact, name: put[i]!.name, told: put[i] === first ? 1 : 0 }]));
     const slips = [...known, ...added].slice(0, 8);
-    if (first) return { slips, note: first.line, kind: "fix", ask: first.ask };
-    return { ...quiet, slips };
+    if (first) return { slips, note: first.line, kind: "fix", ask: first.ask, unsure: unsettled(slips) };
+    return { ...quiet, slips, unsure: unsettled(slips) };
   }
+  const unsure = unsettled();
   const lost = (p.lost ?? 0) >= 0.6;
   // They could not answer, or left out the main reason. He gives it to them instead of only saying it is not clear.
-  if (asked && !held.length && (lost || (gap && (p.gap ?? 1) < 0.35 && (p.part ?? 0) >= 0.6))) return { slips: live, note: await point(c.lang, r.field, asked, gap), kind: "add", ask: "" };
-  return { ...quiet, slips: live };
+  if (asked && !held.length && (lost || (gap && (p.gap ?? 1) < 0.35 && (p.part ?? 0) >= 0.6))) return { slips: live, note: await point(c.lang, r.field, asked, gap), kind: "add", ask: "", unsure };
+  return { ...quiet, slips: live, unsure };
 }
 
-const wrongs = (field: string, lines: string[]) => judge(`Subject: ${field}.`, Object.fromEntries(lines.map((l, i) => [`x${i}`, `Is something in this factually wrong, in the fact or in the reason it gives: ${l}`]))).catch((): Record<string, number> => ({}));
+const WRONG = (line: string) => `Is something in this factually wrong, in the fact or in the reason it gives: ${line}`;
+/** Prism on each line alone: how likely is something in it wrong? */
+export const wrongs = (field: string, lines: string[]) => judge(`Subject: ${field}.`, Object.fromEntries(lines.map((l, i) => [`x${i}`, WRONG(l)]))).catch((): Record<string, number> => ({}));
 
 /** Bun says what is really true and why, and then asks something that makes them use it. Null when he turns out not to be sure. */
 async function putRight(lang: LangCode, field: string, turns: Said, slips: (Slip & { sure?: boolean })[], again?: Slip, retry = false): Promise<({ fact: string; name: string; line: string; ask: string } | null)[]> {
@@ -142,11 +164,26 @@ async function point(lang: LangCode, field: string, asked: string, gap: string):
   const good = (x: string) => !/[?？]/.test(x) && x.split(/\s+/).length <= 36;
   const r = await structured<{ line: string }>(
     `You are Bun, a warm friend who has read about ${field || "this subject"}. Two friends are talking about it, and this question came up: ${asked}
-- line: the answer to that question with its reason, one or two short sentences, at most 26 words. Write only the fact about the subject. Simple words, and no technical term that a beginner would not know. No greeting, no praise, no question, and nothing about a friend, about you, or about who knew it.
+- line: the answer to that question with its reason, one or two short sentences, at most 26 words. Write only the fact about the subject, and name what does each step: "roots take in the water, and the leaves make the food", never one thing doing the job of two. Never "you". Simple words, and no technical term that a beginner would not know. No greeting, no praise, no question, and nothing about a friend, about you, or about who knew it.
 Language of line: ${friendly(lang)}`, gap ? { "The fact to say, in the language above": gap } : {}, "point", obj({ line: must(8) }), 500, undefined, (o) => good(o.line)).catch(() => ({ line: "" }));
   const line = good(r.line) ? r.line.trim().slice(0, 320) : "";
-  return line && ((await wrongs(field, [line])).x0 ?? 0) < 0.6 ? line : "";
+  if (!line) return "";
+  // His own facts go through the same checks as theirs, and one that nobody could check is not said.
+  const [p, other] = await Promise.all([judge(`Subject: ${field}.`, { x: WRONG(line), b: `Would a teacher have to correct this line before it goes into a textbook: ${line}` }).catch((): Record<string, number> => ({})), second(field, asked, line, [{ said: line, meaning: line }], 3500)]);
+  return (p.x ?? 1) < 0.6 && (p.b ?? 1) < 0.7 && other?.[0].student !== "wrong" ? line : "";
 }
+
+/** He quotes their words when he asks about a doubt. */
+const words = (d: Doubt) => d.said.replace(/[.!?।,\s]+$/, "");
+export const asksAbout = (d: Doubt, line: string) => !!d.asked && line.includes(words(d));
+
+/** The parts that rest on something he is not sure about are not clear yet. */
+export async function doubting(parts: Part[], unsure: Doubt[]): Promise<Part[]> {
+  if (!unsure.length) return parts;
+  const at = await place(unsure.map((d) => ({ said: d.said, wrong: d.means, fact: "", told: 0 })), parts);
+  return parts.map((x) => (x.how !== "wrong" && at.some((d) => d.idea === x.idea) ? { ...x, how: x.how === "lost" ? "lost" : "thin", why: x.how === "clear" ? NOT_SURE : x.why, off: true } : x));
+}
+export const NOT_SURE = "Check this one again. I’m not sure it is right.";
 
 /** Which part of the explanation does a wrong point sit in? None, when no part is really about it, because a true part must not be marked wrong. */
 export async function place(slips: Slip[], parts: Part[]): Promise<Slip[]> {
@@ -177,6 +214,7 @@ export async function repeating(slips: Slip[], ideas: string[]): Promise<number[
 /** Keep only what the second check does not call wrong. The first lines can be quotes: "I don't know this" is true, but it is nothing to praise. */
 export async function onlyTrue(field: string, lines: string[], quotes = 0): Promise<boolean[]> {
   if (!lines.length) return [];
-  const [p, q] = await Promise.all([wrongs(field, lines), quotes ? judge(`Subject: ${field}.`, Object.fromEntries(lines.slice(0, quotes).map((l, i) => [`q${i}`, `Is this only someone saying that they do not know, forgot or are confused, and not a fact about the subject: ${l}`]))).catch((): Record<string, number> => ({})) : {} as Record<string, number>]);
-  return lines.map((_, i) => (p[`x${i}`] ?? 0) < 0.6 && (q[`q${i}`] ?? 0) < 0.6);
+  // Quotes were checked when they were said. What he adds himself is asked about here, by both.
+  const [p, other, q] = await Promise.all([wrongs(field, lines), second(field, "", "", lines.slice(quotes, quotes + 10).map((l) => ({ said: l, meaning: l })), 4000), quotes ? judge(`Subject: ${field}.`, Object.fromEntries(lines.slice(0, quotes).map((l, i) => [`q${i}`, `Is this only someone saying that they do not know, forgot or are confused, and not a fact about the subject: ${l}`]))).catch((): Record<string, number> => ({})) : {} as Record<string, number>]);
+  return lines.map((_, i) => (p[`x${i}`] ?? (i < quotes ? 0 : 1)) < 0.6 && other?.[i - quotes]?.student !== "wrong" && (q[`q${i}`] ?? 0) < 0.6);
 }

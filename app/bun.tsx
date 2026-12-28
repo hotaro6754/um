@@ -7,7 +7,7 @@ import { clearedUp, distinct, gotWrong, ownPart } from "@/lib/ground";
 import { hush, keepAudio, post, prepare, replay, speak } from "@/lib/client";
 import { phrases } from "@/lib/languages";
 import { isQuiet, noise } from "@/lib/noise";
-import type { Chat, LangCode, Part, Review, Score, Slip } from "@/lib/types";
+import type { Chat, Doubt, LangCode, Part, Review, Score, Slip } from "@/lib/types";
 import { useLine, useTake } from "@/lib/useTake";
 import { homeOf, spoken, startIn } from "@/lib/spoken";
 import { listenFor } from "@/lib/words";
@@ -32,7 +32,7 @@ export function Ears({ state, go }: P) {
 }
 
 const NOTE = { background: "#fff", borderRadius: 22, padding: "11px 16px 13px", fontSize: 16.5, lineHeight: 1.25 };
-type Reply = { title: string; parts: Part[]; slips?: Slip[]; kind?: "fix" | "add"; got: string; ask: string; tip?: string; word?: string; left?: string[]; lines?: string[] };
+type Reply = { title: string; parts: Part[]; slips?: Slip[]; kind?: "fix" | "add"; got: string; ask: string; tip?: string; word?: string; left?: string[]; lines?: string[]; unsure?: Doubt[]; open?: string[] };
 const score = (parts: Part[]): Score => ({ clear: distinct(parts).filter((p) => p.how === "clear").length, of: distinct(parts).length });
 
 export function Explain({ state, go, change, view }: P & { view: Extract<View, { name: "bun" }> }) {
@@ -52,7 +52,7 @@ export function Explain({ state, go, change, view }: P & { view: Extract<View, {
   const think = useCallback((heard: string, said = heard) => {
     if (thought.current?.text === heard) return thought.current.reply;
     const tongue = spoken(said, own, lang);
-    const reply = post<Reply>("/api/bun", { lang: tongue, title, turns: [...(c?.turns ?? []), { who: "you", text: heard }], not: c?.misheard, left: c?.left, had: c?.parts, slips: c?.slips, quiet: isQuiet(), do: c?.back ? "back" : undefined }).then((r) => ({ ...r, lang: tongue }));
+    const reply = post<Reply>("/api/bun", { lang: tongue, title, turns: [...(c?.turns ?? []), { who: "you", text: heard }], not: c?.misheard, left: c?.left, had: c?.parts, slips: c?.slips, unsure: c?.unsure, quiet: isQuiet(), do: c?.back ? "back" : undefined }).then((r) => ({ ...r, lang: tongue }));
     thought.current = { text: heard, reply };
     reply.then((r) => { if (r.ask) prepare(`${r.got} ${r.ask}`.trim(), "bun", tongue); }, () => { thought.current = null; });
     return reply;
@@ -66,7 +66,7 @@ export function Explain({ state, go, change, view }: P & { view: Extract<View, {
     try {
       const r = await think(heardByUm);
       thought.current = null;
-      const next: Chat = { id: newId(), createdAt: Date.now(), lang: r.lang, title: s!.title, from: s!.id, first: score(r.parts), start: r.parts, parts: r.parts, slips: r.slips, word: r.word, left: r.left, back: r.lines, turns: [{ who: "you", text: heardByUm }, ...(r.lines ? [] : [{ who: "bun" as const, text: `${r.got} ${r.ask}`.trim(), kind: r.kind }])] };
+      const next: Chat = { id: newId(), createdAt: Date.now(), lang: r.lang, title: s!.title, from: s!.id, first: score(r.parts), start: r.parts, parts: r.parts, slips: r.slips, word: r.word, left: r.left, back: r.lines, unsure: r.unsure, open: r.open, turns: [{ who: "you", text: heardByUm }, ...(r.lines ? [] : [{ who: "bun" as const, text: `${r.got} ${r.ask}`.trim(), kind: r.kind }])] };
       change((st) => ({ ...st, chats: [next, ...st.chats.filter((x) => x.from !== next.from)] }));
       setId(next.id);
       history.replaceState({ ...history.state, view: { name: "bun", id: next.id } }, "");
@@ -92,7 +92,7 @@ export function Explain({ state, go, change, view }: P & { view: Extract<View, {
     const turns: Chat["turns"] = [...(c?.turns ?? []), { who: "you", text }], parts = r.parts.length ? r.parts : c?.parts ?? [];
     const next: Chat = {
       ...(c ?? { id: newId(), createdAt: Date.now(), title: title ?? (r.title || "Something new"), from: s?.id, first: score(parts), start: parts }),
-      lang: r.lang, parts, slips: r.slips ?? c?.slips, tip: r.tip, turns: r.lines ? turns : [...turns, { who: "bun", text: `${r.got} ${r.ask}`.trim(), kind: r.kind }], word: r.word, left: r.left, back: r.lines, review: undefined,
+      lang: r.lang, parts, slips: r.slips ?? c?.slips, tip: r.tip, turns: r.lines ? turns : [...turns, { who: "bun", text: `${r.got} ${r.ask}`.trim(), kind: r.kind }], word: r.word, left: r.left, back: r.lines, unsure: r.unsure, open: r.open, review: undefined,
     };
     setWrong([]);
     change((st) => spokeIn(r.lang)({ ...st, chats: [next, ...st.chats.filter((x) => x.id !== next.id)] }));
@@ -110,8 +110,8 @@ export function Explain({ state, go, change, view }: P & { view: Extract<View, {
     hush(); setSkipping(true);
     const misheard = [...(c.misheard ?? []), c.word], turns = c.turns.slice(0, -1);
     try {
-      const r = await post<Reply>("/api/bun", { lang, title, turns, not: misheard, left: c.left, had: c.parts, slips: c.slips, quiet: isQuiet() });
-      change(patchChat(c.id, (x) => ({ ...x, misheard, word: r.word, left: r.left, parts: r.parts, slips: r.slips, tip: r.tip, back: r.lines, turns: r.lines ? turns : [...turns, { who: "bun", text: `${r.got} ${r.ask}`.trim(), kind: r.kind }] })));
+      const r = await post<Reply>("/api/bun", { lang, title, turns, not: misheard, left: c.left, had: c.parts, slips: c.slips, unsure: c.unsure, quiet: isQuiet() });
+      change(patchChat(c.id, (x) => ({ ...x, misheard, word: r.word, left: r.left, parts: r.parts, slips: r.slips, unsure: r.unsure, open: r.open, tip: r.tip, back: r.lines, turns: r.lines ? turns : [...turns, { who: "bun", text: `${r.got} ${r.ask}`.trim(), kind: r.kind }] })));
     } catch { noise("sad", "bun"); }
     setSkipping(false);
   };
@@ -121,7 +121,7 @@ export function Explain({ state, go, change, view }: P & { view: Extract<View, {
     if (!c) return;
     hush(); setReading(true); setErr("");
     try {
-      const r = await post<{ parts: Part[]; review: Review }>("/api/bun", { do: "review", lang, title, turns: c.turns, slips: c.slips, had: c.parts });
+      const r = await post<{ parts: Part[]; review: Review }>("/api/bun", { do: "review", lang, title, turns: c.turns, slips: c.slips, unsure: c.unsure, had: c.parts });
       // Keep the count they have just seen. Judging it all again could show another number for the same words.
       const parts = c.parts.length ? c.parts : r.parts;
       change(patchChat(c.id, (x) => ({ ...x, parts, now: score(parts), review: r.review })));
@@ -169,6 +169,7 @@ export function Explain({ state, go, change, view }: P & { view: Extract<View, {
         {c!.back!.map((l, i) => { const x = wrong.includes(i); return (
           <button key={l} aria-pressed={x} aria-label={`${l} Tap if this is wrong.`} onClick={() => { noise("tap"); setWrong(x ? wrong.filter((k) => k !== i) : [...wrong, i]); }} className="press in" style={{ animationDelay: `${0.5 + i * 0.35}s`, background: x ? "var(--ink)" : "#fff", color: x ? "var(--milk)" : "var(--ink)", borderRadius: 26, padding: "11px 12px 11px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, textAlign: "left", fontSize: 17.5, lineHeight: 1.2, letterSpacing: "-.02em", textDecoration: x ? "line-through" : "none" }}><Own>{l}</Own><span style={{ opacity: x ? 1 : 0.55, display: "flex" }}><Cross /></span></button>); })}
       </div>
+      {!!c!.open?.length && <div className="in" style={{ ...NOTE, marginTop: 14 }}><b style={{ display: "block", fontWeight: 650, color: "var(--red)" }}>I’m not sure about this</b>{c!.open.map((x) => <p key={x} style={{ marginTop: 5 }}><Own>{x}</Own></p>)}<p style={{ marginTop: 7, fontSize: 15, opacity: 0.72 }}>Check it in your book.</p></div>}
       {err && !reading && <div role="alert" style={{ marginTop: 14 }}><p style={{ fontWeight: 600 }}>{err}</p><button className="link" onClick={() => go({ name: "viva", from: s?.id, chat: c!.id })}>Go on to the examiner</button></div>}
     </div>
     {fix || busy || t.phase === "error" ? <Recorder t={t} ready label="Let me fix that" /> : <Go onClick={finish} disabled={reading}>{reading ? <Busy says="Thinking about how you told it" /> : err ? "Try again" : "Yes, that’s it"}</Go>}

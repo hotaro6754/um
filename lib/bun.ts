@@ -1,12 +1,13 @@
 import "server-only";
-import { check, onlyTrue, place, repeating, type Checked } from "./facts.ts";
+import { asksAbout, check, doubting, NOT_SURE, onlyTrue, place, repeating, wrongs, type Checked } from "./facts.ts";
 import { alike, capital, marked, onWrong, onward, sentence, settled, theirs, withSlips } from "./ground.ts";
 import { friendly, phrases, style } from "./languages.ts";
 import { repeats } from "./fresh.ts";
 import { judge, many, must, structured } from "./sarvam.ts";
 import { inTongue } from "./spoken.ts";
 import { SAID_IT, single } from "./topic.ts";
-import type { LangCode, Part, Review, Slip } from "./types.ts";
+import { second } from "./second.ts";
+import type { Doubt, LangCode, Part, Review, Slip } from "./types.ts";
 import { believes, rotten, untrue } from "./states.ts";
 import { hasWord } from "./words.ts";
 
@@ -93,11 +94,13 @@ Language of got, ask, idea and why: ${friendly(c.lang)}`, { "The whole conversat
   const stays = all.map((x, i) => i < kept || !f.slips[says[i]]?.fixed || placed.some((s) => s.fixed && s.idea === x.idea)), heard = all.filter((_, i) => stays[i]);
   const own = says.filter((_, i) => stays[i]);
   // A reason makes a part clear only when the part is true. One that looks false waits until he has checked it.
-  const parts = withSlips(heard, placed).map((x, i): Part => {
+  const settledParts = withSlips(heard, placed).map((x, i): Part => {
     const { off, ...clean } = x, s = placed.some((s) => s.idea === heard[i].idea) ? undefined : placed[own[i]];
     if (s) return s.fixed ? { idea: s.name || x.idea, how: "clear", why: s.fact } : { ...clean, how: "wrong", why: s.fact };
-    return off && x.how !== "wrong" && x.idea === heard[i].idea ? { ...clean, how: x.how === "lost" ? "lost" : "thin", why: x.how === "clear" ? "Check this one again. I’m not sure it is right." : x.why, off: true } : clean;
+    return off && x.how !== "wrong" && x.idea === heard[i].idea ? { ...clean, how: x.how === "lost" ? "lost" : "thin", why: x.how === "clear" ? NOT_SURE : x.why, off: true } : clean;
   });
+  // When nothing could be checked this time, what is new is not clear either.
+  const parts = (await doubting(settledParts, f.unsure ?? [])).map((x): Part => (f.blind && x.how === "clear" && !c.had?.some((h) => h.idea === x.idea && h.how === "clear") ? { ...x, how: "thin", why: NOT_SURE, off: true } : x));
   // A part that was put right has a new name now, and its slip has to follow it.
   const slips = placed.map((x) => { const i = heard.findIndex((h) => h.idea === x.idea); return i >= 0 ? { ...x, idea: parts[i].idea } : x; });
   // What he has put right is off the list, or he comes back later and asks why the wrong thing happens.
@@ -126,12 +129,17 @@ Language of got, ask, idea and why: ${friendly(c.lang)}`, { "The whole conversat
   // A wrong point comes before any other question. After it he asks something that needs the right fact.
   const fix = f.kind === "fix" && c.most > 0 && asked.length < c.most + EXTRA;
   if (fix) next = f.ask && !same[asks.length] && !bad[asks.length] ? { ask: f.ask, word: "" } : next ?? some();
-  const ask = next?.ask ?? "", word = (ask && !fix && pick?.word.trim()) || "";
+  // A part that only looks false is asked about too, and checked at the next turn. One that nobody could check is only checked.
+  const unsure: Doubt[] = [...(f.unsure ?? []), ...parts.filter((x, i) => (settledParts[i].off || (f.blind && x.off)) && !(f.unsure ?? []).some((d) => alike(d.means, x.idea) >= 0.5)).map((x): Doubt => ({ said: x.idea, means: x.idea, ok: f.blind ? "unsure" : "wrong", part: true }))].slice(0, 5);
+  // Not sure is not a yes. He asks why, at most twice in a talk and never twice in a row, and their answer is checked again.
+  const doubt = !fix && c.most > 0 && asked.length < c.most + EXTRA && unsure.filter((d) => d.asked).length < 2 && !unsure.some((d) => asksAbout(d, c.turns.filter((t) => t.who === "bun").at(-1)?.text ?? "")) ? unsure.find((d) => !d.asked && !d.part) : undefined;
+  if (doubt) next = { ask: phrases(c.lang).doubt(doubt.said.replace(/[.!?।,\s]+$/, "")), word: "" };
+  const ask = next?.ask ?? "", word = (ask && !fix && !doubt && pick?.word.trim()) || "";
   const note = ask && (fix || f.kind === "add") ? f.note : "";
   return {
-    title: r.title.trim().slice(0, 50), parts, slips,
+    title: r.title.trim().slice(0, 50), parts, slips, unsure: unsure.map((d) => (d === doubt ? { ...d, asked: true as const } : d)),
     ...(note ? { kind: f.kind } : !ask && f.kind === "add" && f.note ? { tip: f.note } : {}),
-    got: note || ((p.got ?? 0) >= 0.7 && !off.some((w) => got.toLowerCase().includes(w)) ? got : ""),
+    got: note || (!doubt && (p.got ?? 0) >= 0.7 && !off.some((w) => got.toLowerCase().includes(w)) ? got : ""),
     // What he has still not asked about. The app hands this back next time, so he never has to remember it.
     left: left.filter((x) => x !== (next?.idea ?? null)),
     ask, word: word && word.length < 40 && hasWord(talk(c.turns), word) ? word : undefined,
@@ -168,27 +176,29 @@ ${style(c.lang)}`, { "The whole conversation": talk(c.turns) }, "more", obj({ qu
 }
 
 /** Bun tells it back from the student's words alone. Anything the student never said is thrown away. */
-export async function tellBack(c: { lang: LangCode; turns: Said; not: string[]; slips: Slip[] }): Promise<string[]> {
+export async function tellBack(c: { lang: LangCode; title?: string; turns: Said; not: string[]; slips: Slip[]; unsure?: Doubt[] }): Promise<{ lines: string[]; open: string[] }> {
   const said = c.turns.filter((t) => t.who === "you").map((t) => t.text).join("\n");
-  const facts = c.slips.map((s) => s.fact).join(" ");
+  const facts = c.slips.map((s) => s.fact).join(" "), unsure = c.unsure ?? [];
   const r = await structured<{ lines: string[] }>(
     `${BUN}
 
-Your friend explained something to you. Tell it back to them: 3 to 6 lines, each one short sentence of at most 15 words. Cover all their main ideas, in the order that makes sense, with their reasons and examples. Use only what they said. If something was unclear, leave it out.${c.slips.length ? ` These things were not true: ${c.slips.map((s) => `"${s.wrong}"`).join(", ")}. Never tell them back. Say the right fact in their place: ${facts}` : ""}${c.not.length ? ` Never use these misheard words: ${c.not.join(", ")}.` : ""} No ending or moral of your own. Only the subject itself, never about your friend or what they did not know. Never a question. Do not say "you said".
+Your friend explained something to you. Tell it back to them: 3 to 6 lines, each one short sentence of at most 15 words. Cover all their main ideas, in the order that makes sense, with their reasons and examples. Use only what they said. If something was unclear, leave it out.${c.slips.length ? ` These things were not true: ${c.slips.map((s) => `"${s.wrong}"`).join(", ")}. Never tell them back. Say the right fact in their place: ${facts}` : ""}${unsure.length ? ` You are not sure that these are true, so leave them out: ${unsure.map((d) => `"${d.means}"`).join(", ")}.` : ""}${c.not.length ? ` Never use these misheard words: ${c.not.join(", ")}.` : ""} No ending or moral of your own. Only the subject itself, never about your friend or what they did not know. Never a question. Do not say "you said".
 ${style(c.lang)}`, { "The whole conversation": talk(c.turns) }, "back", obj({ lines: many(must(5), 2, 6) }), 1500);
   const lines = [...new Set(r.lines.map((l) => l.trim().slice(0, 240)).filter((l) => l && !/[?？]$/.test(l)))].slice(0, 6); // his own question is not something they said
-  if (!lines.length) return [];
-  const p = await judge(`A friend said: ${said.slice(-14_000)}${facts ? `\nLater they agreed on: ${facts}` : ""}`, Object.fromEntries(lines.flatMap((l, i) => [[`l${i}`, `Is this supported by what was said, in any language or grammar: ${l}?`], ...c.slips.map((s, k) => [`w${i}_${k}`, `Does this line repeat this wrong idea: ${s.wrong} Line: ${l}`])])));
-  return lines.filter((_, i) => p[`l${i}`] >= 0.6 && c.slips.every((_, k) => (p[`w${i}_${k}`] ?? 0) < 0.6));
+  // What he says back as understood has to be true too, and every line is asked about. If nobody can answer, he is not sure.
+  const [p, w, other] = !lines.length ? [{} as Record<string, number>, {} as Record<string, number>, null] : await Promise.all([judge(`A friend said: ${said.slice(-14_000)}${facts ? `\nLater they agreed on: ${facts}` : ""}`, Object.fromEntries(lines.flatMap((l, i) => [[`l${i}`, `Is this supported by what was said, in any language or grammar: ${l}?`], ...[...c.slips.map((s) => s.wrong), ...unsure.map((d) => d.means)].map((x, k) => [`w${i}_${k}`, `Does this line repeat this wrong idea: ${x} Line: ${l}`])]))), wrongs(c.title ?? "", lines), second(c.title ?? "", "", said, lines.map((l) => ({ said: l, meaning: l })), 4000)]);
+  const mine = lines.map((_, i) => p[`l${i}`] >= 0.6), again = lines.map((_, i) => [...c.slips, ...unsure].some((_, k) => (p[`w${i}_${k}`] ?? 0) >= 0.6));
+  const off = lines.map((_, i) => { const x = w[`x${i}`], o = other?.[i]?.student; return o === "wrong" || (x === undefined ? !o : x >= (o === "right" ? 0.85 : 0.6)); });
+  return { lines: lines.filter((_, i) => mine[i] && !again[i] && !off[i]), open: [...unsure.map((d) => d.said), ...lines.filter((l, i) => mine[i] && !again[i] && off[i] && !unsure.some((d) => alike(d.means, l) >= 0.6))].slice(0, 4) };
 }
 
 /** What worked, where he got lost, and a better way to tell it. The order and content come from this explanation, never from a list of tips. */
-export async function review(c: { lang: LangCode; title: string; turns: Said; slips: Slip[]; had: Part[] }): Promise<{ parts: Part[]; slips: Slip[]; review: Review }> {
+export async function review(c: { lang: LangCode; title: string; turns: Said; slips: Slip[]; had: Part[]; unsure?: Doubt[] }): Promise<{ parts: Part[]; slips: Slip[]; review: Review }> {
   const said = c.turns.filter((t) => t.who === "you").map((t) => t.text).join("\n");
   const r = await structured<{ parts: Part[]; good: Review["good"]; add: { idea: string; fact: string }[]; plan: string[]; start: string }>(
     `${BUN}
 
-The topic: ${c.title}. Now help your friend explain it better to the next person. You have read about it by now, so you may teach. Only talk about the explanation, not about the person.${c.slips.length ? ` These things they said are not true: ${c.slips.map((s) => `"${s.said}". Really: ${s.fact}`).join(" ")} Never praise or repeat them. Use the right fact.` : ""} Put real content in every field.
+The topic: ${c.title}. Now help your friend explain it better to the next person. You have read about it by now, so you may teach. Only talk about the explanation, not about the person.${c.slips.length ? ` These things they said are not true: ${c.slips.map((s) => `"${s.said}". Really: ${s.fact}`).join(" ")} Never praise or repeat them. Use the right fact.` : ""}${c.unsure?.length ? ` These may not be true, so never praise, repeat or build on them: ${c.unsure.map((d) => `"${d.means}"`).join(", ")}.` : ""} Put real content in every field.
 Language of everything you write, except quotes: ${style(c.lang)}
 - ${PARTS}${c.had.length ? ` You already split it into these, so use exactly these names: ${c.had.map((x) => `"${x.idea}"`).join(", ")}.` : ""}
 - good: 1 to 3 moments that made you understand. quote: 4 to 25 words copied exactly from a "Friend:" line. why: why it worked for you, at most 14 words.
@@ -205,12 +215,13 @@ Remember the language: ${style(c.lang)}`, { "The whole conversation": talk(c.tur
     // "Add this" is no place for what they already told him.
     add.length ? judge(`Everything a student said about ${c.title}:\n${said.slice(-14_000)}`, Object.fromEntries(add.map((a, i) => [`h${i}`, `${SAID_IT}: ${a.fact}`]))).catch(() => null) : null,
   ]);
+  const shaky = (x: string) => !!c.unsure?.some((d) => alike(d.means, x) >= 0.7 || theirs(d.said, x) || theirs(x, d.said));
   const kept = <T,>(l: T[], from: number) => l.filter((_, i) => ok[from + i]), steps = kept(plan, good.length + add.length);
   return {
-    parts: withSlips(parts, slips), slips,
+    parts: await doubting(withSlips(parts, slips), c.unsure ?? []), slips,
     review: {
-      good: kept(good, 0).map((g) => ({ quote: cut(g.quote, 260), why: cut(g.why) })).slice(0, 3),
-      add: add.filter((_, i) => ok[good.length + i] && had && (had[`h${i}`] ?? 0) < 0.3).slice(0, 5), plan: steps.slice(0, 5), start: ok.at(-1) ? start : "",
+      good: kept(good, 0).filter((g) => !shaky(g.quote)).map((g) => ({ quote: cut(g.quote, 260), why: cut(g.why) })).slice(0, 3),
+      add: add.filter((_, i) => ok[good.length + i] && had && (had[`h${i}`] ?? 0) < 0.3).slice(0, 5), plan: steps.filter((x) => !shaky(x)).slice(0, 5), start: ok.at(-1) && !shaky(start) ? start : "",
     },
   };
 }

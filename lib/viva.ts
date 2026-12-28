@@ -1,5 +1,6 @@
 import "server-only";
-import { alike, madeUp, marked, onWrong, pageOf, theirs, touches } from "./ground.ts";
+import { agree, alone } from "./agree.ts";
+import { alike, madeUp, marked, onWrong, pageOf, plain, theirs, touches } from "./ground.ts";
 import { phrases, polite } from "./languages.ts";
 import { unused } from "./fresh.ts";
 import { judge, many, must, structured } from "./sarvam.ts";
@@ -204,18 +205,21 @@ async function understand(c: Case, last: Turn): Promise<{ claims: Claim[]; depth
 Topic: ${c.title}. You asked about "${last.topic}": ${last.question}
 Read the student's answer and take notes.
 - gist: what they said, one plain English sentence.
-- claims: up to 4 separate things they stated about the subject, the ones that matter most for your question first, and also when they give a wrong cause or a wrong account of how it works. A question, "I don't know" or small talk is not a claim. Never the same claim twice. said: 3 to 14 words copied exactly from the answer. meaning: the claim as one plain English sentence. ok: "right", "wrong" or "unsure". Simplified but basically true is "right". Use "wrong" only for a clear factual mistake. Their own experience or opinion is "right". If you do not know, "unsure". why: at most 12 words in English.
+- claims: up to 6 separate things they stated about the subject. One that is not true, or may not be, always belongs here, also when it is small and in the middle. Then the ones that matter most for your question, and also when they give a wrong cause or a wrong account of how it works. A question, "I don't know" or small talk is not a claim. Never the same claim twice. said: 3 to 14 words copied exactly from the answer. meaning: the claim as one plain English sentence. ok: "right", "wrong" or "unsure". Simplified but basically true is "right". Use "wrong" only for a clear factual mistake. Their own experience or opinion is "right". If you do not know, "unsure". why: at most 12 words in English.
 - depth: 0 no real answer; 1 only named things; 2 explained how or why in their own words; 3 used it on a real case or example; 4 held up against a challenge with a reason.
 - gap: the one most important cause, step or reason this answer leaves out, in plain English, at most 12 words. If nothing important is missing, write "none".
 - asked: did the student ask YOU something they want to know, in any language, like "what happens to the data then, sir?" or "can you tell me why?" Write that question in English. A tag like "no?", "right?", "kadha?" or "na?" is not a question. If they asked nothing, write "none".`, { "Pages of their document": sheets(c.pages), "The student's answer": said }, "answer",
-    obj({ gist: must(8), claims: list(obj({ said: must(), meaning: must(), ok: { type: "string", enum: ["right", "wrong", "unsure"] }, why: str })), depth: { type: "integer" }, gap: must(4), asked: must(4) }), 1500, undefined, (o) => !o.claims.length || o.claims.some((x) => theirs(x.said, said)));
+    obj({ gist: must(8), claims: list(obj({ said: must(), meaning: must(), ok: { type: "string", enum: ["right", "wrong", "unsure"] }, why: str }), 6), depth: { type: "integer" }, gap: must(4), asked: must(4) }), 1500, undefined, (o) => !o.claims.length || o.claims.filter((x) => theirs(x.said, said)).length >= (said.split(/(?<=[.!?।])\s+/).length > 3 ? 2 : 1)); // four sentences with one note are not read yet
   // What they asked is not something they claimed.
   const stated = said.split(/(?<=[.!?।])\s+/).filter((x) => !/[?？]\s*$/.test(x)).join(" ");
-  const noted = r.claims.filter((x, i, all) => theirs(x.said, stated) && !all.slice(0, i).some((y) => theirs(x.said, y.said) || theirs(y.said, x.said))).slice(0, 4).sort((a, b) => stated.indexOf(a.said) - stated.indexOf(b.said));
+  const noted = r.claims.filter((x, i, all) => theirs(x.said, stated) && !all.slice(0, i).some((y) => theirs(x.said, y.said) || theirs(y.said, x.said))).slice(0, 6).sort((a, b) => stated.indexOf(a.said) - stated.indexOf(b.said));
   // Now and then it writes a full answer down as nothing. Then every sentence is checked as it is, and only one that looks wrong counts.
-  const claims = noted.length ? noted : stated.split(/(?<=[.!?।])\s+/).map((x) => x.trim()).filter((x) => x.split(/\s+/).length > 5).slice(0, 4).map((x) => ({ said: x, meaning: x, ok: "unsure" as const, why: "" }));
+  const claims = noted.length ? noted : stated.split(/(?<=[.!?।])\s+/).map((x) => x.trim()).filter((x) => x.split(/\s+/).length > 5).slice(0, 6).map((x) => ({ said: x, meaning: x, ok: "unsure" as const, why: "" }));
   const none: Record<string, number> = {};
-  const [sure, proof] = await Promise.all([
+  // Everyone is asked about everything, at the same time: alone, two of them missed "memory cells keep a small copy of the virus".
+  const [other, bare, sure, proof] = await Promise.all([
+    second(c.field, last.question, said, claims, 4000).catch(() => null),
+    alone(c.field, claims),
     claims.length || r.depth < 2 ? judge(`Subject: ${c.field}.${c.pages.length ? `\nReference pages:\n${sheets(c.pages).slice(0, 5000)}` : ""}\nExaminer: ${last.question}\nStudent: ${said}`,
       Object.fromEntries([["lost", "Does the student say that they do not know, forgot or cannot answer what the examiner asked?"], ...claims.flatMap((x, i) => [
         [`w${i}`, `The student claims this: ${x.meaning} Read with the question it answers, is the claim factually wrong? Simplified but basically true is not wrong.`],
@@ -230,15 +234,17 @@ Read the student's answer and take notes.
     }).catch(() => ({})) as Promise<Proof> : {},
   ]);
   // "I don't know this one" is honest, but it is not something they know.
-  const stands = claims.map((_, i) => (sure[`n${i}`] ?? 0) < 0.6 && (!!noted.length || (sure[`w${i}`] ?? 0) >= 0.6)), reads = claims.map((_, i) => (sure[`r${i}`] ?? 1) >= 0.35);
-  // Something looks wrong to one of them, so a model from outside is asked about exactly that. Alone, both missed "memory cells keep a small copy of the virus".
-  const odd = claims.filter((x, i) => stands[i] && (x.ok !== "right" || (sure[`w${i}`] ?? 0) >= 0.6)), other = await second(c.field, last.question, said, odd, 3500).catch(() => null);
-  const checked = claims.flatMap((x, i) => (!stands[i] ? [] : [{ said: x.said.trim(), ...(other || reads[i] ? opinion(x.ok, sure[`w${i}`], other?.[odd.indexOf(x)]?.student) : (sure[`w${i}`] ?? 0) >= 0.75 ? { ok: "unsure" as const, doubt: true as const } : { ok: "unsure" as const }), why: x.why.trim().slice(0, 140) }]));
+  const stands = claims.map((_, i) => (sure[`n${i}`] ?? 0) < 0.6 && (!!noted.length || (sure[`w${i}`] ?? 0) >= 0.6)), reads = claims.map((x, i) => (sure[`r${i}`] ?? 1) >= 0.35 || plain(x.said, x.meaning));
+  const votes = agree(claims, claims.map((_, i) => sure[`w${i}`]), other, bare);
+  const checked = claims.flatMap((x, i) => (!stands[i] ? [] : [{ said: x.said.trim(), ...(other || reads[i] ? settle(opinion(x.ok, sure[`w${i}`], other?.[i]?.student), votes[i]) : (sure[`w${i}`] ?? 0) >= 0.75 ? { ok: "unsure" as const, doubt: true as const } : { ok: "unsure" as const }), why: x.why.trim().slice(0, 140) }]));
   const some = (x: string) => (/\w/.test(x) && !/^(no|none|nothing|n\/a)\b/i.test(x.trim()) ? x.trim().slice(0, 200) : "");
   const depth = proven(r.depth, last.act, proof, checked.some((x) => x.ok === "wrong"));
   // With a doubt in it, an answer is mentioned and no more.
   return { claims: checked, depth: checked.some((x) => x.doubt) ? Math.min(1, depth) as Depth : depth, asked: some(r.asked), gap: some(r.gap), lost: r.depth < 2 && (sure.lost ?? 0) >= 0.6 };
 }
+
+/** Not a yes until they agree. He pushes on it, and never says that it is wrong. */
+const settle = (o: Pick<Claim, "ok" | "doubt">, v: { open: boolean; holds: boolean }): Pick<Claim, "ok" | "doubt"> => (o.ok === "wrong" ? o : v.holds ? { ok: "right" } : v.open ? { ok: "unsure", doubt: true } : o);
 
 /** Once four of five steps were the same sentence, two of them with a slip in the spelling. */
 const steps = (plan: string[]) => plan.filter((x, i) => !plan.slice(0, i).some((y) => alike(x, y) >= 0.8));

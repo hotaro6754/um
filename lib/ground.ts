@@ -40,6 +40,9 @@ export function alike(a: string, b: string): number {
   return small.size ? [...small].filter((w) => big.has(w)).length / small.size : 0;
 }
 
+/** Does the reading add nothing to what they said? "No light of its own because it makes its own light" adds a reason they never gave. */
+export const plain = (said: string, meaning: string): boolean => { const x = words(said), y = [...words(meaning)]; return y.length > 1 && y.every((w) => x.has(w)); };
+
 /** A part that rests on something untrue is not clear, however well it was told. Once they have it right, it can be clear again. */
 export const withSlips = (parts: Part[], slips: Slip[]): Part[] => parts.map((p) => {
   const s = slips.find((x) => !x.fixed && x.idea === p.idea), done = slips.find((x) => x.fixed && x.idea === p.idea);
@@ -66,15 +69,16 @@ export const clearedUp = (start: Part[], now: Part[], again = false): Part[] => 
 const RANK = { lost: 0, wrong: 0, thin: 1, clear: 2 };
 /** Explaining more never takes away what was already clear. Ideas keep their place and can only get clearer, and new ones go to the end. */
 export function onward(had: Part[], now: Part[]): Part[] {
-  const used = new Set<number>();
+  // The same name comes first, or an idea that only shares a word takes its place, and it is on the list twice.
+  const used = new Set<number>(), exact = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
   const kept = had.map((h) => {
-    const best = now.map((n, i) => ({ i, n: used.has(i) ? 0 : alike(h.idea, n.idea) })).sort((a, b) => b.n - a.n)[0];
+    const best = now.map((n, i) => ({ i, n: used.has(i) ? 0 : exact(h.idea, n.idea) ? 2 : had.some((o) => exact(o.idea, n.idea)) ? 0 : alike(h.idea, n.idea) })).sort((a, b) => b.n - a.n)[0];
     if (!best || best.n < 0.5) return h;
     used.add(best.i);
     const n = now[best.i];
     return RANK[n.how] >= RANK[h.how] ? { ...n, idea: h.idea } : h;
   });
-  return [...kept, ...now.filter((_, i) => !used.has(i))].slice(0, Math.max(6, had.length));
+  return [...kept, ...now.filter((n, i) => !used.has(i) && !had.some((h) => exact(h.idea, n.idea)))].slice(0, Math.max(6, had.length));
 }
 
 /** When they tap a line Bun got wrong, his line is put in front of what they say. That part is his, not theirs. */

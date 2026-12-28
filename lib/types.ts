@@ -30,6 +30,8 @@ export type Take = {
 export type Part = { idea: string; how: "clear" | "thin" | "lost" | "wrong"; why: string; /** It looks false and nobody has checked it yet. Bun does that at the next turn. */ off?: true };
 /** Something they said that is not true. said: their words. wrong: the same in plain English. told: how often Bun has said so. fixed: they have it right now. name: the right idea in a few words, which takes the place of the wrong one. */
 export type Slip = { said: string; wrong: string; fact: string; name?: string; told: number; fixed?: boolean; idea?: string };
+/** Something they said that may not be true: the checks did not agree, or could not answer. Bun asks why, and until it is settled it is never called clear. */
+export type Doubt = { said: string; means: string; /** What the first check thought. */ ok: "right" | "wrong" | "unsure"; /** Bun asked about it. */ asked?: true; /** The name of a part, and not a sentence of theirs. It is checked, but he does not ask about it. */ part?: true };
 export type Score = { clear: number; of: number };
 /** What Bun says about the explanation at the end. Every quote is really the student's. */
 export type Review = { good: { quote: string; why: string }[]; /** True points to add. idea: the part it belongs to, or "" for something they never mentioned. */ add?: { idea: string; fact: string }[]; plan: string[]; start: string };
@@ -44,6 +46,7 @@ export type Chat = {
   from?: string;
   turns: { who: "you" | "bun"; text: string; /** His first lines put something right, or add a point they left out. */ kind?: "fix" | "add" }[];
   slips?: Slip[];
+  unsure?: Doubt[];
   /** The answer to his last question, when they did not know it and there was no question left to say it with. */
   tip?: string;
   /** A word in his last question that speech recognition may have got wrong. */
@@ -58,6 +61,8 @@ export type Chat = {
   /** How many parts were clear after the first telling, and after the last. The difference is theirs. */
   first?: Score; now?: Score;
   back?: string[];
+  /** Next to what he got: what he is not sure about, in their words. */
+  open?: string[];
   review?: Review;
   /** The whole thing said once more, if they wanted to. */
   final?: { text: string; at: number };

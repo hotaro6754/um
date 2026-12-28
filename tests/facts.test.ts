@@ -39,9 +39,24 @@ test("nobody is told they are wrong when the outside model says they are right",
     try { assert.equal((await check(far)).kind, kind, student); } finally { s.stop(); }
   }
 });
-test("the outside model is only asked when something looks wrong, and it can't call anyone wrong alone", async () => {
-  const s = sarvam({ facts: { ...facts, claims: [{ ...claim, ok: "right" }] }, right: put, second: says("wrong") }, () => 0.1);
-  try { assert.equal((await check(far)).kind, undefined); assert.ok(!s.calls.some((c) => c.name === "second")); } finally { s.stop(); }
+test("one check that says wrong is not enough to blame anyone, and not a yes either", async () => {
+  const go = async (ok: string, prism: number, student: string) => { const s = sarvam({ facts: { ...facts, claims: [{ ...claim, ok }] }, right: put, second: says(student) }, (x) => (/Is the claim/.test(x) ? prism : 0.1)); try { const r = await check(far); return [r.kind, r.unsure?.map((d) => d.said)]; } finally { s.stop(); } };
+  for (const [ok, prism, student] of [["right", 0.4, "wrong"], ["wrong", 0.5, "right"], ["right", 0.65, "right"], ["wrong", 0.1, "unsure"]] as const) assert.deepEqual(await go(ok, prism, student), [undefined, [claim.said]], `${ok} ${prism} ${student}`);
+  assert.deepEqual(await go("right", 0.4, "right"), [undefined, []], "all three say it is right");
+});
+test("when nobody can check it, he does not nod along", async () => {
+  const s = sarvam({ facts: { ...facts, claims: [{ ...claim, ok: "right" }] } }, () => { throw new Error("down"); });
+  try { assert.deepEqual((await check(far)).unsure?.map((d) => d.said), [claim.said]); } finally { s.stop(); }
+  const t = sarvam({}, () => 0.1);
+  try { assert.equal((await check(far)).blind, true); } finally { t.stop(); }
+});
+test("a claim that was copied with one word changed is still checked", async () => {
+  const s = sarvam({ facts: { ...facts, claims: [{ ...claim, said: "It is winter when the student's Earth is far from the Sun" }] }, right: put, second: says("wrong") }, both);
+  try { assert.equal((await check(far)).slips[0].said, "It is winter when the Earth is far from the Sun."); } finally { s.stop(); }
+});
+test("a doubt is settled when the outside model says it is right and the sentence holds on its own", async () => {
+  const d = { said: claim.said, means: claim.meaning, ok: "wrong" as const, asked: true as const }, turns = [...far.turns, { who: "bun" as const, text: `I’m not sure about this: “${claim.said}”. Why is that so?` }, { who: "you" as const, text: "Because my teacher told me that." }];
+  for (const [student, alone, left] of [["right", 0.1, 0], ["right", 0.6, 1], ["unsure", 0.1, 1]] as const) { const s = sarvam({ facts: { ...facts, claims: [] }, right: put, second: says(student) }, (x, about) => (/Is the claim/.test(x) && about === "Subject: science." ? alone : 0.1)); try { const r = await check({ ...far, turns, doubts: [d] }); assert.equal(r.unsure?.length, left, student); } finally { s.stop(); } }
 });
 test("without the outside model he works as before", async () => {
   for (const second of [BUSY, undefined, {}, { checks: "?" }]) {
@@ -131,9 +146,17 @@ test("a correction is not said twice in the same words", async () => {
   try { const r = await check({ ...far, turns, slips: [slip] }); assert.equal(n, 2); assert.match(r.note, /Delhi/); } finally { s.stop(); }
 });
 test("a part that looked false is checked at the next turn, in the student's own words", async () => {
-  const turns = [{ who: "you" as const, text: "Stones fall. The force of your hand stays in the ball." }, { who: "bun" as const, text: "Why do stones fall?" }, { who: "you" as const, text: "Because gravity pulls them down." }], ball = "Hand force stays in ball";
+  const turns = [{ who: "you" as const, text: "Stones fall. The force of your hand stays in the ball." }, { who: "bun" as const, text: "Why do stones fall?" }, { who: "you" as const, text: "Because gravity pulls them down." }], ball = { said: "Hand force stays in ball", means: "Hand force stays in ball", ok: "wrong" as const };
   const s = sarvam({ facts: { ...facts, claims: [] }, right: put, second: says("wrong") }, (x) => (/^Is "The force of your hand stays in the ball\."/.test(x) ? 0.9 : both(x)));
   try { const r = await check({ ...far, turns, doubts: [ball] }); assert.equal(r.kind, "fix"); assert.equal(r.slips[0].said, "The force of your hand stays in the ball."); } finally { s.stop(); }
   const t = sarvam({ facts: { ...facts, claims: [] }, right: put, second: says("wrong") }, (x) => (/say later that exactly this is not so/.test(x) ? 0.9 : both(x)));
   try { assert.equal((await check({ ...far, turns, doubts: [ball] })).kind, undefined, "they took it back themselves"); } finally { t.stop(); }
+});
+test("a doubt stays open when the check that should settle it does not answer", async () => {
+  const d = { said: claim.said, means: claim.meaning, ok: "right" as const, asked: true as const }, turns = [...far.turns, { who: "bun" as const, text: `I’m not sure about this: “${claim.said}”. Why is that so?` }, { who: "you" as const, text: "Because my teacher told me that." }];
+  for (const down of [true, false]) { const s = sarvam({ facts: { ...facts, claims: [] }, right: put, second: says("right") }, (x) => { if (down && /Is the claim/.test(x)) throw new Error("down"); return 0.1; }); try { assert.equal((await check({ ...far, turns, doubts: [d] })).unsure?.length, down ? 1 : 0); } finally { s.stop(); } }
+});
+test("a doubt is not dropped when they talk about something else", async () => {
+  const d = { said: claim.said, means: claim.meaning, ok: "right" as const, asked: true as const }, turns = [...far.turns, { who: "bun" as const, text: "What is a season?" }, { who: "you" as const, text: "A season is a part of the year." }];
+  for (const [doubt, left] of [[d, 1], [{ ...d, asked: undefined }, 1], [{ ...d, part: true as const }, 0]] as const) { const s = sarvam({ facts: { ...facts, claims: [] }, right: put, second: says("right") }, () => 0.1); try { assert.equal((await check({ ...far, turns, doubts: [doubt] })).unsure?.length, left); } finally { s.stop(); } }
 });
