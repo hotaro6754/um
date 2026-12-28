@@ -11,6 +11,9 @@ export const LANGUAGES: Language[] = [
   { code: "ml", english: "Malayalam", sarvam: "ml-IN", script: "Malayalam" },
   { code: "mr", english: "Marathi", sarvam: "mr-IN", script: "Devanagari" },
   { code: "or", english: "Odia", sarvam: "od-IN", script: "Odia" },
+  { code: "bn", english: "Bengali", sarvam: "bn-IN", script: "Bengali" },
+  { code: "gu", english: "Gujarati", sarvam: "gu-IN", script: "Gujarati" },
+  { code: "pa", english: "Punjabi", sarvam: "pa-IN", script: "Gurmukhi" },
   { code: "en", english: "English", sarvam: "en-IN", script: "Latin" },
 ];
 
@@ -24,11 +27,11 @@ export const style = (code: LangCode) => code === "en"
   ? "Write in simple spoken English."
   : `Write the way young people in India really speak ${lang(code).english}: ${lang(code).english} grammar and everyday words in ${lang(code).script} script, with every technical or common English word (like data, energy, example, project, water, result) kept in English letters. Never use a bookish ${lang(code).english} word where people would say the English one. Never write ${lang(code).english} in English letters.`;
 
-const POLITE: Partial<Record<LangCode, string>> = { te: "మీరు", hi: "आप", ta: "நீங்கள்", kn: "ನೀವು", ml: "നിങ്ങൾ", mr: "तुम्ही", or: "ଆପଣ" };
+const POLITE: Partial<Record<LangCode, string>> = { te: "మీరు", hi: "आप", ta: "நீங்கள்", kn: "ನೀವು", ml: "നിങ്ങൾ", mr: "तुम्ही", or: "ଆପଣ", bn: "আপনি", gu: "તમે", pa: "ਤੁਸੀਂ" };
 /** The examiner is strict, and speaks to them with respect. */
 export const polite = (code: LangCode) => `${style(code)}${POLITE[code] ? ` Say "you" only in the respectful way: ${POLITE[code]}, with the verb forms that go with it, never the informal way.` : ""}`;
 
-const FRIEND: Partial<Record<LangCode, string>> = { te: "నువ్వు", hi: "तुम", ta: "நீ", kn: "ನೀನು", ml: "നീ", mr: "तू", or: "ତୁମେ" };
+const FRIEND: Partial<Record<LangCode, string>> = { te: "నువ్వు", hi: "तुम", ta: "நீ", kn: "ನೀನು", ml: "നീ", mr: "तू", or: "ତୁମେ", bn: "তুমি", gu: "તું", pa: "ਤੂੰ" };
 /** Bun is a close friend. Without this he sometimes turns formal. */
 export const friendly = (code: LangCode) => `${style(code)}${FRIEND[code] ? ` Always say "you" the way close friends do: ${FRIEND[code]}, with the verb forms that go with it, never the formal way.` : ""}`;
 
@@ -43,5 +46,8 @@ const PHRASES: Record<LangCode, Phrases> = {
   ml: { unsure: "ഇതിനെക്കുറിച്ച് എനിക്ക് ഉറപ്പില്ല. നിങ്ങളുടെ textbook-ൽ ഒന്ന് check ചെയ്യൂ.", tell: "ഇന്ന് ഏത് topic നെക്കുറിച്ചാണ് പറയുന്നത്? വരുന്നതുപോലെ പറയൂ, English ചേർത്താലും കുഴപ്പമില്ല.", bun: (t) => `${t} എന്നാൽ എന്താ? Simple ആയി പറഞ്ഞുതാ.`, teach: "എനിക്ക് പുതിയ എന്തെങ്കിലും പഠിപ്പിച്ചുതാ!", got: "എനിക്ക് മനസ്സിലായത് ഇതാണ്.", lost: "എനിക്ക് ഇപ്പോഴും മനസ്സിലായില്ല. ഒന്നുകൂടി പതുക്കെ പറയാമോ?" },
   mr: { unsure: "याबद्दल मला नक्की माहीत नाही. तुमच्या textbook मध्ये एकदा check करा.", tell: "आज कोणत्या topic बद्दल सांगणार? जसं येईल तसं बोला, English मिसळलं तरी चालेल.", bun: (t) => `${t} म्हणजे काय? Simple करून सांग.`, teach: "मला काहीतरी नवीन शिकव!", got: "मला हे समजलं.", lost: "मला अजून समजलं नाही. पुन्हा पहिल्यापासून, हळू सांगशील का?" },
   or: { unsure: "ଏହା ବିଷୟରେ ମୁଁ ନିଶ୍ଚିତ ନୁହେଁ। ଆପଣଙ୍କ textbook ରେ ଥରେ check କରନ୍ତୁ।", tell: "ଆଜି କେଉଁ topic ବିଷୟରେ କହିବେ? ଯେମିତି ଆସୁଛି ସେମିତି କୁହନ୍ତୁ, English ମିଶାଇଲେ ବି ଚଳିବ।", bun: (t) => `${t} ମାନେ କ’ଣ? Simple କରି କୁହ।`, teach: "ମୋତେ କିଛି ନୂଆ ଶିଖାଅ!", got: "ମୁଁ ଏହା ବୁଝିଲି।", lost: "ମୁଁ ଏବେ ବି ବୁଝିପାରିଲି ନାହିଁ। ପୁଣି ଥରେ ଧୀରେ ଧୀରେ କହିବ?" },
+  bn: { unsure: "এটা নিয়ে আমি নিশ্চিত নই। আপনার textbook এ একবার check করে নিন।", tell: "আজ কোন topic নিয়ে বলবেন? যেভাবে আসে সেভাবেই বলুন, English মেশালেও চলবে।", bun: (t) => `${t} মানে কী? Simple করে বলো।`, teach: "আমাকে নতুন কিছু শেখাও!", got: "আমি এটা বুঝলাম।", lost: "আমি এখনও বুঝতে পারিনি। আবার প্রথম থেকে, আস্তে আস্তে বলবে?" },
+  gu: { unsure: "આના વિશે મને પાકી ખબર નથી. તમારી textbook માં એક વાર check કરી લો.", tell: "આજે કયા topic વિશે કહેશો? જેમ આવે તેમ બોલો, English ભેળવો તો પણ ચાલશે.", bun: (t) => `${t} એટલે શું? Simple કરીને સમજાવ.`, teach: "મને કંઈક નવું શીખવ!", got: "મને આ સમજાયું.", lost: "મને હજી સમજાયું નથી. ફરીથી પહેલેથી, ધીમે ધીમે કહીશ?" },
+  pa: { unsure: "ਇਸ ਬਾਰੇ ਮੈਨੂੰ ਪੱਕਾ ਨਹੀਂ ਪਤਾ। ਆਪਣੀ textbook ਵਿੱਚ ਇੱਕ ਵਾਰ check ਕਰ ਲਓ।", tell: "ਅੱਜ ਕਿਸ topic ਬਾਰੇ ਦੱਸੋਗੇ? ਜਿਵੇਂ ਆਵੇ ਉਵੇਂ ਬੋਲੋ, English ਮਿਲਾਉਣਾ ਵੀ ਠੀਕ ਹੈ।", bun: (t) => `${t} ਕੀ ਹੁੰਦਾ ਹੈ? Simple ਕਰਕੇ ਦੱਸ।`, teach: "ਮੈਨੂੰ ਕੁਝ ਨਵਾਂ ਸਿਖਾ!", got: "ਮੈਨੂੰ ਇਹ ਸਮਝ ਆਇਆ।", lost: "ਮੈਨੂੰ ਅਜੇ ਵੀ ਸਮਝ ਨਹੀਂ ਆਇਆ। ਫਿਰ ਤੋਂ ਸ਼ੁਰੂ ਤੋਂ, ਹੌਲੀ ਹੌਲੀ ਦੱਸ।" },
 };
 export const phrases = (code: LangCode) => PHRASES[code] ?? PHRASES.en;

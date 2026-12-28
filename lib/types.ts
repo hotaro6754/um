@@ -1,4 +1,4 @@
-export type LangCode = "en" | "te" | "hi" | "ta" | "kn" | "ml" | "mr" | "or";
+export type LangCode = "en" | "te" | "hi" | "ta" | "kn" | "ml" | "mr" | "or" | "bn" | "gu" | "pa";
 
 /** One separate thing the student said: in their own words, and in plain English. */
 export type Point = {

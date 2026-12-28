@@ -30,3 +30,15 @@ test("the language they picked is still the one to listen for", () => {
   assert.equal(startIn({ lang: "hi", spoke: "en" }), "en");
   assert.equal(startIn({ lang: "te", spoke: "hi" }), "te", "they picked another one since");
 });
+test("Bengali, Gujarati and Punjabi switch the same way", () => {
+  for (const [code, own, term] of [
+    ["bn", "আমি জানি না।", "Index না থাকলে database প্রতিটা row check করে।"],
+    ["gu", "મને ખબર નથી.", "Index ના હોય તો database દરેક row check કરે છે."],
+    ["pa", "ਮੈਨੂੰ ਨਹੀਂ ਪਤਾ।", "Index ਨਾ ਹੋਵੇ ਤਾਂ database ਹਰ row check ਕਰਦਾ ਹੈ।"],
+  ] as const) {
+    assert.equal(spoken("The index keeps the values in sorted order.", code, code), "en", code);
+    assert.equal(spoken(own, code, "en"), code);
+    assert.equal(spoken(term, code, code), code);
+    assert.equal(spoken("Full table scan", code, code), code);
+  }
+});

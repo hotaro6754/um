@@ -4,6 +4,7 @@ import { alike, marked, onWrong, onward, settled, theirs, withSlips } from "./gr
 import { friendly, phrases, style } from "./languages.ts";
 import { repeats } from "./fresh.ts";
 import { judge, many, must, structured } from "./sarvam.ts";
+import { inTongue } from "./spoken.ts";
 import { single } from "./topic.ts";
 import type { LangCode, Part, Review, Slip } from "./types.ts";
 import { believes } from "./states.ts";
@@ -59,9 +60,9 @@ ${c.left ? "" : `- first: every separate idea in your friend's FIRST message, 2 
 Language of got, ask, idea and why: ${friendly(c.lang)}`, { "The whole conversation": talk(c.turns) }, "bun",
     obj({ title: must(), main: must(10), parts: partsOf, got: str, ...(c.left ? {} : { first: many(must(), 1, 7) }), gap: ASK, follow: ASK, other: ASK }), 2200, undefined, (o) => o.parts.length > 0);
   const first = (c.left ?? r.first ?? []).map((x) => x.trim().slice(0, 80)).filter(Boolean).slice(0, 7);
-  const got = r.got.trim().slice(0, 220), off = c.not.map((w) => w.toLowerCase()), drafts = tidy(r.parts);
+  const got = inTongue(r.got, c.lang) ? r.got.trim().slice(0, 220) : "", off = c.not.map((w) => w.toLowerCase()), drafts = tidy(r.parts);
   // He opens with the biggest gap, follows up on the first answer once, and then goes back to what is still open.
-  const asks = (asked.length === 1 ? [r.follow, r.gap, r.other] : [r.gap, r.other, r.follow]).map((x) => ({ ...x, ask: marked(single(x.ask)).slice(0, 300) })).filter((x) => /[?？]$/.test(x.ask) && x.ask.split(/\s+/).length <= 24);
+  const asks = (asked.length === 1 ? [r.follow, r.gap, r.other] : [r.gap, r.other, r.follow]).map((x) => ({ ...x, ask: marked(single(x.ask)).slice(0, 300) })).filter((x) => /[?？]$/.test(x.ask) && x.ask.split(/\s+/).length <= 24 && inTongue(x.ask, c.lang));
   const f = await c.facts; // it started together with the questions, so this is hardly a wait
   const told = f.slips.filter((x) => x.told), wrong = f.slips.map((x) => `"${x.wrong}"`).join(", ");
   const [p, same, old] = await Promise.all([
@@ -134,7 +135,7 @@ Ask your friend something new about what they explained. You have not asked abou
 You already asked: ${asked.map((a) => `"${a}"`).join(" ")} Stay away from all of these, also in other words.
 - questions: 3 different questions. part: the thing it is about, copied exactly from the list. ask: one sentence, at most 18 words, about how it works, why it matters or what would happen.
 ${style(c.lang)}`, { "The whole conversation": talk(c.turns) }, "more", obj({ questions: many(obj({ part: must(), ask: must(8) }), 1, 3) }), 700).catch(() => ({ questions: [] }));
-  const all = r.questions.map((q) => ({ part: q.part, ask: marked(single(q.ask)).slice(0, 300) })).filter((q) => /[?？]$/.test(q.ask));
+  const all = r.questions.map((q) => ({ part: q.part, ask: marked(single(q.ask)).slice(0, 300) })).filter((q) => /[?？]$/.test(q.ask) && inTongue(q.ask, c.lang));
   if (!all.length) return [];
   // These have to pass too: about what the friend really said, not answered yet, and not resting on something wrong.
   const [p, same, old] = await Promise.all([

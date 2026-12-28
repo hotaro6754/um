@@ -130,7 +130,7 @@ test("a quote has to be theirs, in any script", () => {
 
 /* Every language, the same way */
 test("every language has its own lines, and every line is in its own script", () => {
-  const script: Record<string, RegExp> = { te: /[\u0C00-\u0C7F]/, hi: /[\u0900-\u097F]/, mr: /[\u0900-\u097F]/, ta: /[\u0B80-\u0BFF]/, kn: /[\u0C80-\u0CFF]/, ml: /[\u0D00-\u0D7F]/, or: /[\u0B00-\u0B7F]/, en: /[a-z]/ };
+  const script: Record<string, RegExp> = { te: /[\u0C00-\u0C7F]/, hi: /[\u0900-\u097F]/, mr: /[\u0900-\u097F]/, ta: /[\u0B80-\u0BFF]/, kn: /[\u0C80-\u0CFF]/, ml: /[\u0D00-\u0D7F]/, or: /[\u0B00-\u0B7F]/, bn: /[\u0980-\u09FF]/, gu: /[\u0A80-\u0AFF]/, pa: /[\u0A00-\u0A7F]/, en: /[a-z]/ };
   for (const l of LANGUAGES) {
     const p = phrases(l.code);
     for (const line of [p.tell, p.bun("Soil"), p.teach, p.got, p.lost]) assert.match(line, script[l.code], l.english);
@@ -138,10 +138,10 @@ test("every language has its own lines, and every line is in its own script", ()
     assert.ok(style(l.code).includes("English"));
   }
   assert.equal(mix("te"), "Telugu + English");
-  assert.equal(new Set(LANGUAGES.map((l) => l.code)).size, 8);
+  assert.equal(new Set(LANGUAGES.map((l) => l.code)).size, 11);
 });
 test("stopping on a joining word means they are not done, in any language", () => {
-  for (const x of ["Urea వేస్తారు కానీ", "यूरिया डालते हैं लेकिन", "மண் நல்லது ஆனால்", "ಮಣ್ಣು ಒಳ್ಳೆಯದು ಆದರೆ", "മണ്ണ് നല്ലതാണ് പക്ഷേ", "माती चांगली आहे पण", "ମାଟି ଭଲ କିନ୍ତୁ", "the soil is good but"]) assert.ok(hanging(x), x);
+  for (const x of ["Urea వేస్తారు కానీ", "यूरिया डालते हैं लेकिन", "மண் நல்லது ஆனால்", "ಮಣ್ಣು ಒಳ್ಳೆಯದು ಆದರೆ", "മണ്ണ് നല്ലതാണ് പക്ഷേ", "माती चांगली आहे पण", "ମାଟି ଭଲ କିନ୍ତୁ", "মাটি ভালো কিন্তু", "માટી સારી છે પણ", "ਮਿੱਟੀ ਚੰਗੀ ਹੈ ਪਰ", "the soil is good but"]) assert.ok(hanging(x), x);
   assert.ok(!hanging("Urea ఎక్కువ వేస్తే నేల acidic అవుతుంది."));
 });
 

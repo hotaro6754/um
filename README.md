@@ -76,9 +76,9 @@ A PDF, a scan, or photos of your notes. A few seconds later you see the ideas in
 
 <br>
 
-## Eight ways to talk
+## Eleven ways to talk
 
-Telugu, Hindi, Tamil, Kannada, Malayalam, Marathi and Odia, each mixed with English, or only English. Um and Bun answer in what you spoke last: pick Hindi, explain in English, and they talk English until you go back. The examiner asks in English, because the real one usually will. One tap changes that, and he understands you either way.
+Telugu, Hindi, Tamil, Kannada, Malayalam, Marathi, Odia, Bengali, Gujarati and Punjabi, each mixed with English, or only English. Um and Bun answer in what you spoke last: pick Hindi, explain in English, and they talk English until you go back. The examiner asks in English, because the real one usually will. One tap changes that, and he understands you either way.
 
 <br>
 
@@ -142,7 +142,7 @@ A wrapper sends your words to a model and shows you its reply. Here the models n
 * **Bun's memory is code, not a prompt.** Told to "stay away from what you already asked", 105B still asked about judicial review four times in one Hindi talk and never about the other ideas. Now the list of ideas is made once, the app keeps it, and each question is checked against it. In the next Hindi talks, all four questions were about different ideas.
 * **We measured the model and worked around it.** On one real story, 105B handed back an empty form in 8 of 8 tries. With a smallest length on each field it was 0 of 8.
 
-**Why Sarvam?** A student starts in Telugu, drops in "database" or "photosynthesis" and finishes in English, all in one breath. The first step has to survive that, in eight languages. And Prism gives a number we can set a limit on, where a chat model gives an opinion.
+**Why Sarvam?** A student starts in Telugu, drops in "database" or "photosynthesis" and finishes in English, all in one breath. The first step has to survive that, in eleven languages. And Prism gives a number we can set a limit on, where a chat model gives an opinion.
 
 <br>
 
@@ -172,8 +172,9 @@ Small checks on our own test sets, using computer-made voices.
 
 | Check | Result |
 | --- | --- |
-| A 37 to 53 second answer in each of the 8 languages: words spoken and words written down | **558 and 554**. A few were spelled differently |
-| Examiner noticed when the student asked him something, 11 answers in 8 languages, twice | **22 of 22** |
+| A 37 to 53 second answer in each of the first 8 languages: words spoken and words written down | **558 and 554**. A few were spelled differently |
+| A longer answer in Bengali, Gujarati and Punjabi: words spoken, and written down exactly right | **215 and 214** |
+| Examiner noticed when the student asked him something, 11 answers in the first 8 languages, twice | **22 of 22** |
 | A photo of one page of notes read | **3.6 s** |
 | Bun's or the examiner's reply written | **about 1.5 to 4 s**, and he starts while you finish |
 | Finished answers it noticed were finished | **17 of 17** |
@@ -209,7 +210,7 @@ npm run build && npm start     # http://localhost:3000
 The microphone needs `localhost` or `https`. The front page is at `/` and the app is at `/talk`. On a laptop the app is drawn inside a phone.
 
 ```bash
-npm test                       # 105 tests, no key needed
+npm test                       # 107 tests, no key needed
 npm run typecheck
 ```
 
@@ -263,7 +264,7 @@ The first commits are from 10:05 AM because that is when the repo was made, so t
 
 * **We can't say it helps yet.** Three people we know have tried it. They told us Bun asked one question and drifted off the topic, and the examiner did not listen to the answers. Both were rebuilt because of that. Those three have not tried the new version yet, and nobody has measured whether students speak better after using it.
 * **Not enough real phones.** Most testing was in a browser with computer-made voices, not on many different phones in a noisy corridor.
-* **Native speakers still need to check each language.** The app runs in all eight, but only computer voices have spoken them from start to finish.
+* **Native speakers still need to check each language.** The app runs in all eleven, but only computer voices have spoken them from start to finish.
 * **Real handwriting is untested.** Photos and scans were tested with computer-made pages.
 * **The examiner can be wrong.** He calls you wrong only when two checks agree, but both are models, not a teacher.
 * **It does not hear pronunciation.** It works with the words, so it can't tell you how to say one.

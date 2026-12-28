@@ -156,6 +156,7 @@
   .but { top: calc(var(--u) * 150); }
   .langs { display: grid; grid-template-columns: 1.28fr 1fr .85fr 1.05fr; gap: 6px; }
   .langs button { padding: 0; font-size: 15px; height: 46px; }
+  .langs button:last-child { grid-column: span 2; }
 }
 /* Wide screens: the same pictures with more land, and the words beside the body instead of on it. */
 @media (min-aspect-ratio: 1/1) and (min-width: 700px) {

@@ -19,6 +19,9 @@ export function spoken(text: string, picked: LangCode, was: LangCode): LangCode 
   return english.length > 2 && english.some((w) => SMALL.test(w)) ? "en" : was;
 }
 
+/** Is this line in the language it will be read out in? After a switch the model now and then writes in the one they just left. */
+export const inTongue = (line: string, lang: LangCode) => INDIC.test(line) === (lang !== "en");
+
 type Picked = { lang: LangCode; spoke?: LangCode };
 /** The language to listen for. In a talk that went on in English, that is still the one they picked. */
 export const homeOf = (now: LangCode, p: Picked): LangCode => (now === "en" ? p.lang : now);

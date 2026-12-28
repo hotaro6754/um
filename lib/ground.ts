@@ -69,7 +69,7 @@ export const gotWrong = (lines: string[], said: string) => (lines.length ? `(Bun
 export const ownPart = (said: string) => said.replace(/^\(Bun got this wrong: [^]*?\) (?=\S)/, "");
 
 const COST = /\b(costs?|costly|prices?|priced|pricing|expens\w*|budget|cheap\w*|afford\w*|fees?|rupees?|money|spend)\b/i;
-const MONEY = /₹|\$|\brs\b|rupee|dollar|lakh|crore|रुप|రూపా|ரூபா|ರೂಪಾ|രൂപ|ଟଙ୍କା/i;
+const MONEY = /₹|\$|\brs\b|rupee|dollar|lakh|crore|रुप|రూపా|ரூபா|ರೂಪಾ|രൂപ|ଟଙ୍କା|টাকা|রুপি|રૂપિ|ਰੁਪ/i;
 /** Asked for a price, did he name an amount that is nowhere in what they brought? */
 export function madeUp(asked: string, reply: string, own: string): boolean {
   if (!COST.test(asked)) return false;

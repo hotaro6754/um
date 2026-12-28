@@ -73,6 +73,7 @@ test("a price that is not in what they brought is made up", () => {
   const asked = "What would it cost in a real village?";
   assert.equal(madeUp(asked, "A village might spend about five thousand rupees.", "The camera is cheap."), true);
   assert.equal(madeUp(asked, "It is about 5,000.", "The camera is cheap."), true);
+  for (const x of ["কয়েক হাজার টাকা লাগে।", "થોડા હજાર રૂપિયા થાય.", "ਕੁਝ ਹਜ਼ਾਰ ਰੁਪਏ ਲੱਗਦੇ ਹਨ।"]) assert.equal(madeUp(asked, x, "The camera is cheap."), true, x);
   assert.equal(madeUp(asked, "Your report says 5,000 rupees.", "Total cost: Rs 5000"), false);
   assert.equal(madeUp(asked, "It depends on the camera and the internet.", ""), false);
   assert.equal(madeUp("How long does urea take?", "About 2 to 3 weeks.", ""), false);

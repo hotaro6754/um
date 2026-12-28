@@ -22,7 +22,7 @@ export const joinNumbers = (text: string) =>
 
 /** Ends on a word that needs another one after it, so they are not done whatever the pause. */
 export const hanging = (text: string) =>
-  /(?:\b(?:and|but|so|or|because|then|if|when|which|that|the|a|an|to|of|for|with|in|on|my|is|was|are|um|uh|like|aur|lekin|kyunki|toh|matlab|mariyu|kaani|ante|enduku ante|aana|appuram|pan|ani|kintu|ebong|mattu)[\s,.…-]*|(?:^|\s)(?:మరియు|కానీ|ఎందుకంటే|అయితే|అంటే|और|लेकिन|क्योंकि|तो|मतलब|कि|மற்றும்|ஆனால்|ஏனென்றால்|ಮತ್ತು|ಆದರೆ|ಯಾಕಂದ್ರೆ|ಯಾಕೆಂದರೆ|ಅಂದ್ರೆ|പക്ഷേ|കാരണം|അതായത്|आणि|पण|कारण|म्हणजे|ଏବଂ|କିନ୍ତୁ|କାରଣ|ମାନେ)[\s,.…-]*|,\s*|…\s*|-\s*)$/i.test(text.trim());
+  /(?:\b(?:and|but|so|or|because|then|if|when|which|that|the|a|an|to|of|for|with|in|on|my|is|was|are|um|uh|like|aur|lekin|kyunki|toh|matlab|mariyu|kaani|ante|enduku ante|aana|appuram|pan|ani|kintu|ebong|mattu)[\s,.…-]*|(?:^|\s)(?:మరియు|కానీ|ఎందుకంటే|అయితే|అంటే|और|लेकिन|क्योंकि|तो|मतलब|कि|மற்றும்|ஆனால்|ஏனென்றால்|ಮತ್ತು|ಆದರೆ|ಯಾಕಂದ್ರೆ|ಯಾಕೆಂದರೆ|ಅಂದ್ರೆ|പക്ഷേ|കാരണം|അതായത്|आणि|पण|कारण|म्हणजे|ଏବଂ|କିନ୍ତୁ|କାରଣ|ମାନେ|এবং|আর|কিন্তু|কারণ|মানে|અને|પણ|કારણ કે|કેમ કે|એટલે|ਅਤੇ|ਤੇ|ਪਰ|ਕਿਉਂਕਿ|ਮਤਲਬ|ਕਿ)[\s,.…-]*|,\s*|…\s*|-\s*)$/i.test(text.trim());
 
 /** Was this said as a word of its own? "pH" is not in "phone". */
 export const hasWord = (text: string, word: string) =>

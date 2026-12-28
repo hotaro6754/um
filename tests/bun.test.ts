@@ -52,6 +52,20 @@ test("a question that only makes sense if the old mistake were true is dropped, 
   } finally { s.stop(); }
 });
 
+/* They went back from English to their own language. */
+test("a question in the language they just left is not asked, and what he got is not told in it", async () => {
+  const mixed = { ...drafts, got: "Less heat for each place.", gap: q("Long summer days", "Why are the days longer in summer?"), other: q("Farmers plan crops", "চাষিরা এটা দিয়ে কীভাবে crop plan করে?") };
+  const s = sarvam({ bun: mixed }, (x) => (/Is this supported|explain how or why/.test(x) ? 0.9 : /Would the answer/.test(x) ? (/days longer/.test(x) ? 0.95 : 0.5) : 0.05));
+  const go = (lang: "bn" | "en") => listen({ lang, title: "Seasons", turns: seasons, not: [], most: 4, left: ["Long summer days", "Farmers plan crops"], had: parts, slips: [], facts: none() });
+  try {
+    const bn = await go("bn"), en = await go("en");
+    assert.equal(bn.ask, "চাষিরা এটা দিয়ে কীভাবে crop plan করে?");
+    assert.equal(bn.got, "");
+    assert.equal(en.ask, "Why are the days longer in summer?");
+    assert.equal(en.got, "Less heat for each place.");
+  } finally { s.stop(); }
+});
+
 /* They could not answer his first question. */
 const tea = [
   { who: "you" as const, text: "Tea is made from leaves. The leaves are rolled and dried. Then it is packed and sold." },

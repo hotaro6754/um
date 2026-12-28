@@ -15,7 +15,7 @@ gsap.registerPlugin(useGSAP, ScrollTrigger);
 const REPO = "https://github.com/hotaro6754/um";
 const EMS = 15;
 
-/** Eight ways to talk, eight subjects, and the one word that will not come out in English. */
+/** Eleven ways to talk, eleven subjects, and the one word that will not come out in English. */
 const STUCK = [
   { lang: "Telugu", before: "This app keeps your data", own: "సురక్షితంగా", en: "safe" },
   { lang: "Hindi", before: "After ten years, the king lost the", own: "युद्ध", en: "war" },
@@ -24,6 +24,9 @@ const STUCK = [
   { lang: "Malayalam", before: "The moon pulls the sea, so we get a", own: "വേലിയേറ്റം", en: "high tide" },
   { lang: "Marathi", before: "Prices go up when", own: "मागणी", en: "demand", after: "goes up" },
   { lang: "Odia", before: "Light travels faster than", own: "ଶବ୍ଦ", en: "sound" },
+  { lang: "Bengali", before: "Iron and wet air give you", own: "মরিচা", en: "rust" },
+  { lang: "Gujarati", before: "Two lines that never meet are", own: "સમાંતર", en: "parallel" },
+  { lang: "Punjabi", before: "Ice melts when it takes in", own: "ਗਰਮੀ", en: "heat" },
   { lang: "English", before: "My code works, but I can’t explain", own: "um", en: "why" },
 ];
 /** Ideas inside the head, on pieces of cut paper. Any subject, any language. `out` is where each one drifts to, in % of the screen. */
@@ -33,7 +36,7 @@ const PIECES = [
   { art: "cutpebble", text: "വെള്ളം boils at 100°", light: true, out: [-3, 20] }, { art: "cutshell", text: "लोकशाही and votes", light: true, out: [6, 19] },
   { art: "cutmoon", text: "ଆଲୋକ is faster", out: [2, -22] }, { art: "cutarch", text: "", out: [-6, -14] }, { art: "cutleaf", text: "", out: [17, 8] },
 ];
-const TALK = ["Telugu", "Hindi", "Tamil", "Kannada"], MORE = ["Malayalam", "Marathi", "Odia", "English"];
+const TALK = ["Telugu", "Hindi", "Tamil", "Kannada", "Bengali"], MORE = ["Malayalam", "Marathi", "Gujarati", "Odia", "Punjabi", "English"];
 const JOBS: [string, string][] = [
   ["Hears two languages in one breath", "Saaras v4"],
   ["Finds your ideas and asks what comes next", "Sarvam 105B"],
@@ -328,7 +331,7 @@ export default function Site() {
           </div></section>
 
           <section className="tongues">
-            <h2 className="sr">Eight ways to talk: {[...TALK, ...MORE].join(", ")}</h2>
+            <h2 className="sr">Eleven ways to talk: {[...TALK, ...MORE].join(", ")}</h2>
             {[TALK, MORE].map((row, r) => <div key={r} className={`fat run ${r ? "b" : "a"}`} aria-hidden="true">{[...row, ...row].map((l, i) => <span key={i}>{l}<Cast body="tiny" face={<Whispering />} style={{ position: "relative" }} /></span>)}</div>)}
             <p>Mix any of them with English, the way you talk to friends. Um and Bun answer the same way. The examiner asks in English, or your way if you want.</p>
           </section>
