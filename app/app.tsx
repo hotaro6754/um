@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import { Arrow, Back, Bun, Bye, Cast, Cross, Listening, Mic, Pages, PlugFace, Pushing, Sheet, Spitting, Strict, Whispering, Worried, u } from "@/components/faces";
-import { EMPTY, forget, load, post, save, speak, wake } from "@/lib/client";
+import { EMPTY, forget, latest, load, post, save, speak, wake } from "@/lib/client";
 import { LANGUAGES, lang, mix, phrases } from "@/lib/languages";
 import { gained, known, saidInEnglish, saidNow, splitEnglish, stuck, takeOf } from "@/lib/logic";
 import { chatOf, ideasOut, saidOut, topics, turnOf } from "@/lib/topic";
@@ -405,13 +405,14 @@ export default function App() {
     history[replace ? "replaceState" : "pushState"]({ view }, "");
     show(view);
   }, [show]);
-  const change: Change = useCallback((fn) => setState((s) => { const n = fn(s ?? EMPTY); save(n); setQuiet(!!n.quiet); return n; }), []);
+  const held = useRef<State>(EMPTY);
+  const change: Change = useCallback((fn) => { const n = fn(latest(held.current)); held.current = n; save(n); setQuiet(!!n.quiet); setState(n); }, []);
 
   useEffect(() => {
     const s = load();
     // Opening the app always starts at home, never in the middle of something. Unfinished work waits there.
     const first: View = location.hash === "#show" ? { name: "show" } : s.profile ? { name: "home" } : { name: "intro", step: 0 };
-    setState(s);
+    held.current = s; setState(s);
     setQuiet(!!s.quiet);
     // Keep what Next stored here. Without it, coming back to this entry reloads the whole page.
     history.replaceState({ ...history.state, view: first }, "", location.pathname);
@@ -450,6 +451,7 @@ export default function App() {
         const old = i < layers.length - 1;
         return <div key={l.key} inert={old} aria-hidden={old} className={`s ${l.plain ? "walked" : l.key > 1 ? "enter" : ""}`}><Screen view={l.view} state={state} go={go} change={change} /></div>;
       })}
+      <div className="tilt" style={colours("green", "milk")} role="status"><p className="fat">Turn your phone upright.</p></div>
     </div>
   );
 }

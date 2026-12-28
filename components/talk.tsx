@@ -1,7 +1,7 @@
 "use client";
 import type { ReactNode } from "react";
 import { Arrow, Back, BigMouth, Cast, Mic, Sound, u } from "@/components/faces";
-import { By, Own, Said, at, colours } from "@/components/kit";
+import { Busy, By, Own, Said, at, colours } from "@/components/kit";
 import type { LangCode, Word } from "@/lib/types";
 import { useLine, useTake } from "@/lib/useTake";
 import { listenFor } from "@/lib/words";
@@ -31,7 +31,7 @@ export function TalkScreen({ title, hint, note, foot, asks, by = "Sarvam 105B, c
       </div>
       {t.phase !== "chewing"
         ? <button className={`mic abs ${t.phase === "idle" ? "wait" : ""}`} style={at(151, 596)} onClick={t.tap} disabled={t.asking} aria-label={t.phase === "on" ? "Stop recording" : "Start recording"}>{t.phase === "on" ? <i /> : <Mic size={34} />}</button>
-        : <p className="abs" role="status" style={{ left: 0, right: 0, top: u(520), textAlign: "center", color: "var(--ink)", fontSize: u(30), fontWeight: 600, letterSpacing: "-.04em" }}>Chewing on it<By>{by}</By></p>}
+        : <p className="abs" role="status" style={{ left: 0, right: 0, top: u(520), textAlign: "center", color: "var(--ink)", fontSize: u(30), fontWeight: 600, letterSpacing: "-.04em" }}><Busy says="Chewing on it" /><By>{by}</By></p>}
       {foot && t.phase !== "chewing" && <button className="abs" onClick={foot.run} style={{ left: "50%", top: u(694), translate: "-50% 0", minHeight: 48, padding: "0 22px", color: "var(--ink)", fontSize: 18, fontWeight: 600, textDecoration: "underline", textUnderlineOffset: 4, whiteSpace: "nowrap" }}>{foot.label}</button>}
     </main>
   );

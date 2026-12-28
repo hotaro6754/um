@@ -1,5 +1,5 @@
 "use client";
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Arrow, u } from "@/components/faces";
 import type { Chat, LangCode, Part, Session, State, TakeKind, Viva } from "@/lib/types";
 
@@ -43,6 +43,12 @@ export const Said = ({ text, from = 0 }: { text: string; from?: number }) =>
 /** Which Sarvam model is at work right now. */
 export const By = ({ children }: { children: string }) => <small className="by">{children}</small>;
 /** What speech recognition wrote down from their last answer, so they can see it before he goes on. */
+/** Says that it is still going when an answer takes long, so a slow line does not look like a dead one. */
+export function Busy({ says }: { says: string }) {
+  const [long, setLong] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setLong(true), 8000); return () => clearTimeout(t); }, []);
+  return <>{long ? "Still thinking" : says}</>;
+}
 export const Heard = ({ text }: { text?: string }) => text ? <p className="in heard">I heard: “<Own>{text.length > 90 ? `${text.slice(0, 90).replace(/\s+\S*$/, "")}…` : text}</Own>”</p> : null;
 
 export const HOW: Record<Part["how"], string> = { clear: "Clear", thin: "Named, not explained", lost: "Lost me", wrong: "Not right" };

@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Arrow, Back, Cast, Mic, Pages, Sheet, Sound, Strict, u, type Verdict } from "@/components/faces";
-import { Block, By, Go, Heard, Letters, Own, Quote, Said, Steps, at, colours, fit, newId, patchViva, type P, type View } from "@/components/kit";
+import { Block, Busy, By, Go, Heard, Letters, Own, Quote, Said, Steps, at, colours, fit, newId, patchViva, type P, type View } from "@/components/kit";
 import { findShelf, keepShelf, post, prepare, send } from "@/lib/client";
 import { mix } from "@/lib/languages";
 import { noise } from "@/lib/noise";
@@ -21,7 +21,7 @@ export function Recorder({ t, ready, label }: { t: ReturnType<typeof useTake>; r
   return <>
     <Oops t={t} />
     <Go onClick={again || t.tap} disabled={!ready || t.phase === "chewing" || t.asking} label={t.phase === "on" ? "I’m done" : undefined} icon={t.phase === "on" ? <><span style={{ flex: 1, color: "var(--yellow)", scale: "1 .62" }}><Bars n={t.waiting || !t.heard ? 5 : 11} /></span><i style={{ flex: "none", width: 24, height: 24, borderRadius: 6, background: "var(--pink)" }} /></> : <Mic />}>
-      {t.phase === "on" ? <span><span data-clock>0:00</span>{t.waiting ? " Tap if done" : t.heard ? "" : " Take your time"}<By>Saaras v4</By></span> : t.phase === "chewing" ? <span>Thinking about that<By>Sarvam 105B and Prism</By></span> : again ? "Send it again" : label}</Go>
+      {t.phase === "on" ? <span><span data-clock>0:00</span>{t.waiting ? " Tap if done" : t.heard ? "" : " Take your time"}<By>Saaras v4</By></span> : t.phase === "chewing" ? <span role="status"><Busy says="Thinking about that" /><By>Sarvam 105B and Prism</By></span> : again ? "Send it again" : label}</Go>
   </>;
 }
 

@@ -1,35 +1,12 @@
 "use client";
-import type { Chat, LangCode, Report, Shelf, State } from "./types.ts";
+import type { LangCode, Shelf } from "./types.ts";
 import { isQuiet, wakeNoise } from "./noise.ts";
 import { loadEars, toWav } from "./mic.ts";
 import { soften } from "./soft.ts";
 import { pieces } from "./pieces.ts";
 
-const KEY = "um:v1";
-export const EMPTY: State = { v: 1, profile: null, sessions: [], reports: [], chats: [], vivas: [] };
-
-/** Things saved by an older version of the app still open. */
-function mend(s: State): State {
-  type Old = Report & { items?: { points: { en: string; from?: string; page?: number }[] }[] };
-  return {
-    ...EMPTY, ...s,
-    chats: (s.chats ?? []).map((c: Chat) => ({ ...c, lang: c.lang ?? s.profile?.lang ?? "en", parts: c.parts ?? [] })),
-    reports: (s.reports ?? []).map((r: Old) => ({
-      id: r.id, createdAt: r.createdAt, title: r.title, pages: r.pages, field: r.field ?? "", ...(r.missed && { missed: r.missed }),
-      ideas: r.ideas ?? (r.items ?? []).flatMap((i) => i.points.map((p) => ({ name: p.en, note: p.en, quote: p.from ?? "", page: p.page ?? 1 }))),
-    })),
-  };
-}
-
-export function load(): State {
-  try {
-    const s = JSON.parse(localStorage.getItem(KEY) || "null");
-    return s?.v === 1 ? mend(s) : EMPTY;
-  } catch { return EMPTY; }
-}
-export function save(s: State) {
-  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode: the session still works */ }
-}
+import { KEY } from "./store.ts";
+export { EMPTY, latest, load, save } from "./store.ts";
 
 async function read<T>(r: Response): Promise<T> {
   const j = await r.json().catch(() => ({}));

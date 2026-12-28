@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Arrow, Back, Bun, Check, Cross, Mic, Play, Sound, u, type Mood } from "@/components/faces";
-import { Block, Dots, Go, HOW, Heard, Own, Quote, Said, Steps, colours, fit, newId, patchChat, spokeIn, type P, type View } from "@/components/kit";
+import { Block, Busy, Dots, Go, HOW, Heard, Own, Quote, Said, Steps, colours, fit, newId, patchChat, spokeIn, type P, type View } from "@/components/kit";
 import { heardByUm as everything } from "@/lib/topic";
 import { clearedUp, distinct, gotWrong, ownPart } from "@/lib/ground";
 import { hush, keepAudio, post, prepare, replay, speak } from "@/lib/client";
@@ -150,7 +150,7 @@ export function Explain({ state, go, change, view }: P & { view: Extract<View, {
       <h1 style={{ fontSize: u(err ? 32 : 46), lineHeight: 1.05 }}><Said text={err || "Um told me what you said. Let me think."} /></h1>
       {!err && <p className="in" style={{ marginTop: 12, fontSize: 18 }}>No need to say it again. I’ll just ask what I didn’t get.</p>}
     </div>
-    <Go disabled={!err} onClick={() => void begin()}>{err ? "Try again" : "Bun is thinking"}</Go>
+    <Go disabled={!err} onClick={() => void begin()}>{err ? "Try again" : <Busy says="Bun is thinking" />}</Go>
   </>;
   else if (at === "done") body = <Done c={c!} gone={gone} play={async () => setGone(!(await replay(c!.id)))} again={() => { hush(); setLast(true); }} home={home} exam={() => go({ name: "viva", from: s?.id, chat: c!.id })} />;
   else if (at === "last") body = <>
