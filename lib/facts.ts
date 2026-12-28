@@ -85,7 +85,10 @@ export async function check(c: { lang: LangCode; title?: string; turns: Said; sl
   // While they argue about one thing, the rest of what they say is mostly the same mistake in other words.
   const todo: (Slip & { sure?: boolean })[] = (again ? [again] : news.length ? news.map((x) => ({ said: x.said, wrong: x.wrong, fact: x.truth, told: 0, sure: x.sure })) : waiting.slice(0, 1)).slice(0, 5);
   if (todo.length) {
-    const put = await putRight(c.lang, r.field, c.turns, todo, again), first = put.find(Boolean);
+    let put = await putRight(c.lang, r.field, c.turns, todo, again);
+    // Now and then his new line is too close to the last one, and then he let it go without a word: 2 of 16. So he looks for another once.
+    if (again && !put.some(Boolean)) put = await putRight(c.lang, r.field, c.turns, todo, again, true);
+    const first = put.find(Boolean);
     const known = live.map((s) => { const i = todo.indexOf(s); return i >= 0 && put[i] && put[i] === first ? { ...s, told: s.told + 1 } : s; });
     const added = todo.flatMap((s, i) => (before.includes(s) || !put[i] ? [] : [{ said: s.said.slice(0, 200), wrong: s.wrong.slice(0, 240), fact: put[i]!.fact, name: put[i]!.name, told: put[i] === first ? 1 : 0 }]));
     const slips = [...known, ...added].slice(0, 8);
@@ -101,12 +104,12 @@ export async function check(c: { lang: LangCode; title?: string; turns: Said; sl
 const wrongs = (field: string, lines: string[]) => judge(`Subject: ${field}.`, Object.fromEntries(lines.map((l, i) => [`x${i}`, `Is something in this factually wrong, in the fact or in the reason it gives: ${l}`]))).catch((): Record<string, number> => ({}));
 
 /** Bun says what is really true and why, and then asks something that makes them use it. Null when he turns out not to be sure. */
-async function putRight(lang: LangCode, field: string, turns: Said, slips: (Slip & { sure?: boolean })[], again?: Slip): Promise<({ fact: string; name: string; line: string; ask: string } | null)[]> {
+async function putRight(lang: LangCode, field: string, turns: Said, slips: (Slip & { sure?: boolean })[], again?: Slip, retry = false): Promise<({ fact: string; name: string; line: string; ask: string } | null)[]> {
   const mine = turns.filter((t) => t.who === "bun").at(-1)?.text ?? "";
   const r = await structured<{ fixes: { n: number; really: string; verdict: "right" | "wrong" | "unsure"; fact: string; name: string; line: string; ask: string }[] }>(
     `You are Bun, a warm and honest friend who has checked the facts in ${field || "this subject"}. Your friend explained something, and some of it does not look right. You do not nod along. You say it kindly and plainly, with the reason, and you do not give in when they are wrong.
 Look at each of these, in this order:
-${slips.map((s, i) => `${i + 1}. They said "${s.said}", which means: ${s.wrong} A first check says: ${s.fact}${s === again ? ` You have told them this already and they still hold on to their version. Do not repeat this line of yours: ${mine} Answer the reason they just gave, with a new, simpler reason or an everyday comparison.` : ""}`).join("\n")}
+${slips.map((s, i) => `${i + 1}. They said "${s.said}", which means: ${s.wrong} A first check says: ${s.fact}${s === again ? ` You have told them this already and they still hold on to their version. Do not repeat this line of yours: ${mine} Answer the reason they just gave, with a new, simpler reason or an everyday comparison.${retry ? " Your last try said the same as before in almost the same words. Start from one thing they can see or try at home that goes against their version, and only then say the right fact." : ""}` : ""}`).join("\n")}
 - fixes: one for each separate mistake. Leave out one that only follows from another. n: its number in the list above.
   really: what is true and why, one plain English sentence. A date, a name, a number or a rule needs no reason: give one only if you are sure of it, never make one up. verdict: is what your friend said right or wrong? "wrong" only if a textbook would clearly disagree with your friend. ${NOT_WRONG}
   line: what you say to them, one or two short sentences, at most 28 words. Name what they said, then what is really true, and why if "really" gives a reason. No greeting, no question, no "sorry", no praise.
@@ -129,8 +132,8 @@ Language of fact, name, line and ask: ${friendly(lang)}`, { "The whole conversat
     [`g${i}`, `Bun says: ${x.line} Does Bun say two things that do not fit together, both as facts, and never say that the first one is wrong or that the friend said it?`],
   ] : [])))).catch(unless<Record<string, number>>({}));
   const same = await echo;
-  // Told again in the same words, it is a script and not a friend. Then he says the fact, and if that is the same too, nothing.
-  const says = (x: NonNullable<(typeof all)[number]>, i: number) => ((p[`g${i}`] ?? 0) >= 0.55 ? [x.fact] : [x.line, x.fact]).find((l) => !again || alike(l, mine) < 0.8);
+  // Told again in the same words, it is a script and not a friend. Then he says the fact. If that is close to it too, he looks once more, and only the very same sentence is left out.
+  const says = (x: NonNullable<(typeof all)[number]>, i: number) => ((p[`g${i}`] ?? 0) >= 0.55 ? [x.fact] : [x.line, x.fact]).find((l) => !again || (retry ? !mine.includes(l.trim()) : alike(l, mine) < 0.8));
   return all.map((x, i) => (x?.verdict === "wrong" && says(x, i) && !same[i] && (p[`k${i}`] ?? 1) >= 0.75 && (p[`x${i}`] ?? 1) < 0.6 && (slips[i].sure || (p[`c${i}`] ?? 0) >= 0.5) ? { fact: x.fact.trim().slice(0, 260), name: x.name.trim().slice(0, 70), line: sentence(says(x, i)!.trim().replace(/[?？]+$/, ".")).slice(0, 360), ask: isAsk(single(x.ask)) && (p[`q${i}`] ?? 0) < 0.6 ? single(x.ask).slice(0, 260) : "" } : null));
 }
 

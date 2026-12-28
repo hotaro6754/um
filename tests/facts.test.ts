@@ -123,7 +123,12 @@ test("a correction is not said twice in the same words", async () => {
   const line = "It is not the distance. It is the tilt.", turns = [far.turns[0], { who: "bun" as const, text: `${line} Why does the tilt make it cold?` }, { who: "you" as const, text: "No, it is winter when the Earth is far from the Sun." }], slip: Slip = { said: claim.said, wrong: claim.meaning, fact: put.fixes[0].fact, told: 1 };
   const run = async (fix: object) => { const s = sarvam({ facts, right: { fixes: [{ ...put.fixes[0], ...fix }] }, second: says("wrong") }, (x) => (/still claim this/.test(x) ? 0.9 : both(x))); try { return await check({ ...far, turns, slips: [slip] }); } finally { s.stop(); } };
   assert.equal((await run({ line: "In January the Earth is closest to the Sun, and Delhi is still cold." })).kind, "fix");
-  assert.equal((await run({ line: "It is not the distance. It is the tilt.", fact: "It is the tilt, not the distance." })).kind, undefined);
+  assert.equal((await run({ line, fact: line })).kind, undefined);
+  assert.equal((await run({ line, fact: "It is the tilt, not the distance." })).note, "It is the tilt, not the distance.", "better than letting it go");
+  // The first try says the same again, so he looks once more and does not let it go.
+  let n = 0;
+  const s = sarvam({ facts, right: () => ({ fixes: [n++ ? { ...put.fixes[0], line: "In January the Earth is closest to the Sun, and Delhi is still cold." } : { ...put.fixes[0], line, fact: "It is the tilt, not the distance." }] }), second: says("wrong") }, (x) => (/still claim this/.test(x) ? 0.9 : both(x)));
+  try { const r = await check({ ...far, turns, slips: [slip] }); assert.equal(n, 2); assert.match(r.note, /Delhi/); } finally { s.stop(); }
 });
 test("a part that looked false is checked at the next turn, in the student's own words", async () => {
   const turns = [{ who: "you" as const, text: "Stones fall. The force of your hand stays in the ball." }, { who: "bun" as const, text: "Why do stones fall?" }, { who: "you" as const, text: "Because gravity pulls them down." }], ball = "Hand force stays in ball";

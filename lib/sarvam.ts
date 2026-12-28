@@ -64,7 +64,7 @@ async function call(path: string, init: RequestInit, timeout = 25_000, free = fa
 const post = (path: string, body: unknown, timeout?: number) =>
   call(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }, timeout);
 
-/** Now and then one call hangs for 20 seconds while the next one is quick. So a late one gets a second try next to it, and the first answer counts. */
+/** A call that takes much longer than usual gets a second try next to it, and the first answer counts. */
 export async function twice<T>(go: () => Promise<T>, ms: number): Promise<T> {
   let late = false, timer: ReturnType<typeof setTimeout> | undefined;
   const first = go(), spare = new Promise<T>((ok, no) => { timer = setTimeout(() => { late = true; go().then(ok, no); }, ms); });

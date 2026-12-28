@@ -53,9 +53,11 @@ Language of question, spare and idea: ${polite(c.lang)}`, { "What the student al
   // "What I understood from you" must not hold a fact that is really his own.
   const asks = [r.question, r.spare].map((q) => asksOne(q ?? "").slice(0, 300)).filter(isAsk);
   // Two wordings, because each alone missed some. On 15 lines in two languages their average was 0.44 or more for an old belief, and 0.28 or less for all others but a plain "Why does ice float?".
-  const lines = Object.entries(Object.fromEntries([...heard.map((h, i) => [`o${i}`, h]), ...asks.map((q, i) => [`q${i}`, q])]));
+  const lines = Object.entries(Object.fromEntries([...heard.map((h, i) => [`o${i}`, h]), ...asks.map((q, i) => [`q${i}`, q]), ...map.map((t, i) => [`t${i}`, t.name])]));
   const old = was.length ? await judge("Lines from a talk with a student.", Object.fromEntries(lines.flatMap(([id, x]) => was.flatMap((w, k) => [[`${id}_${k}b`, `Does this question take for granted that they still believe "${w.wrong}"? The line: ${x}`], [`${id}_${k}c`, `Wrong idea: "${w.wrong}" Right idea: "${w.fact}" Does this line still rest on the wrong idea? The line: ${x}`]])))).catch((): Record<string, number> => ({})) : {} as Record<string, number>;
   const stale = (id: string) => was.some((_, k) => ((old[`${id}_${k}b`] ?? 0) + (old[`${id}_${k}c`] ?? 0)) / 2 >= 0.42);
+  const kept = map.filter((_, i) => !stale(`t${i}`));
+  if (kept.length > 1) map.splice(0, map.length, ...kept);
   const question = asks.find((_, i) => !stale(`q${i}`)) ?? asks[0], named = map.find((m) => m.name.toLowerCase() === r.first_topic.trim().toLowerCase())?.name ?? map[0]?.name ?? r.title;
   const [sure, topic] = await Promise.all([heard.length ? judge(`A student said or brought this:\n${c.told.slice(0, 14_000)}`, Object.fromEntries(heard.map((h, i) => [`h${i}`, `Did the student themselves say all of this, in any language, with no fact added: ${h}`]))).catch((): Record<string, number> => ({})) : {} as Record<string, number>, filed(question, named, map.slice(0, 6))]);
   return {
