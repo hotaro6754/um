@@ -190,7 +190,7 @@ test("a mistake they took back later is not held against them", async () => {
   ];
   const c = { lang: "en" as const, title: "Plants", field: "biology", told: "", map: [], turns, most: 6, pages: [] };
   const out = { marks: [{ name: "Food", next: "Where in the leaf it happens.", quote: "it makes its food from air and light" }], good: [], missing: [], plan: ["Air and light", "Then the salts"], next: "What happens in the dark for a week?", talk: "Easy to follow." };
-  const run = async (sure: number) => { const s = sarvam({ result: out }, (x) => (/later answer/i.test(x) ? sure : 0.1)); try { return { r: (await finish(c)).result, prompt: s.calls[0].prompt }; } finally { s.stop(); } };
+  const run = async (sure: number) => { const s = sarvam({ result: out }, (x) => (/take it back here|say this here|say here that they were wrong/.test(x) ? sure : 0.1)); try { return { r: (await finish(c)).result, prompt: s.calls[0].prompt }; } finally { s.stop(); } };
   const back = await run(0.9), held = await run(0.1);
   assert.deepEqual(back.r.mended, [wrong.said]);
   assert.doesNotMatch(back.prompt, /Checked and wrong/);
@@ -208,7 +208,7 @@ const viva = { lang: "en" as const, title: "Inflation", field: "economics", told
 const page = { marks: [{ name: "Repo rate", next: "Loans get costlier, so people borrow less.", quote: "They borrow less" }, { name: "Inflation", next: "The same money buys less.", quote: "" }], good: [], plan: ["Loans cost more", "People spend less"], next: "What if nobody has a loan at all?", talk: "Easy to follow.",
   missing: ["People then borrow less.", "You left out that the same money buys less.", "The repo rate is what banks pay the RBI.", "The repo rate is what the banks pay to the RBI."] };
 /** Prism, when it knows exactly what the student said. */
-const heard = (x: string, about: string) => /already say this/.test(x) ? (/borrow less|buys less/.test(x) && /borrow less/.test(about) && /buys less/.test(about) && !/Banks lend|only named/.test(about) ? 0.95 : 0.05) : /how sure they are/.test(x) ? (/proven fact/.test(x) ? 0.95 : 0.05) : /take it back/.test(x) ? 0.9 : /factually correct/.test(x) ? 0.9 : /state a fact/.test(x) ? (/మీరు|\?$/.test(x) ? 0.1 : 0.95) : /explain "Inflation"/.test(x) ? 0.9 : 0.1;
+const heard = (x: string, about: string) => /already say this/.test(x) ? (/borrow less|buys less/.test(x) && /borrow less/.test(about) && /buys less/.test(about) && !/Banks lend|only named/.test(about) ? 0.95 : 0.05) : /how sure they are/.test(x) ? (/proven fact/.test(x) ? 0.95 : 0.05) : /take it back here|say this here|say here that they were wrong/.test(x) ? 0.9 : /factually correct/.test(x) ? 0.9 : /state a fact/.test(x) ? (/మీరు|\?$/.test(x) ? 0.1 : 0.95) : /explain "Inflation"/.test(x) ? 0.9 : 0.1;
 const result = async (more = {}) => { const s = sarvam({ result: { ...page, ...more } }, heard); try { return (await finish(viva)).result; } finally { s.stop(); } };
 
 test("what they already said, to him or to Um and Bun, is never listed as missing", async () => {
@@ -331,7 +331,7 @@ test("he only says he believes them when nothing is wrong", () => {
   assert.equal(of([bad], [2, 0]).title, "1 of 2 parts held up.");
   assert.equal(of([], [0]).title, "Not yet. But now you know where.");
 });
-const over = async (more: object, turns = cooker, sure = (x: string): number => (/do not know, forgot/.test(x) ? (/don't know/.test(x.split(":").at(-1)!) ? 0.95 : 0.05) : /how easy it was to follow/.test(x) ? (/repeated/.test(x) ? 0.1 : 0.9) : /factually correct|state a fact/.test(x) ? 0.9 : 0.1)) => {
+const over = async (more: object, turns = cooker, sure: (x: string, about: string) => number = (x) => (/do not know, forgot/.test(x) ? (/don't know/.test(x.split(":").at(-1)!) ? 0.95 : 0.05) : /how easy it was to follow/.test(x) ? (/repeated/.test(x) ? 0.1 : 0.9) : /factually correct|state a fact/.test(x) ? 0.9 : 0.1)) => {
   const out = { marks: [{ name: "Pressure", next: "Steam that gets out takes heat with it.", quote: steam }], good: [], missing: [], plan: ["Steam stays inside", "The pressure rises"], next: "What if the lid is open?", talk: "Clear order.", ...more }, s = sarvam({ result: out, free: out }, sure);
   try { return (await finish({ ...boil, turns })).result; } finally { s.stop(); }
 };
@@ -342,13 +342,21 @@ test("when the note taker misses what they said, the sentences themselves are ch
 });
 test("I don't know in one answer does not hide a mistake they put right in another", async () => {
   // Prism, when it has the whole talk in front of it, sees the "I don't know" in there and says yes about every line.
-  const s = sarvam({ result: { marks: [{ name: "Pressure", next: "Steam that gets out takes heat with it.", quote: steam }], good: [], missing: [], plan: ["Steam stays inside", "The pressure rises"], next: "What if the lid is open?", talk: "Clear order." } }, (x, about) => (/do not know, forgot/.test(x) ? (/I don't know/.test(about) ? 0.8 : 0.1) : /later answer/.test(x) ? 0.95 : 0.1));
+  const s = sarvam({ result: { marks: [{ name: "Pressure", next: "Steam that gets out takes heat with it.", quote: steam }], good: [], missing: [], plan: ["Steam stays inside", "The pressure rises"], next: "What if the lid is open?", talk: "Clear order." } }, (x, about) => (/do not know, forgot/.test(x) ? (/I don't know/.test(about) ? 0.8 : 0.1) : /take it back here|say this here|say here that they were wrong/.test(x) ? 0.95 : 0.1));
   try { assert.deepEqual((await finish({ ...boil, turns: [...cooker, { ...cooker[0], answer: "No sir, on a mountain it boils at a lower temperature." }] })).result.mended, [hill]); } finally { s.stop(); }
+});
+test("a right answer about something else does not put a mistake right", async () => {
+  const turns = [{ ...cooker[0], answer: "The first bulb is always brighter.", claims: [{ said: "The first bulb is always brighter", ok: "wrong" as const, why: "Both bulbs get the same current" }] }, { ...cooker[1], answer: "The loop is broken, so everything stops at once.", claims: [] }];
+  const states: string[] = [], go = (truth: number, sorry = 0.1) => over({}, turns, (x, about) => { if (/say this here/.test(x)) states.push(about); return /say this here/.test(x) ? truth : /say here that they were wrong/.test(x) ? sorry : 0.1; });
+  assert.equal((await go(0.05)).mended, undefined);
+  assert.deepEqual((await go(0.9)).mended, ["The first bulb is always brighter"]);
+  assert.deepEqual((await go(0.05, 0.9)).mended, ["The first bulb is always brighter"], "they said that they were wrong");
+  assert.ok(states.length && states.every((x) => /The loop is broken/.test(x) && !/always brighter/.test(x)), "only what came after it");
 });
 test("a detail that hangs on a mistake they took back goes with it", async () => {
   const copy = { said: "keep a small copy of the virus", ok: "wrong" as const, why: "they keep the shape" }, stays = { said: "This copy stays in the muscle", ok: "wrong" as const, why: "there is no copy" }, other = { said: "Fever kills the vaccine", ok: "wrong" as const, why: "it does not" };
   const turns = [{ ...cooker[0], answer: "They keep a small copy of the virus. This copy stays in the muscle. Fever kills the vaccine.", claims: [copy, stays, other] }, { ...cooker[1], answer: "No, they only keep the shape of it.", claims: [] }];
-  const r = await over({ marks: [{ name: "Pressure", next: "The shape is remembered for years.", quote: "" }] }, turns, (x) => (/later answer/.test(x) ? (/small copy/.test(x) ? 0.9 : 0.1) : /only a detail of/.test(x) ? (/stays in the muscle/.test(x) ? 0.9 : 0.1) : 0.5));
+  const r = await over({ marks: [{ name: "Pressure", next: "The shape is remembered for years.", quote: "" }] }, turns, (x) => (/say this here|say here that they were wrong/.test(x) ? (/keep the shape|small copy/.test(x) ? 0.9 : 0.1) : /only a detail of/.test(x) ? (/stays in the muscle/.test(x) ? 0.9 : 0.1) : 0.5));
   assert.deepEqual(r.mended, [copy.said, stays.said]);
 });
 test("I don't know is honest, and it is nothing to praise", async () => {

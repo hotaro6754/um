@@ -22,6 +22,14 @@ test("an answer written freely is checked here", () => {
   for (const bad of ["", "no idea", '{"title":"Rain"}', '{"title":"Rain","depth":1,"parts":[]}', '{"title":"R","depth":1,"parts":[{"how":"clear"}]}', '{"title":"Rain","depth":1,"parts":[{"how":']) assert.equal(free(bad, FORM), null, bad);
 });
 
+test("a last page with one slip at the end is not thrown away", () => {
+  const page = { type: "object", required: ["plan", "next", "talk"], properties: { plan: { type: "array", items: { type: "string", minLength: 1 } }, next: { type: "string", minLength: 5 }, talk: { type: "string", maxLength: 400 } } };
+  const want = { plan: ["One."], next: "Why is that?", talk: "Clear." };
+  for (const x of ['{"plan":["One."],"next":"Why is that?","talk":"Clear."]}', '{"plan":["One."],"next":"Why is that?"\n  "talk": "Clear."\n}', '{"plan":["One."]\n"next":"Why is that?"\n"talk":"Clear."]}']) assert.deepEqual(free(x, page), want, x);
+  assert.deepEqual(mend('{"plan":["One."],"next":"Why is that?"\n', page), { ...want, talk: "" });
+  assert.deepEqual(free('{"plan":["One."],"next":"Why is that?"}', page), { ...want, talk: "" });
+  assert.equal(free('{"plan":["One."],"talk":"Clear."}', page), null, "his question may not be missing");
+});
 test("the model's own markup is not an answer", () => {
   assert.equal(junk({ reply: "<reply></arg_key>", question: "Why?" }), true);
   assert.equal(junk({ questions: [{ ask: "<&spare&>?" }] }), true);

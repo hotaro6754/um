@@ -269,11 +269,21 @@ export async function finish(c: Case): Promise<{ result: Result; claims?: Claim[
   // Two questions, two readings: with the whole talk in front of it, an "I don't know" from another answer rubs off on every line.
   const [sure, back] = await Promise.all([
     slips.length ? judge(`Subject: ${c.field}.`, Object.fromEntries(slips.map((s, i) => [`s${i}`, `${ONLY_SURE}: ${s.x.said}`]))).catch((): Record<string, number> => ({})) : {} as Record<string, number>,
-    slips.some((s) => s.later) ? judge(`Subject: ${c.field}.\n${talk(done).slice(-14_000)}`, Object.fromEntries(slips.flatMap((s, i) => (s.later ? [[`b${i}`, `The student said "${s.x.said}", which is wrong${s.x.why ? ` (${s.x.why})` : ""}. In a later answer, does the student take it back or say the right thing instead?`]] : [])))).catch((): Record<string, number> => ({})) : {} as Record<string, number>,
+    // Put right is: they said the truth later on, or said that they were wrong. "Did they take it back" gave 0.93 to "the loop is broken, so everything stops", after "the first bulb is always brighter".
+    // His own questions quote the mistake, so "were they wrong about this" is asked with only their answers there. With the questions it said yes 24 of 24 times to a student who took back something else.
+    Promise.all(slips.map(async (s, i): Promise<[string, number]> => {
+      if (!s.later) return [`b${i}`, 0];
+      const later = done.slice(s.at + 1), none = (): Record<string, number> => ({});
+      const [p, own] = await Promise.all([judge(`Subject: ${c.field}.\n${talk(later).slice(-10_000)}`, {
+        truth: s.x.why ? `Does the student say this here, in any words: ${s.x.why}` : `Earlier the student said "${s.x.said}", which is wrong. Does the student take it back here, or say the right thing instead?`,
+        admit: "Does the student say here that they were wrong, made a mistake, or said it the wrong way round? Not knowing is not the same.",
+      }).catch(none), judge(`Subject: ${c.field}.\n${later.map((t) => `Student: ${t.answer}`).join("\n").slice(-10_000)}`, { about: `Does the student say here that they were wrong when they said "${s.x.said}"?` }).catch(none)]);
+      return [`b${i}`, Math.max(p.truth ?? 0, Math.min(p.admit ?? 0, own.about ?? 0))];
+    })).then((x): Record<string, number> => Object.fromEntries(x)),
   ]);
   // It was asked once already, when the answer came in. Alone, a half like "so food cooks faster there" scored 0.67 here, and "that is a proven fact" 0.95.
   const real = slips.filter((_, i) => (sure[`s${i}`] ?? 0) < 0.85);
-  const took = real.filter((s) => (back[`b${slips.indexOf(s)}`] ?? 0) >= 0.6), left = took.length ? real.filter((s) => !took.includes(s) && took.some((t) => t.at === s.at)) : [];
+  const took = real.filter((s) => (back[`b${slips.indexOf(s)}`] ?? 0) >= 0.5), left = took.length ? real.filter((s) => !took.includes(s) && took.some((t) => t.at === s.at)) : [];
   // "This copy stays in the muscle" falls with "they keep a copy of the virus". Nobody has to take back every half of it.
   const hangs = left.length ? await judge(`Subject: ${c.field}.\n${talk(done).slice(-14_000)}`, Object.fromEntries(left.map((s, i) => [`h${i}`, `The student took back this mistake: ${took.filter((t) => t.at === s.at).map((t) => `"${t.x.said}"`).join(", ")}. Is this other line only a detail of that same mistake, so that it falls with it: "${s.x.said}"`]))).catch((): Record<string, number> => ({})) : {} as Record<string, number>;
   const mended = real.filter((s) => took.includes(s) || (hangs[`h${left.indexOf(s)}`] ?? 0) >= 0.6).map((s) => s.x), wrong = real.map((s) => s.x).filter((x) => !mended.includes(x));
@@ -294,7 +304,7 @@ ${seen.map((name) => { const b = levels.get(name)!; return `  ${name}: ${["no re
 - talk: one sentence to the student on how easy it was to follow what they said: their order, their examples, words they did not explain. Nothing about you or your questions. Never accent, grammar, language or speed.
 - next: one harder question for next time that was not asked in the viva, at most 22 words, in short everyday words and the subject words the student has used, ending with a question mark. It gives nothing away.
 Remember the language: ${polite(c.lang)}`, { "What they told others before": c.told.slice(0, 14_000), "The viva": talk(done) }, "result",
-    obj({ marks: many(obj({ name: must(), next: must(), quote: str }), 1, 8), good: list(obj({ quote: must(), why: must() })), missing: list(must(5)), plan: many(must(5), 2, 5), next: must(10), talk: must(5) }), 2600, undefined, (o) => steps(o.plan).length > 1 && isAsk(asksOne(o.next)));
+    obj({ marks: many(obj({ name: must(), next: must(), quote: str }), 1, 8), good: list(obj({ quote: must(), why: must() })), missing: list(must(5)), plan: many(must(5), 2, 5), next: must(10), talk: str }), 2600, undefined, (o) => steps(o.plan).length > 1 && isAsk(asksOne(o.next)) && !!o.talk.trim());
   const bad = [...wrong, ...mended, ...done.flatMap((t) => (t.claims ?? []).filter((x) => x.doubt))]; // put right or not, it is never quoted as proof
   const marks = seen.map((name) => {
     const { level, proof } = levels.get(name)!, m = r.marks.find((x) => x.name.trim().toLowerCase() === name.toLowerCase());

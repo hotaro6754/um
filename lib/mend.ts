@@ -1,8 +1,9 @@
-type Shape = { required?: string[]; properties?: Record<string, { type?: string }> };
+type Shape = { required?: string[]; properties?: Record<string, { type?: string; minLength?: number; maxLength?: number; enum?: string[] }> };
+const mayBeEmpty = (f?: { type?: string; minLength?: number; maxLength?: number; enum?: string[] }) => f?.type === "string" && !!f.maxLength && !f.minLength && !f.enum;
 
 /**
- * The model sometimes writes everything and then gets stuck just before the last small number.
- * That has a safe default, so the answer is closed by hand. If any words are missing it is not used.
+ * The model sometimes writes everything and then gets stuck just before the last small number, or the last line that may be empty.
+ * Those have a safe default, so the answer is closed by hand. If any words are missing that must be there, it is not used.
  */
 export function mend<T>(content: string, shape: object): T | null {
   const read = (s: string) => { try { return JSON.parse(s); } catch { return null; } };
@@ -12,8 +13,8 @@ export function mend<T>(content: string, shape: object): T | null {
   const out = read(s + "}") ?? read(s.replace(/,?\s*"\w*"?\s*:?$/, "") + "}");
   if (!out || typeof out !== "object") return null;
   for (const k of required) if (!(k in out)) {
-    const type = properties[k]?.type;
-    if (type !== "integer") return null;
+    if (mayBeEmpty(properties[k])) { out[k] = ""; continue; }
+    if (properties[k]?.type !== "integer") return null;
     out[k] = 0;
   }
   return out;
@@ -37,7 +38,7 @@ function fit(x: unknown, f: Form): unknown {
     const out: Record<string, unknown> = {};
     for (const [k, form] of Object.entries(f.properties ?? {})) {
       const v = fit((x as Record<string, unknown>)[k], form);
-      if (v !== no) out[k] = v; else if (f.required?.includes(k)) return no;
+      if (v !== no) out[k] = v; else if (mayBeEmpty(form) && !(k in x)) out[k] = ""; else if (f.required?.includes(k)) return no;
     }
     return out;
   }
@@ -54,6 +55,8 @@ export function free<T>(content: string, shape: object): T | null {
   if (a < 0 || b < a) return null;
   const s = content.slice(a, b + 1), read = (x: string) => { try { return JSON.parse(x); } catch { return null; } };
   // It sometimes closes the object in the middle and goes on: {"parts": [...]} "got": "..." }. That is never real JSON, so the bracket was meant as a comma.
-  const out = read(s) ?? read(s.replace(/\}\s*(?="\w+"\s*:)/g, ","));
+  // Or it closes the last line with "]} instead of "}, or forgets the comma at the end of a line. 10 of 28 last pages were lost to that.
+  const comma = (x: string) => x.replace(/(["\]])\s*\n\s*(?="\w+"\s*:)/g, "$1,"), tail = (x: string) => x.replace(/"\s*\]\s*\}$/, '"}');
+  const out = read(s) ?? read(s.replace(/\}\s*(?="\w+"\s*:)/g, ",")) ?? read(tail(s)) ?? read(comma(s)) ?? read(tail(comma(s)));
   return out ? ((fit(out, shape as Form) as T) ?? null) : null;
 }
