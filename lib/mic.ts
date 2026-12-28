@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { loud } from "./ears.ts";
+import { twice } from "./intime.ts";
 import { vad, type Vad } from "./vad.ts";
 
 /** One answer. The speech service takes 30 seconds at a time, so lib/cut.ts cuts it at a pause. */
@@ -10,12 +11,20 @@ const RATE = 16000;
 
 export type MicState = "idle" | "asking" | "on" | "blocked";
 
+/* What the microphone needs from the server. Both are fetched when the app opens, while the connection is fresh.
+   A connection that sat still for some seconds can be dead without the browser noticing. Then a file never comes, and the first talk never starts. */
+/** The second try leaves out the cookies, so the browser opens a new connection. */
+const file = (path: string) => twice((again) => fetch(path, again ? { credentials: "omit" } : {}).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(path)))), 2500);
+/** It sits in the browser's own store after this, so the microphone does not wait for it. */
+export function loadMic() { loadEars(); void file("/mic-1.js").catch(() => {}); }
+const tape = (ctx: AudioContext) => twice((again) => (again ? ctx.audioWorklet.addModule("/mic-1.js?2", { credentials: "omit" }) : ctx.audioWorklet.addModule("/mic-1.js")), 1500);
+
 /* The voice detector: half a megabyte, fetched once, before the first recording needs it. */
 let detector: Vad | null = null, coming = false;
 export function loadEars() {
   if (detector || coming) return;
   coming = true;
-  fetch("/ears-1.bin").then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((b) => { detector = vad(b); }).catch(() => { coming = false; });
+  file("/ears-1.bin").then((b) => { detector = vad(b); }).catch(() => { coming = false; });
 }
 
 /** On iPhone, using the microphone can leave the speaker quiet. Say which one we need now. (WebKit bug 236219) */
@@ -103,7 +112,7 @@ export function useMic(on: OnSound) {
     const ctx = new AudioContext();
     try {
       void ctx.resume();
-      await Promise.race([ctx.audioWorklet.addModule("/mic-1.js"), new Promise((_, no) => setTimeout(no, 8000))]);
+      await Promise.race([tape(ctx), new Promise((_, no) => setTimeout(no, 8000))]);
     } catch { quit(); void ctx.close(); opening.current = false; setState("idle"); return onFail(); }
     if (!opening.current) { quit(); return void ctx.close(); }
 

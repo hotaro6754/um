@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import { Arrow, Back, Bun, Bye, Cast, Cross, Listening, Mic, Pages, PlugFace, Pushing, Sheet, Spitting, Strict, Whispering, Worried, u } from "@/components/faces";
-import { EMPTY, forget, latest, load, post, save, speak, wake } from "@/lib/client";
+import { EMPTY, forget, latest, load, loadMic, post, save, speak, wake } from "@/lib/client";
 import { LANGUAGES, lang, mix, phrases } from "@/lib/languages";
 import { gained, joined, known, once, saidInEnglish, saidNow, splitEnglish, stuck, takeOf } from "@/lib/logic";
 import { chatOf, ideasOut, saidOut, scoreLine, topics, turnOf } from "@/lib/topic";
@@ -427,7 +427,7 @@ export default function App() {
   useEffect(() => {
     const s = load();
     // Opening the app always starts at home, never in the middle of something. Unfinished work waits there.
-    held.current = s; setState(s);
+    held.current = s; setState(s); loadMic();
     const first: View = location.hash === "#show" ? { name: "show" } : s.profile ? lead({ name: "home" }) : { name: "intro", step: 0 };
     setQuiet(!!s.quiet);
     // Keep what Next stored here. Without it, coming back to this entry reloads the whole page.
