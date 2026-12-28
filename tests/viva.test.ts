@@ -92,6 +92,8 @@ test("he asks one thing at a time", () => {
   assert.equal(single("Why does it turn sour? And who told you?"), "Why does it turn sour?");
   assert.equal(single(" ఎందుకు sour అవుతుంది? "), "ఎందుకు sour అవుతుంది?");
   assert.equal(single("Tell me why."), "Tell me why.");
+  assert.equal(single("Food cooks fast. The steam stays in. The pressure rises. How would you check that?"), "The pressure rises. How would you check that?");
+  assert.equal(single("Ravi boils water at 3.5 km. What happens?"), "Ravi boils water at 3.5 km. What happens?");
 });
 
 /* One memory for all three */

@@ -130,7 +130,9 @@ export const scoreLine = (v: Viva): string => { const r = v.result!, n = verdict
 export const isAsk = (q: string) => /[?？]$/.test(q) && /^["“‘']?[\p{L}\p{N}]/u.test(q) && !/[<>{}&]/.test(q) && q.split(/\s+/).length > 2;
 
 /** One question at a time. If he wrote two in one go, only the first is asked. */
-export const single = (q: string) => { const s = q.trim(), i = s.search(/[?？]/); return i > 8 ? s.slice(0, i + 1) : s; };
+export const single = (q: string) => { const s = q.trim(), i = s.search(/[?？]/); return brief(i > 8 ? s.slice(0, i + 1) : s); };
+/** Once he read the whole story back before asking. The question and the one sentence before it are enough. */
+const brief = (q: string) => q.split(/(?<=[.!।])\s+/).slice(-2).join(" ");
 
 /** Everything they told Um in their own words. It has room for more than ten minutes of talking, and drops the oldest after that. */
 export const heardByUm = (s?: Session) => s?.takes.filter((t) => t.kind === "own").map((t) => t.text).join("\n").slice(-HEARD) ?? "";
