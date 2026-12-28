@@ -79,7 +79,7 @@ const KIND: Record<Act, string> = {
 };
 
 /** One question, without the ", you?" the model likes to hang on the end when it is told to speak to them. */
-const asksOne = (q: string) => marked(single(q)).replace(/,\s*you\s*\?$/i, "?").replace(/^¿\s*/, "");
+const asksOne = (q: string) => marked(single(q).replace(/^Q\d+\b[^?]*:\s*/, "")).replace(/,\s*you\s*\?$/i, "?").replace(/^¿\s*/, "");
 
 /**
  * Which of these ask the same thing as an earlier question? The meaning-as-numbers check sees the shared words and not the question:

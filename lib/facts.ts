@@ -55,6 +55,8 @@ export async function check(c: { lang: LangCode; title?: string; turns: Said; sl
       [`f${i}`, `Earlier the student had this mistake: ${s.wrong} Does the student now say or accept that it is the other way? Details they leave out and other mistakes do not matter.`],
       [`k${i}`, `Does the student still claim this: ${s.wrong}`],
     ])),
+    // Saying it again is no reason. "The moisture stays inside only" got 0.47 and 0.25, and every real reason in four languages 0.79 and 0.52 or more.
+    ...Object.fromEntries(doubts.flatMap((d, i) => (asksAbout(d, asked) ? [[`why${i}`, `Does this answer explain how or why, with a fact that is new, and not only repeat this: ${d.means}`], [`ok${i}`, `Is the reason the student gives here correct, and does it really explain why: ${d.means}`]] : []))),
     ...(asked ? { lost: "Does the student say that they do not know, forgot or cannot answer what Bun asked?" } : {}),
     ...(gap ? { gap: `Did the student already say this, in any language: ${gap}`, part: `Is this needed to answer what Bun asked: ${gap}` } : {}),
   }).catch(unless(none)), second(r.field, asked, said, claims, 4000), alone(r.field, claims)]);
@@ -79,7 +81,7 @@ export async function check(c: { lang: LangCode; title?: string; turns: Said; sl
     // One that was open stays open, unless they took it back, he put it right, or their answer about it holds. A check that did not answer closes nothing.
     // Asking the checks again at every turn is rolling the dice until they say yes: "moving the soil keeps the moisture in" was let go that way, two answers after he asked.
     // And what they say to it is often the same thing in other words, so it is their first sentence that has to hold.
-    const old = (c.doubts ?? []).filter((d) => { const at = doubts.indexOf(d); return !(at >= 0 && (gone[`t${at}`] ?? 0) >= 0.82) && !((d.part || about(d)) && claims.some((x, i) => (i >= now.length ? x.meaning === d.means : alike(x.meaning, d.means) >= 0.9) && (votes[i].holds || (third(x)?.student === "right" && x.ok !== "wrong" && (p[`w${i}`] ?? 1) < 0.3)))); });
+    const old = (c.doubts ?? []).filter((d) => { const at = doubts.indexOf(d); const reason = d.part || ((p[`why${at}`] ?? 0) >= 0.65 && (p[`ok${at}`] ?? 0) >= 0.4); return !(at >= 0 && (gone[`t${at}`] ?? 0) >= 0.82) && !((d.part || about(d)) && claims.some((x, i) => (i >= now.length ? x.meaning === d.means : alike(x.meaning, d.means) >= 0.9) && (votes[i].holds || (reason && third(x)?.student === "right" && x.ok !== "wrong" && (p[`w${i}`] ?? 1) < 0.3)))); });
     return [...opened, ...old].filter((d, i, all) => !known(d) && !all.slice(0, i).some((y) => near(d.means, y))).slice(0, 5);
   };
   // "The sky looks blue in the day" is true. The mistake sits in the next sentence, so it is pinned there.

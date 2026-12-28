@@ -156,6 +156,10 @@ test("a doubt stays open when the check that should settle it does not answer", 
   const d = { said: claim.said, means: claim.meaning, ok: "right" as const, asked: true as const }, turns = [...far.turns, { who: "bun" as const, text: `I’m not sure about this: “${claim.said}”. Why is that so?` }, { who: "you" as const, text: "Because my teacher told me that." }];
   for (const down of [true, false]) { const s = sarvam({ facts: { ...facts, claims: [] }, right: put, second: says("right") }, (x) => { if (down && /Is the claim/.test(x)) throw new Error("down"); return 0.1; }); try { assert.equal((await check({ ...far, turns, doubts: [d] })).unsure?.length, down ? 1 : 0); } finally { s.stop(); } }
 });
+test("saying the same thing again does not settle a doubt, a real reason does", async () => {
+  const d = { said: claim.said, means: claim.meaning, ok: "right" as const, asked: true as const }, turns = [...far.turns, { who: "bun" as const, text: `I’m not sure about this: “${claim.said}”. Why is that so?` }, { who: "you" as const, text: "Because then it is winter only." }];
+  for (const [why, left] of [[0.4, 1], [0.9, 0]] as const) { const s = sarvam({ facts: { ...facts, claims: [] }, right: put, second: says("right") }, (x, about) => (/not only repeat|really explain why/.test(x) ? why : /Is the claim/.test(x) && about === "Subject: science." ? 0.45 : 0.1)); try { assert.equal((await check({ ...far, turns, doubts: [d] })).unsure?.length, left); } finally { s.stop(); } }
+});
 test("a doubt is not dropped when they talk about something else", async () => {
   const d = { said: claim.said, means: claim.meaning, ok: "right" as const, asked: true as const }, turns = [...far.turns, { who: "bun" as const, text: "What is a season?" }, { who: "you" as const, text: "A season is a part of the year." }];
   for (const [doubt, left] of [[d, 1], [{ ...d, asked: undefined }, 1], [{ ...d, part: true as const }, 0]] as const) { const s = sarvam({ facts: { ...facts, claims: [] }, right: put, second: says("right") }, () => 0.1); try { assert.equal((await check({ ...far, turns, doubts: [doubt] })).unsure?.length, left); } finally { s.stop(); } }
