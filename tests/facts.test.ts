@@ -28,3 +28,17 @@ test("a right answer is not put right with the same thing in other words", async
   assert.equal((await run(0.9)).kind, undefined);
   assert.equal((await run(0.1)).kind, "fix");
 });
+const put = { fixes: [{ n: 1, really: "Winter comes from the tilt.", verdict: "wrong", line: "It is not the distance. It is the tilt.", fact: "Winter comes from the tilt of the Earth.", name: "The tilt", ask: "Why does the tilt make it cold?" }] };
+const both = (x: string) => (/Is the correction right|Is the claim/.test(x) ? 0.9 : 0.1);
+
+test("a correction with the wrong number on it still arrives when there is only one", async () => {
+  const s = sarvam({ facts, right: { fixes: [{ ...put.fixes[0], n: 2 }] } }, both);
+  try { assert.equal((await check(far)).kind, "fix"); } finally { s.stop(); }
+});
+test("a quote copied in the letters of another language is asked for again, and the mistake is not lost", async () => {
+  const said = "Veins രക്തത്തെ ഹൃദയത്തിൽ നിന്ന് ശരീരത്തിലേക്ക് കൊണ്ടുപോകുന്നു.", one = { said, meaning: "Veins carry blood away from the heart.", truth: "Veins carry blood to the heart.", ok: "wrong" };
+  let n = 0; // Malayalam is always written freely, so the form has no name
+  const free = (prompt: string) => (/You check facts/.test(prompt) ? { ...facts, claims: [n++ ? one : { ...one, said: "Veins இரத்தத்தை இதயத்தில் இருந்து உடலுக்கு கொண்டு செல்கின்றன" }] } : put);
+  const s = sarvam({ free }, both);
+  try { assert.equal((await check({ ...far, lang: "ml", turns: [{ who: "you", text: said }] })).kind, "fix"); assert.equal(n, 2); } finally { s.stop(); }
+});

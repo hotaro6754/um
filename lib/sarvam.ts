@@ -155,6 +155,7 @@ export async function readScan(file: File, languageCode: string): Promise<string
 
 /** Yes/no questions about a text, each answered with a probability. */
 export async function judge(state: string, questions: Record<string, string>): Promise<Record<string, number>> {
+  if (!Object.keys(questions).length) return {};
   const r = await post("/v2/systemone", {
     model: "sarvam-prism",
     state,

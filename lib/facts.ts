@@ -1,6 +1,6 @@
 import "server-only";
 import { alike, ownPart, theirs } from "./ground.ts";
-import { friendly } from "./languages.ts";
+import { friendly, lang } from "./languages.ts";
 import { SAID } from "./logic.ts";
 import { judge, many, must, structured, unless } from "./sarvam.ts";
 import { states } from "./states.ts";
@@ -29,10 +29,10 @@ export async function check(c: { lang: LangCode; title?: string; turns: Said; sl
   const r = await structured<{ field: string; claims: { said: string; meaning: string; truth: string; ok: Claim["ok"] }[]; gap: string }>(
     `You check facts for a student who is explaining something out loud. ${c.title ? `The topic: ${c.title}. ` : ""}They speak an Indian language mixed with English, and the words come from speech recognition. Put real content in every field.
 - field: the school or college subject this belongs to.
-- claims: up to 7 separate things they state about the subject in their newest message, also small ones, and also when they give a wrong cause or mix two things up. A question or "I don't know" is not a claim. said: 3 to 16 words copied exactly from the message. meaning: the claim as one plain English sentence that makes sense alone, with the condition or cause they gave for it, exactly as they mean it, also when it is wrong. truth: what is really true about exactly this, one plain English sentence. ok: "right", "wrong" or "unsure". ${NOT_WRONG} "wrong" only if a textbook would clearly say something else. Judge each claim alone: a true thing that follows after a wrong start is still right.
+- claims: up to 7 separate things they state about the subject in their newest message, also small ones, and also when they give a wrong cause or mix two things up. A question or "I don't know" is not a claim. said: 3 to 16 words copied exactly from the message${c.lang !== "en" ? `, every letter as it is there: ${lang(c.lang).english} stays in ${lang(c.lang).script} letters, never in the letters of another language` : ""}. meaning: the claim as one plain English sentence that makes sense alone, with the condition or cause they gave for it, exactly as they mean it, also when it is wrong. truth: what is really true about exactly this, one plain English sentence. ok: "right", "wrong" or "unsure". ${NOT_WRONG} "wrong" only if a textbook would clearly say something else. Judge each claim alone: a true thing that follows after a wrong start is still right.
 - gap: ${asked ? `Bun asked them: ${asked} The one fact or reason that a full answer to this needs and that they have not said, one plain English sentence. If they do not know, the answer itself. If they answered it well, write "none".` : `write "none".`}`,
     { "The conversation before": talk(c.turns.slice(0, -1)) || "Nothing yet.", "Their newest message": said }, "facts",
-    obj({ field: must(), claims: { type: "array", maxItems: 7, items: obj({ said: must(), meaning: must(), truth: must(), ok: { type: "string", enum: ["right", "wrong", "unsure"] } }) }, gap: str }), 2000).catch(unless(null));
+    obj({ field: must(), claims: { type: "array", maxItems: 7, items: obj({ said: must(), meaning: must(), truth: must(), ok: { type: "string", enum: ["right", "wrong", "unsure"] } }) }, gap: str }), 2000, undefined, (o) => !o.claims.length || o.claims.some((x) => theirs(x.said, said))).catch(unless(null));
   if (!r) return quiet;
   const stated = said.split(/(?<=[.!?।])\s+/).filter((x) => !/[?？]\s*$/.test(x)).join(" ");
   const claims = r.claims.filter((x, i, all) => theirs(x.said, stated) && !c.not.some((w) => x.said.includes(w)) && !all.slice(0, i).some((y) => theirs(x.said, y.said) || theirs(y.said, x.said))), gap = asked ? some(r.gap) : "";
@@ -85,14 +85,15 @@ async function putRight(lang: LangCode, field: string, turns: Said, slips: Slip[
 Look at each of these, in this order:
 ${slips.map((s, i) => `${i + 1}. They said "${s.said}", which means: ${s.wrong} A first check says: ${s.fact}${s === again ? ` You have told them this already and they still hold on to their version. Do not repeat this line of yours: ${turns.filter((t) => t.who === "bun").at(-1)?.text ?? ""} Answer the reason they just gave, with a new, simpler reason or an everyday comparison.` : ""}`).join("\n")}
 - fixes: one for each separate mistake. Leave out one that only follows from another. n: its number in the list above.
-  really: what is true and why, one plain English sentence. verdict: is what your friend said right or wrong? "wrong" only if a textbook would clearly disagree with your friend. ${NOT_WRONG}
-  line: what you say to them, one or two short sentences, at most 28 words. Name what they said, then what is really true and why. No greeting, no question, no "sorry", no praise.
-  fact: the right fact with its reason, as one short full sentence that makes sense alone, at most 20 words, in the same language as line.
+  really: what is true and why, one plain English sentence. A date, a name, a number or a rule needs no reason: give one only if you are sure of it, never make one up. verdict: is what your friend said right or wrong? "wrong" only if a textbook would clearly disagree with your friend. ${NOT_WRONG}
+  line: what you say to them, one or two short sentences, at most 28 words. Name what they said, then what is really true, and why if "really" gives a reason. No greeting, no question, no "sorry", no praise.
+  fact: the right fact, with the reason if "really" gives one, as one short full sentence that makes sense alone, at most 20 words, in the same language as line.
   name: the right idea in 2 to 5 words, as a short title, in the same language.
   ask: one question of at most 16 words, built on the right fact and never on their mistake, that they can only answer by using the right fact, about how or why. Never ask whether they understood, never "can you tell me", and never something "line" has already answered.
 Language of fact, name, line and ask: ${friendly(lang)}`, { "The whole conversation": talk(turns) }, "right",
     obj({ fixes: many(obj({ n: { type: "integer" }, really: must(8), verdict: { type: "string", enum: ["right", "wrong", "unsure"] }, line: must(8), fact: must(6), name: must(), ask: must(8) }), 1, slips.length) }), 1800).catch(unless({ fixes: [] }));
-  const all = slips.map((_, i) => r.fixes.find((x) => x.n === i + 1));
+  // With one mistake to look at, it sometimes gives it the number it had in the student's message.
+  const all = slips.map((_, i) => (slips.length === 1 ? r.fixes[0] : r.fixes.find((x) => x.n === i + 1)));
   // His line repeats their wrong words, so it can't be checked like a plain fact: "you said cold water, but" looked false 0.96.
   // "You said low light gives less heat, but really low light gives less heat." If they already said the right thing, there is nothing to put right.
   const echo = Promise.all(all.map((x, i) => (x ? states(slips[i].wrong, [x.really]).then(([n]) => n >= SAID, () => false) : false)));
