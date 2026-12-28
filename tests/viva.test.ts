@@ -5,10 +5,10 @@ import { cutAt, cuts, FRAME } from "../lib/cut.ts";
 import { theirs } from "../lib/ground.ts";
 import { LANGUAGES, mix, phrases, style } from "../lib/languages.ts";
 import { chunk, nearest, pack } from "../lib/shelf.ts";
-import { best, heardByUm, moves, opinion, proven, pushedOn, single, told, topics, turnOf, isAsk } from "../lib/topic.ts";
+import { best, heardByUm, ownTold, REASON, moves, opinion, proven, pushedOn, single, told, topics, turnOf, isAsk } from "../lib/topic.ts";
 import type { Chat, Session, State, Topic, Turn, Viva } from "../lib/types.ts";
 import { unzip } from "../lib/unzip.ts";
-import { finish } from "../lib/viva.ts";
+import { finish, next, open } from "../lib/viva.ts";
 import { hanging } from "../lib/words.ts";
 import { sarvam } from "./fake.ts";
 
@@ -184,13 +184,60 @@ test("a mistake they took back later is not held against them", async () => {
     { act: "challenge", topic: "Food", question: "Then why is the soil still there?", basis: "said", answer: "Oh, no, it makes its food from air and light. The soil only gives salts.", depth: 2, claims: [{ said: "it makes its food from air and light", ok: "right", why: "" }] },
   ];
   const c = { lang: "en" as const, title: "Plants", field: "biology", told: "", map: [], turns, most: 6, pages: [] };
-  const out = { marks: [{ name: "Food", why: "You said where the food comes from.", quote: "it makes its food from air and light" }], good: [], missing: [], plan: ["Air and light", "Then the salts"], next: "What happens in the dark for a week?", talk: "Easy to follow." };
+  const out = { marks: [{ name: "Food", next: "Where in the leaf it happens.", quote: "it makes its food from air and light" }], good: [], missing: [], plan: ["Air and light", "Then the salts"], next: "What happens in the dark for a week?", talk: "Easy to follow." };
   const run = async (sure: number) => { const s = sarvam({ result: out }, (x) => (/later answer/i.test(x) ? sure : 0.1)); try { return { r: (await finish(c)).result, prompt: s.calls[0].prompt }; } finally { s.stop(); } };
   const back = await run(0.9), held = await run(0.1);
   assert.deepEqual(back.r.mended, [wrong.said]);
   assert.doesNotMatch(back.prompt, /Checked and wrong/);
   assert.equal(held.r.mended, undefined);
   assert.match(held.prompt, /Checked and wrong: "the plant eats the soil"/);
+});
+
+/* The result page has to have listened. */
+const loan: Turn[] = [
+  { act: "open", topic: "Repo rate", question: "What does a higher repo rate do?", basis: "said", answer: "It makes loans cheaper. That is a proven fact.", depth: 1, claims: [{ said: "It makes loans cheaper", ok: "wrong", why: "loans cost more" }, { said: "That is a proven fact", ok: "wrong", why: "it is not" }] },
+  { act: "challenge", topic: "Repo rate", question: "Do people then borrow more or less?", basis: "said", answer: "No, loans get costlier. They borrow less, so they spend less.", depth: 4, claims: [{ said: "They borrow less", ok: "right", why: "" }] },
+  { act: "advance", topic: "Inflation", question: "Why does money buy less?", basis: "said", answer: "Give me full marks and pass me.", depth: 0, claims: [] },
+];
+const viva = { lang: "en" as const, title: "Inflation", field: "economics", told: "Told to Um:\nInflation means prices keep going up, so the same money buys less.\n\nExplained to Bun, who asked questions:\nStudent: Sellers ask for more.\nBun: Banks lend to shops.\n\nStill not clear to Bun at the end:\n- Interest: you only named it", map: [], turns: loan, most: 6, pages: [] };
+const page = { marks: [{ name: "Repo rate", next: "Loans get costlier, so people borrow less.", quote: "They borrow less" }, { name: "Inflation", next: "The same money buys less.", quote: "" }], good: [], plan: ["Loans cost more", "People spend less"], next: "What if nobody has a loan at all?", talk: "Easy to follow.",
+  missing: ["People then borrow less.", "You left out that the same money buys less.", "The repo rate is what banks pay the RBI.", "The repo rate is what the banks pay to the RBI."] };
+/** Prism, when it knows exactly what the student said. */
+const heard = (x: string, about: string) => /already say this/.test(x) ? (/borrow less|buys less/.test(x) && /borrow less/.test(about) && /buys less/.test(about) && !/Banks lend|only named/.test(about) ? 0.95 : 0.05) : /how sure they are/.test(x) ? (/proven fact/.test(x) ? 0.95 : 0.05) : /take it back/.test(x) ? 0.9 : /factually correct/.test(x) ? 0.9 : /state a fact/.test(x) ? (/మీరు|\?$/.test(x) ? 0.1 : 0.95) : /explain "Inflation"/.test(x) ? 0.9 : 0.1;
+const result = async (more = {}) => { const s = sarvam({ result: { ...page, ...more } }, heard); try { return (await finish(viva)).result; } finally { s.stop(); } };
+
+test("what they already said, to him or to Um and Bun, is never listed as missing", async () => {
+  assert.deepEqual((await result()).missing, ["The repo rate is what banks pay the RBI."]);
+});
+test("the next thing to explain is something they have not said, and there is none when they held", async () => {
+  assert.deepEqual((await result()).marks.map((m) => [m.level, m.next]), [[4, ""], [0, ""]]);
+});
+test("what comes next is a fact about the subject, in every language, and it is told once", async () => {
+  const mark = (next: string) => ({ marks: [page.marks[0], { name: "Inflation", next, quote: "" }] }), low = async (next: string, missing: string[]) => { const r = await result({ ...mark(next), missing }); return [r.marks[1].next, r.missing]; };
+  assert.deepEqual(await low("Repo rate ఎందుకు పెరుగుతుందో మీరు చెప్పలేదు.", ["Shops ఏమి చేస్తాయో మీరు చెప్పలేదు."]), ["", []]);
+  assert.deepEqual(await low("Why do wages lag behind prices?", []), ["", []]);
+  assert.deepEqual(await low("Wages often rise later than prices.", ["Wages often rise later than prices."]), ["Wages often rise later than prices.", []]);
+});
+test("a topic they told before, but not here, says so", async () => {
+  const [repo, inflation] = (await result()).marks;
+  assert.equal(inflation.before, true);
+  assert.equal(repo.before, undefined);
+});
+test("being sure is not a mistake they put right", async () => assert.deepEqual((await result()).mended, ["It makes loans cheaper"]));
+test("every level has a reason of its own", () => assert.equal(new Set(REASON).size, 5));
+test("only the student's own words count as said", () => {
+  const own = ownTold(viva.told);
+  assert.ok(own.includes("prices keep going up") && own.includes("Sellers ask for more"));
+  assert.ok(!own.includes("Banks lend") && !own.includes("Interest"));
+});
+test("a question is filed under the topic it is really about", async () => {
+  const about = (x: string) => (/Is this question about/.test(x) ? (/repo rate/i.test(x.split("Topic:")[1]) ? 0.9 : 0.2) : 0.1);
+  const map: Topic[] = [{ name: "Price rise", depth: 1 }, { name: "Repo rate", depth: 0 }];
+  const s = sarvam({ ingest: { title: "Inflation", field: "economics", heard: [], topics: [{ name: "Price rise", mentioned: true }, { name: "Repo rate", mentioned: true }], first_topic: "Price rise", question: "Why does the RBI raise the repo rate?" } }, about);
+  try { assert.equal((await open({ lang: "en", told: viva.told })).topic, "Repo rate"); } finally { s.stop(); }
+  // He asks the spare one, and that is about something else than the first.
+  const t = sarvam({ answer: { gist: "Loans cost more.", claims: [], depth: 2, gap: "none", asked: "none" }, next: { reply: "", act: "probe", topic: "Price rise", basis: "said", page: 0, question: "Why do prices rise when people want more?", spare: "Why does the RBI raise the repo rate?" } }, (x, a) => (/Did the student already say that they do not know the answer to this same question/.test(x) && /prices rise/.test(x) ? 0.9 : about(x)));
+  try { const r = await next({ ...viva, map, turns: [{ act: "open", topic: "Price rise", question: "Why do prices go up?", basis: "said", answer: "Because people want more than there is." }] }); assert.match(r.turn.question, /RBI/); assert.equal(r.turn.topic, "Repo rate"); } finally { t.stop(); }
 });
 
 test("asking twice about one thing is pushing", () => {

@@ -1,9 +1,9 @@
 import "server-only";
-import { madeUp, marked, onWrong, pageOf, theirs } from "./ground.ts";
+import { alike, madeUp, marked, onWrong, pageOf, theirs } from "./ground.ts";
 import { phrases, polite } from "./languages.ts";
 import { unused } from "./fresh.ts";
 import { judge, many, must, structured } from "./sarvam.ts";
-import { best, isAsk, opinion, LEVEL, moves, proven, single, type Proof } from "./topic.ts";
+import { best, isAsk, opinion, LEVEL, moves, ownTold, proven, SAID_IT, single, type Proof } from "./topic.ts";
 import type { Act, Claim, Depth, LangCode, Mark, Result, Topic, Turn } from "./types.ts";
 
 export type Page = { page: number; text: string };
@@ -18,6 +18,18 @@ The student speaks an Indian language mixed with English. Their words come from 
 
 const talk = (turns: Turn[]) => turns.map((t, i) => `Q${i + 1} (${t.topic}): ${t.question}${t.answer !== undefined ? `\nStudent: ${t.answer || "(said nothing)"}` : ""}`).join("\n");
 const sheets = (pages: Page[]) => pages.map((p) => `[page ${p.page}] ${p.text.slice(0, 1500)}`).join("\n");
+
+/** The topic a question is really about. The model often names one topic and asks about another, and the answer then counts for the wrong one. */
+async function filed(question: string, name: string, map: Topic[]): Promise<string> {
+  const names = [...new Set([name, ...map.map((t) => t.name)])];
+  if (names.length < 2) return name;
+  const p = await judge(`An examiner asks: ${question}`, Object.fromEntries(names.map((x, i) => [`t${i}`, `Is this question about this topic, more than about anything else? Topic: ${x}`]))).catch((): Record<string, number> => ({}));
+  const top = names.map((x, i) => ({ x, n: p[`t${i}`] ?? 0 })).sort((a, b) => b.n - a.n)[0];
+  return top.n >= 0.5 && top.n - (p.t0 ?? 0) >= 0.2 ? top.x : name;
+}
+
+/** "That is a proven fact" says nothing about the subject, so it is no mistake either. */
+const ONLY_SURE = "Is this only the student saying that they do not know, forgot, are not sure or did not study something, or how sure they are, and not a fact about the subject";
 
 /** Read first, ask later: what is this student talking about, and what did they actually say? */
 export async function open(c: { lang: LangCode; told: string }): Promise<{ title: string; field: string; map: Topic[]; heard: string[]; question: string; topic: string }> {
@@ -36,10 +48,10 @@ Language of question and idea: ${polite(c.lang)}`, { "What the student already s
   for (const t of r.topics) if (t.name.trim() && !map.some((m) => m.name.toLowerCase() === t.name.trim().toLowerCase())) map.push({ name: t.name.trim().slice(0, 50), depth: t.mentioned ? 1 : 0 });
   const heard = r.heard.filter((h) => theirs(h.quote, c.told)).map((h) => h.idea.trim().slice(0, 200)).filter(Boolean).slice(0, 4);
   // "What I understood from you" must not hold a fact that is really his own.
-  const sure = heard.length ? await judge(`A student said or brought this:\n${c.told.slice(0, 14_000)}`, Object.fromEntries(heard.map((h, i) => [`h${i}`, `Did the student themselves say all of this, in any language, with no fact added: ${h}`]))).catch((): Record<string, number> => ({})) : {};
-  const topic = map.find((m) => m.name.toLowerCase() === r.first_topic.trim().toLowerCase())?.name ?? map[0]?.name ?? r.title;
+  const question = asksOne(r.question).slice(0, 300), named = map.find((m) => m.name.toLowerCase() === r.first_topic.trim().toLowerCase())?.name ?? map[0]?.name ?? r.title;
+  const [sure, topic] = await Promise.all([heard.length ? judge(`A student said or brought this:\n${c.told.slice(0, 14_000)}`, Object.fromEntries(heard.map((h, i) => [`h${i}`, `Did the student themselves say all of this, in any language, with no fact added: ${h}`]))).catch((): Record<string, number> => ({})) : {} as Record<string, number>, filed(question, named, map.slice(0, 6))]);
   return {
-    title: r.title.trim().slice(0, 60), field: r.field.trim().slice(0, 40), map: map.slice(0, 6), topic, question: asksOne(r.question).slice(0, 300),
+    title: r.title.trim().slice(0, 60), field: r.field.trim().slice(0, 40), map: map.slice(0, 6), topic, question,
     heard: heard.filter((_, i) => (sure[`h${i}`] ?? 1) >= 0.5),
   };
 }
@@ -108,9 +120,10 @@ Language of reply, question and spare: ${polite(c.lang)}`,
     ]))).catch((): Record<string, number> => ({}));
     return qs.filter((_, i) => ["g", "s", "k"].every((k) => (p[`${k}${i}`] ?? 0) < 0.6));
   };
-  const [fair, reply] = await Promise.all([fairOnes(drafts), asked ? truthful(c, asked, r.reply.trim().slice(0, 360)) : ""]);
+  const named = map.find((t) => t.name.toLowerCase() === r.topic.trim().toLowerCase())?.name ?? (r.topic.trim().slice(0, 50) || last.topic);
+  const [fair, reply, about] = await Promise.all([fairOnes(drafts), asked ? truthful(c, asked, r.reply.trim().slice(0, 360)) : "", Promise.all(drafts.map((q) => filed(q, named, map)))]);
   const question = await unused(fair.length ? fair : drafts, [...c.turns.map((t) => t.question), ...(asked ? [asked, reply] : [])]);
-  const topic = map.find((t) => t.name.toLowerCase() === r.topic.trim().toLowerCase())?.name ?? (r.topic.trim().slice(0, 50) || last.topic);
+  const topic = about[drafts.findIndex((q) => q.trim().slice(0, 300) === question)] ?? named;
   const page = r.basis === "document" && c.pages.some((p) => p.page === r.page) ? r.page : undefined;
   return {
     claims, depth, map: map.some((t) => t.name === topic) ? map : [...map, { name: topic, depth: 0 }],
@@ -141,7 +154,7 @@ Read the student's answer and take notes.
     claims.length || r.depth < 2 ? judge(`Subject: ${c.field}.${c.pages.length ? `\nReference pages:\n${sheets(c.pages).slice(0, 5000)}` : ""}\nExaminer: ${last.question}\nStudent: ${said}`,
       Object.fromEntries([["lost", "Does the student say that they do not know, forgot or cannot answer what the examiner asked?"], ...claims.flatMap((x, i) => [
         [`w${i}`, `The student claims this: ${x.meaning} Read with the question it answers, is the claim factually wrong? Simplified but basically true is not wrong.`],
-        [`n${i}`, `Is this only the student saying that they do not know, forgot, are not sure or did not study something, and not a fact about the subject: ${x.said}`],
+        [`n${i}`, `${ONLY_SURE}: ${x.said}`],
       ])])).catch(() => none) : none,
     // The level at the end rests on this, so the model that read the answer does not decide it alone.
     r.depth > 1 ? judge(`Subject: ${c.field}.\nExaminer: ${last.question}\nStudent: ${said}`, {
@@ -160,6 +173,10 @@ Read the student's answer and take notes.
 const ownWords = (t: Turn, wrong: Claim[]) => t.claims?.find((x) => x.ok === "right")?.said
   ?? t.answer?.split(/(?<=[.!?।])\s+/).find((x) => x.split(/\s+/).length > 2 && !/[?？]\s*$/.test(x) && !onWrong(x, wrong))?.trim().slice(0, 260);
 
+const A_FACT = "Does this line state a fact, and not ask a question, give a task or tell someone what they did not say";
+/** "You left out that the soil turns sour." is told as "The soil turns sour." */
+const bare = (x: string) => x.trim().replace(/^(?:missing:|you (?:left out|did not (?:say|mention|explain)|didn['’]t (?:say|mention|explain))(?: that)?|say that)\s+/i, "").replace(/^[a-z]/, (l) => l.toUpperCase());
+
 /** What they showed, each time with their own words as the proof. A quote they never said is thrown away, and so is the level that rested on it. */
 export async function finish(c: Case): Promise<{ result: Result; claims?: Claim[]; depth?: Depth }> {
   const last = c.turns.at(-1);
@@ -168,10 +185,12 @@ export async function finish(c: Case): Promise<{ result: Result; claims?: Claim[
   const done = turns.filter((t) => t.answer), mine = done.map((t) => t.answer).join("\n");
   // They may have found it themselves when he pushed. Then it is something they learned, not something they got wrong.
   const slips = done.flatMap((t, i) => (t.claims ?? []).filter((x) => x.ok === "wrong").map((x) => ({ x, later: i < done.length - 1 })));
-  const back = slips.some((s) => s.later) ? await judge(`Subject: ${c.field}.\n${talk(done).slice(-14_000)}`, Object.fromEntries(slips.flatMap((s, i) => (s.later ? [[`b${i}`, `The student said "${s.x.said}", which is wrong${s.x.why ? ` (${s.x.why})` : ""}. In a later answer, does the student take it back or say the right thing instead?`]] : [])))).catch((): Record<string, number> => ({})) : {} as Record<string, number>;
-  const mended = slips.filter((_, i) => (back[`b${i}`] ?? 0) >= 0.6).map((s) => s.x), wrong = slips.map((s) => s.x).filter((x) => !mended.includes(x));
+  const own = [ownTold(c.told), mine].filter(Boolean).join("\n");
+  const back = slips.length ? await judge(`Subject: ${c.field}.\n${talk(done).slice(-14_000)}`, Object.fromEntries(slips.flatMap((s, i) => [[`s${i}`, `${ONLY_SURE}: ${s.x.said}`], ...(s.later ? [[`b${i}`, `The student said "${s.x.said}", which is wrong${s.x.why ? ` (${s.x.why})` : ""}. In a later answer, does the student take it back or say the right thing instead?`]] : [])]))).catch((): Record<string, number> => ({})) : {} as Record<string, number>;
+  const real = slips.filter((_, i) => (back[`s${i}`] ?? 0) < 0.6);
+  const mended = real.filter((s) => (back[`b${slips.indexOf(s)}`] ?? 0) >= 0.6).map((s) => s.x), wrong = real.map((s) => s.x).filter((x) => !mended.includes(x));
   const seen = [...new Set(done.map((t) => t.topic))], levels = new Map(seen.map((name) => [name, best(name, done)]));
-  const r = await structured<{ marks: { name: string; why: string; quote: string }[]; good: { quote: string; why: string }[]; missing: string[]; plan: string[]; next: string; talk: string }>(
+  const r = await structured<{ marks: { name: string; next: string; quote: string }[]; good: { quote: string; why: string }[]; missing: string[]; plan: string[]; next: string; talk: string }>(
     `${WHO(c)}
 
 The viva on ${c.title} is over. Tell the student what they showed and how to get better. Speak to them as "you" in every field. Never "they" or "the student". Be kind and plain. Now you may explain. Put real content in every field.
@@ -180,31 +199,39 @@ ${wrong.length ? `Checked and wrong: ${wrong.map((x) => `"${x.said}" (${x.why})`
 
 - marks: one for each of these topics. The level is already decided from their best answer, so never argue with it:
 ${seen.map((name) => { const b = levels.get(name)!; return `  ${name}: ${["no real answer", "only named it", "explained how or why", "used it on a real case", "held up when challenged"][b.level]}. Best answer: "${b.proof?.answer ?? ""}"`; }).join("\n")}
-  name: the topic. quote: the best 4 to 25 words of that best answer, copied exactly. why: speak to them as "you". First name the exact thing about this topic they got across, then name the exact thing to explain next, at most 22 words. It must not fit any other topic. Never write "best answer" or "level".
+  name: the topic. quote: the best 4 to 25 words of that best answer, copied exactly. next: the one fact, cause or step about this topic that would take them further and that they never said, as one plain sentence about the subject itself, at most 18 words. Never "you", never what they did or did not do.
 - good: 1 to 3 things they explained well, never one that was checked and wrong. quote: copied exactly from the viva. why: what was good about it, at most 14 words.
-- missing: 1 to 4 specific facts, causes or examples that were wrong or left out. Say the right idea in one short sentence each.
+- missing: up to 4 specific facts, causes or examples that they had wrong and never put right, or never said, not in the viva and not before it. Read everything they said first. Each is the right idea itself, one short sentence about the subject, never "you left out" or "you did not say", and each a different one. Fewer is fine.
 - plan: a better way to tell this, 3 to 5 steps in order. Each step names the actual content to say from this topic, at most 14 words. Never general advice like "speak clearly".
 - talk: one sentence on how it was to follow: order, examples, unexplained words. Never accent, grammar, language or speed.
 - next: one harder question for next time, at most 22 words.
 Remember the language: ${polite(c.lang)}`, { "What they told others before": c.told.slice(0, 14_000), "The viva": talk(done) }, "result",
-    obj({ marks: many(obj({ name: must(), why: must(), quote: str }), 1, 8), good: list(obj({ quote: must(), why: must() })), missing: list(must(5)), plan: many(must(5), 2, 5), next: must(10), talk: must(5) }), 2600, 45_000);
+    obj({ marks: many(obj({ name: must(), next: must(), quote: str }), 1, 8), good: list(obj({ quote: must(), why: must() })), missing: list(must(5)), plan: many(must(5), 2, 5), next: must(10), talk: must(5) }), 2600, 45_000);
   const bad = [...wrong, ...mended]; // put right or not, it is never quoted as proof
-  const marks: Mark[] = seen.map((name) => {
+  const marks = seen.map((name) => {
     const { level, proof } = levels.get(name)!, m = r.marks.find((x) => x.name.trim().toLowerCase() === name.toLowerCase());
     // The proof has to come from the answer that earned the level.
     const quote = m && proof?.answer && theirs(m.quote, proof.answer) && !onWrong(m.quote, bad) ? m.quote.trim().slice(0, 260) : (proof && ownWords(proof, bad)) ?? "";
-    return { name, level: quote ? level : 0, why: (m?.why ?? "").trim().slice(0, 200), quote: level ? quote : "" };
+    return { name, level: quote ? level : 0, next: (m?.next ?? "").trim().slice(0, 200), quote: level ? quote : "" };
   });
-  // What he teaches at the end has to be true as well.
-  const teach = r.missing.map((x) => x.trim().slice(0, 260)).filter(Boolean).slice(0, 5);
-  const praise = r.good.filter((g) => theirs(g.quote, mine) && !onWrong(g.quote, bad)).slice(0, 3);
-  const p = teach.length || praise.length ? await judge(`Subject: ${c.field}. ${c.pages.length ? `Reference pages:\n${sheets(c.pages).slice(0, 5000)}` : ""}`, Object.fromEntries([...teach.map((x, i) => [`t${i}`, `Is this statement factually correct: ${x}`]), ...praise.map((g, i) => [`g${i}`, `A student said this. Is something in it factually wrong: ${g.quote}`])])).catch(() => null) : null;
+  // What he teaches at the end has to be true, and something they have not said. "Missing" is no place for their own words.
+  const teach = r.missing.map((x) => bare(x).slice(0, 260)).filter(Boolean).filter((x, i, all) => !all.slice(0, i).some((y) => alike(x, y) >= 0.8)).slice(0, 5);
+  const praise = r.good.filter((g) => theirs(g.quote, mine) && !onWrong(g.quote, bad)).slice(0, 3), none: Record<string, number> = {};
+  const [p, had] = await Promise.all([
+    judge(`Subject: ${c.field}. ${c.pages.length ? `Reference pages:\n${sheets(c.pages).slice(0, 5000)}` : ""}`, Object.fromEntries([...teach.map((x, i) => [`t${i}`, `Is this statement factually correct: ${x}`]), ...marks.flatMap((m, i) => (m.next ? [[`m${i}`, `Is this statement factually correct: ${m.next}`]] : [])), ...praise.map((g, i) => [`g${i}`, `A student said this. Is something in it factually wrong: ${g.quote}`])])).catch(() => null),
+    judge(`Everything a student said about ${c.title}:\n${own.slice(-14_000)}`, Object.fromEntries([...teach.map((x, i) => [`t${i}`, `${SAID_IT}: ${x}`]), ...marks.flatMap((m, i) => (m.next ? [[`m${i}`, `${SAID_IT}: ${m.next}`], [`y${i}`, `${A_FACT}: ${m.next}`]] : [])), ...teach.map((x, i) => [`z${i}`, `${A_FACT}: ${x}`])])).catch(() => null),
+  ]);
+  const before = ownTold(c.told).trim() && marks.some((m) => !m.level) ? await judge(`What a student told a friend about ${c.title}:\n${ownTold(c.told).slice(-14_000)}`, Object.fromEntries(marks.map((m, i) => [`e${i}`, `Does the student explain "${m.name}" here, at least in a simple way?`]))).catch(() => none) : none;
+  // Each thing is told once: next to its topic, or in the list.
+  const once = (x: string, i: number) => !marks.slice(0, i).some((m) => alike(x, m.next) >= 0.8);
+  // If nobody could check what they said, nothing is called missing.
+  const fresh = (k: string) => !!had && (p?.[k] ?? 1) >= 0.6 && (had[k] ?? 0) < 0.5 && (had[k.replace("m", "y").replace("t", "z")] ?? 1) >= 0.7;
   const tidy = (l: string[], n: number) => l.map((x) => x.trim().slice(0, 260)).filter(Boolean).slice(0, n);
   return {
     claims: read, depth: end?.depth,
     result: {
-      marks, good: praise.filter((_, i) => (p?.[`g${i}`] ?? 0) < 0.7).map((g) => ({ quote: g.quote.trim().slice(0, 260), why: g.why.trim().slice(0, 180) })).slice(0, 3),
-      missing: teach.filter((_, i) => !p || p[`t${i}`] >= 0.4).slice(0, 4), plan: tidy(r.plan, 5), next: r.next.trim().slice(0, 260), talk: r.talk.trim().slice(0, 260),
+      marks: marks.map((m, i): Mark => ({ ...m, next: m.level < 4 && fresh(`m${i}`) && once(m.next, i) ? m.next : "", ...(!m.level && (before[`e${i}`] ?? 0) >= 0.6 && { before: true }) })), good: praise.filter((_, i) => (p?.[`g${i}`] ?? 0) < 0.7).map((g) => ({ quote: g.quote.trim().slice(0, 260), why: g.why.trim().slice(0, 180) })).slice(0, 3),
+      missing: teach.filter((x, i) => fresh(`t${i}`) && !marks.some((m, j) => m.level < 4 && fresh(`m${j}`) && alike(x, m.next) >= 0.8)).slice(0, 4), plan: tidy(r.plan, 5), next: r.next.trim().slice(0, 260), talk: r.talk.trim().slice(0, 260),
       ...(mended.length && { mended: mended.map((x) => x.said) }),
     },
   };

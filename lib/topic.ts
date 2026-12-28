@@ -2,6 +2,8 @@ import { saidInEnglish } from "./logic.ts";
 import type { Act, Chat, Claim, Depth, Report, Session, State, Topic, Turn, Viva } from "./types.ts";
 
 export const LEVEL = ["Not reached", "Mentioned", "Explained", "Applied", "Defended"] as const;
+/** Why this level, in words that belong to the level. Code picks them, so the reason and the bar can't disagree. */
+export const REASON = ["This answer did not get to it.", "You named it. The how or why is still missing.", "You said how or why.", "You used it on a real case.", "It held when he pushed."] as const;
 export const QUESTIONS = 6;
 
 /** Everything they said about one thing, wherever they said it. This is what the examiner reads before he opens his mouth. */
@@ -21,6 +23,9 @@ export function told(state: State, from: { from?: string; chat?: string; report?
     report && `Ideas in the document they brought ("${report.title}"):\n${report.ideas.map((i) => `- ${i.name}: ${i.note} (page ${i.page})`).join("\n")}`,
   ].filter(Boolean).join("\n\n");
 }
+
+/** Only the student's own words out of all that: not Bun's lines, not what was unclear or wrong, and not their document. */
+export const ownTold = (told: string) => told.split("\n\n").filter((x) => !/^(They still had this wrong|Still not clear|Ideas in the document)/.test(x)).flatMap((x) => x.split("\n")).filter((x) => !/^Bun: /.test(x)).join("\n");
 
 /** Things they can take to the examiner, newest first. One line for each topic, not one for Um and one for Bun. */
 export function topics(state: State): { title: string; from?: string; chat?: string; said: string }[] {
@@ -127,3 +132,6 @@ export const saidOut = (state: State) => state.sessions.reduce((n, s) => n + s.p
 export const vivaOf = (state: State, r: Report) => state.vivas.filter((v) => v.report === r.id);
 export const chatOf = (state: State, s: Session): Chat | undefined => state.chats.find((c) => c.from === s.id);
 export const isDone = (v: Viva) => !!v.result;
+
+/** Nothing is called missing before this has been asked about it. */
+export const SAID_IT = "Did the student already say this, in any language or in other words";

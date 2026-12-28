@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { listen } from "../lib/bun.ts";
+import { listen, review } from "../lib/bun.ts";
 import type { Checked } from "../lib/facts.ts";
 import type { Part, Slip } from "../lib/types.ts";
 import { sarvam } from "./fake.ts";
@@ -22,6 +22,12 @@ const drafts = {
   title: "Seasons", main: "Seasons change because the Earth leans.", parts, got: "Less heat for each place.",
   gap: q("Far from the Sun", "Why does the Earth go so far away in winter?"), follow: q("Less heat", "How does less heat change the ground?"), other: q("Long summer days", "Why are the days longer in summer?"),
 };
+test("Bun never says to add something they already told him", async () => {
+  const same = "When light spreads over more ground, each place gets less heat.", fresh = "The Earth leans by about 23 degrees.";
+  const s = sarvam({ review: { parts, good: [], add: [{ idea: "new", fact: same }, { idea: "new", fact: fresh }], plan: ["The Earth leans", "Light spreads out"], start: "Seasons change because the Earth leans." } }, (x, about) => (/already say this/.test(x) ? (x.includes(same) && /covers more ground/.test(about) && !/Bun:/.test(about) ? 0.95 : 0.05) : /wrong|false/i.test(x) ? 0.05 : 0.9));
+  try { assert.deepEqual((await review({ lang: "en", title: "Seasons", turns: seasons, slips: [], had: parts })).review.add!.map((a) => a.fact), [fresh]); } finally { s.stop(); }
+});
+
 const treats = (x: string) => /as true|opposite/i.test(x) && /go so far away/.test(x);
 
 test("a mistake he has put right is never asked about as if it were true", async () => {

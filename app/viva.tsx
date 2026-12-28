@@ -5,7 +5,7 @@ import { Block, By, Go, Heard, Letters, Own, Quote, Said, Steps, at, colours, fi
 import { findShelf, keepShelf, post, prepare, send } from "@/lib/client";
 import { mix } from "@/lib/languages";
 import { noise } from "@/lib/noise";
-import { LEVEL, QUESTIONS, pushedOn, told as toldOf, vivaOf } from "@/lib/topic";
+import { LEVEL, QUESTIONS, REASON, pushedOn, told as toldOf, vivaOf } from "@/lib/topic";
 import type { Claim, Depth, LangCode, Report, Result, Shelf, Topic, Turn, Viva as Exam } from "@/lib/types";
 import type { PDFDocumentProxy } from "unpdf/pdfjs";
 import { useLine, useTake } from "@/lib/useTake";
@@ -158,8 +158,8 @@ function Outcome({ v, r, back, home, more }: { v: Exam; r: Result; back: () => v
           {r.marks.map((m) => <div key={m.name} style={{ padding: "13px 0", borderTop: "2px solid #17110f1f" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}><b style={{ fontWeight: 650 }}><Own>{m.name}</Own></b><span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 15, flex: "none" }}>{LEVEL[m.level]}<span aria-hidden="true" style={{ display: "flex", gap: 3 }}>{[1, 2, 3, 4].map((k) => <i key={k} style={{ width: 9, height: 18, borderRadius: 5, background: k <= m.level ? "var(--green)" : "#17110f24" }} />)}</span></span></div>
             {m.quote && <p style={{ marginTop: 6, fontSize: 16 }}>“<Own>{m.quote}</Own>”</p>}
-            {m.why && <p style={{ marginTop: 4, fontSize: 16, opacity: 0.78 }}><Own>{m.why}</Own></p>}
-            {m.level === 2 && !pushedOn(v.turns, m.name) && <p style={{ marginTop: 4, fontSize: 16, fontWeight: 600 }}>He did not push you on this one.</p>}
+            <p style={{ marginTop: 4, fontSize: 16, opacity: 0.78 }}>{m.before ? "You explained this before, but not in your answer here." : REASON[m.level]}{m.level === 2 && !pushedOn(v.turns, m.name) && " He did not push you on this one."}</p>
+            {m.next && <p style={{ marginTop: 4, fontSize: 16 }}><b style={{ fontWeight: 650 }}>Next: </b><Own>{m.next}</Own></p>}
           </div>)}
           {left.length > 0 && <p style={{ padding: "13px 0 0", borderTop: "2px solid #17110f1f", fontSize: 16 }}>Not asked this time: <Own>{left.join(", ")}</Own>.</p>}
         </Block>

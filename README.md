@@ -125,14 +125,14 @@ And when the student was not sure and asked back, he answered:
 > **Student:** What part of the virus is actually dangerous, sir?<br>
 > **Examiner:** The dangerous part is usually the genetic material like RNA or DNA that lets the virus copy itself inside your cells, so leaving it out keeps the vaccine safe.
 
-**What this run got wrong.** Um let one Telugu word pass in the English round, *veganga*, because it was written down in English letters. And the examiner's result praised a line he had marked wrong. Both are fixed, and [the tests](tests) now check for the second one.
+**What this run got wrong.** Um let one Telugu word pass in the English round, *veganga*, because it was written down in English letters. And the examiner's result praised a line he had marked wrong. Both are fixed. A later check found that the result could still list something as missing after the student had said it, and give a reason that did not fit the level. That is fixed too, and [the tests](tests) check for both.
 
 ### Why this is not a wrapper
 
 A wrapper sends your words to a model and shows you its reply. Here the models never get the last word:
 
 * **Nothing is taken on trust.** 105B writes. Prism is asked about it separately and gives a probability. Plain code decides, and throws out what fails. Prism is itself [built on 105B](https://docs.sarvam.ai/api/token-factory/models/sarvam-prism), so this is a second look and not an independent judge. That is why quotes are matched by code, letter for letter.
-* **A hard question earns nothing.** "Applied" and "Defended" come only from what your answer showed, never from what he asked. What he did not test, he says he did not test.
+* **A hard question earns nothing.** "Applied" and "Defended" come only from what your answer showed, never from what he asked. What he did not test, he says he did not test. The reason next to each level is written by code, so it always fits the level. Nothing is listed as missing before Prism has compared it with everything you said, to him, to Bun and to Um.
 * **You are not called wrong on a hunch.** Both checks have to agree. If only one doubts you, he pushes on that point and never says it is wrong.
 * **Code decides the next move.** [`moves`](lib/topic.ts) tells the examiner what he may do now: probe, challenge, try a real case, make it simpler, or move on. So he can't sit on one topic or go easy for the whole viva.
 * **One memory.** What you told Um goes to Bun, and both go to the examiner, in the words you used.
@@ -177,7 +177,7 @@ Small checks on our own test sets, using computer-made voices.
 | A longer answer in Bengali, Gujarati and Punjabi: words spoken, and written down exactly right | **215 and 214** |
 | Examiner noticed when the student asked him something, 11 answers in the first 8 languages, twice | **22 of 22** |
 | A photo of one page of notes read | **3.6 s** |
-| Bun's or the examiner's reply written | **about 1.5 to 4 s**, and he starts while you finish |
+| Bun's or the examiner's reply written | **about 1.5 to 5 s**, and he starts while you finish |
 | Finished answers it noticed were finished | **17 of 17** |
 | Unfinished answers it cut off by mistake | **1 of 19** |
 | Right things a student said that the second check would call wrong, 14 claims in 5 subjects | **0 of 8** |
@@ -213,7 +213,7 @@ npm run build && npm start     # http://localhost:3000
 The microphone needs `localhost` or `https`. The front page is at `/` and the app is at `/talk`. On a laptop the app is drawn inside a phone.
 
 ```bash
-npm test                       # 113 tests, no key needed
+npm test                       # 122 tests, no key needed
 npm run typecheck
 ```
 
@@ -265,7 +265,7 @@ The first commits are from 10:05 AM because that is when the repo was made, so t
 
 ## What it can't do yet
 
-* **We can't say it helps yet.** Three people we know have tried it. They told us Bun asked one question and drifted off the topic, and the examiner did not listen to the answers. Both were rebuilt because of that. Those three have not tried the new version yet, and nobody has measured whether students speak better after using it.
+* **We can't say it helps yet.** Three people we know have tried it. They told us Bun asked one question and drifted off the topic, and the examiner did not listen to the answers. Both were rebuilt because of that. Those three have not tried the new version yet. A fourth person tried it later. They said that Defend it works great, and that they did not want to be pushed into one language, so now you can change it at any time. Nobody has measured whether students speak better after using it.
 * **Not enough real phones.** Most testing was in a browser with computer-made voices, not on many different phones in a noisy corridor.
 * **Native speakers still need to check each language.** The app runs in all eleven, but only computer voices have spoken them from start to finish.
 * **Real handwriting is untested.** Photos and scans were tested with computer-made pages.

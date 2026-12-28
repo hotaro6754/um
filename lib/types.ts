@@ -80,7 +80,7 @@ export type Turn = {
   /** How deep that one answer went, checked twice. The level at the end rests on this. */
   depth?: Depth;
 };
-export type Mark = { name: string; level: Depth; why: string; quote: string };
+export type Mark = { name: string; level: Depth; /** The next thing to explain, or "". Results saved before 28 December 2026 have none. */ next?: string; quote: string; /** They had explained it to Um or Bun, but not in the answer here. */ before?: true };
 export type Result = {
   marks: Mark[]; good: { quote: string; why: string }[]; missing: string[]; plan: string[]; next: string; talk: string;
   /** Wrong things they said and then took back themselves, in a later answer. */
