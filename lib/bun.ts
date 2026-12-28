@@ -139,7 +139,8 @@ Language of got, ask, idea and why: ${friendly(c.lang)}`, { "The whole conversat
   return {
     title: r.title.trim().slice(0, 50), parts, slips, unsure: unsure.map((d) => (d === doubt ? { ...d, asked: true as const } : d)),
     ...(note ? { kind: f.kind } : !ask && f.kind === "add" && f.note ? { tip: f.note } : {}),
-    got: note || (!doubt && (p.got ?? 0) >= 0.7 && !off.some((w) => got.toLowerCase().includes(w)) ? got : ""),
+    // He does not say that he got something he is not sure about.
+    got: note || (!doubt && !unsure.some((d) => Math.max(alike(d.means, got), alike(d.said, got)) >= 0.6) && (p.got ?? 0) >= 0.7 && !off.some((w) => got.toLowerCase().includes(w)) ? got : ""),
     // What he has still not asked about. The app hands this back next time, so he never has to remember it.
     left: left.filter((x) => x !== (next?.idea ?? null)),
     ask, word: word && word.length < 40 && hasWord(talk(c.turns), word) ? word : undefined,

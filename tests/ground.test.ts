@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { alike, pageOf, trim, onWrong, marked, onward, withSlips, clearedUp, gotWrong, madeUp, ownPart, distinct, capital, plain } from "../lib/ground.ts";
+import { alike, pageOf, trim, onWrong, marked, onward, withSlips, clearedUp, noReason, gotWrong, madeUp, ownPart, distinct, capital, plain } from "../lib/ground.ts";
 const pages = ["We built a phone app.\nIt takes a photo of a leaf.", "Random For-\nest was selected because the relation is not linear. It ends", "on this page with ﬁve trees."];
 test("a real quote is found on its page, through line breaks and hyphens", () => {
   assert.equal(pageOf("takes a photo of a leaf", pages), 1);
@@ -83,6 +83,12 @@ test("a capital letter only where a sentence needs one", () => assert.deepEqual(
 test("a reading that adds a reason is not what they said", () => {
   assert.equal(plain("The Moon has no light of its own.", "The Moon has no light of its own because it generates its own light."), false);
   assert.equal(plain("Grass also gives salt to the soil which plants need for growing", "Grass gives salt to the soil which plants need for growing."), true);
+});
+test("a reason they never gave is not put in their mouth", () => {
+  const said = "The grass is just kept on top of the soil.";
+  assert.equal(noReason(said, "The grass is kept on top of the soil because that is all that happens."), "The grass is kept on top of the soil.");
+  assert.equal(noReason(said, "The grass is kept on top of the soil."), "The grass is kept on top of the soil.");
+  for (const x of ["It is kept there because of the sun.", "The grass covers it, so it stays wet.", "గడ్డి పైన ఉంటుంది."]) assert.equal(noReason(x, "It stays wet because of the grass."), "It stays wet because of the grass.");
 });
 test("the same part is never on the list twice", () => {
   const p = (idea: string, how: "clear" | "thin" | "lost") => ({ idea, how, why: "" });

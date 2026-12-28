@@ -47,6 +47,12 @@ export function alike(a: string, b: string): number {
 export const pin = (quote: string, said: string): string | undefined => theirs(quote, said) ? quote
   : said.split(/(?<=[.!?।])\s+/).map((l) => ({ l, n: alike(l, quote) })).sort((a, b) => b.n - a.n).find((y) => y.n >= 0.7)?.l;
 
+/**
+ * A reason they never gave is taken out of our reading. "The grass is just kept on top of the soil" was read as "because that is all that happens",
+ * and then a true line was corrected. Only when all of it was English and has no word for a reason in it.
+ */
+export const noReason = (said: string, meaning: string): string => /[\u0900-\u0D7F]/.test(said) || /\b(because|cause|cuz|since|so|as|due|thus|hence|therefore|reason|why|that way|to|for|by)\b/i.test(said) ? meaning : meaning.replace(/,?\s+(?:because|since|due to)\b.*$/i, ".");
+
 /** Does the reading add nothing to what they said? "No light of its own because it makes its own light" adds a reason they never gave. */
 export const plain = (said: string, meaning: string): boolean => { const x = words(said), y = [...words(meaning)]; return y.length > 1 && y.every((w) => x.has(w)); };
 
