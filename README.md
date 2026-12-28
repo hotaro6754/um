@@ -43,7 +43,7 @@ So Um has one rule: **it never answers for you before you have tried.** You alwa
 <tr>
 <td valign="top"><h3>Um</h3><b>Say it.</b> First mixed, any way it comes. Then the same thing only in English. If your language slips in, he shows the English for those words and you start again, once. An Um sits on every idea that got stuck. He gives you the line, you practise it, and he jumps off.</td>
 <td valign="top"><h3>Bun</h3><b>Explain it.</b> Um tells him what you said, so you never explain twice. Bun checks every point. If one is not true he stops you, says what is true and why, and holds on to it if you argue. If you don't know the answer to his question, he gives it to you. He marks each part clear, thin, lost or not right, and asks about the gaps. He keeps a list of what you said at the start and ticks off what he has asked about, so he moves on to the next gap and does not circle around one. What is clear stays clear. Then he tells it back, and shows what got cleared up, what still isn't right, which points to add, and a better order to tell it in.</td>
-<td valign="top"><h3>The examiner</h3><b>Defend it.</b> He reads everything Um and Bun heard, or your PDF, or photos of your notes. He says what he understood before he asks, and starts where Bun was still lost. One short question at a time, from your last answer. Ask him something and he answers.</td>
+<td valign="top"><h3>The examiner</h3><b>Defend it.</b> He reads everything Um and Bun heard, or your PDF, or photos of your notes. He says what he understood before he asks, and starts where Bun was still lost. One short question at a time, from your last answer. If something is wrong he says so, gives you one hint and one more try. Ask him something and he answers.</td>
 </tr>
 </table>
 
@@ -93,7 +93,7 @@ Six Sarvam models and services, one job each. Take one away and a part of the ap
 | **Prism**<br>yes or no, with a probability | The judge. Was this idea said in English? Is that claim really wrong? Is this advice true? Did that answer really give a reason? It checks what 105B wrote before you see it | [`check`](app/api/check/route.ts) · [`judge`](lib/sarvam.ts) |
 | **Embeddings** | Two jobs. They find the page of your document that fits your answer, even when you answer in Telugu and the page is in English. And they stop a character from asking the same question twice in other words | [`shelf`](lib/shelf.ts) · [`fresh`](lib/fresh.ts) |
 | **Document AI** | Reads photos of your notes and scanned pages | [`document`](app/api/document/route.ts) |
-| **GLM 5.3 Flash**<br>on Sarvam's Token Factory | The outsider. Asked only when Bun is about to tell a student they are wrong. If it does not agree, he says nothing. If it is late or down, the app works without it | [`second`](lib/second.ts) |
+| **GLM 5.3 Flash**<br>on Sarvam's Token Factory | The outsider. Gives its own opinion on every claim a student makes, on what Bun says back, and on every fact he or the examiner teaches. If it does not agree, nobody is told they are wrong. If it is late or down, the app works without it | [`second`](lib/second.ts) |
 | **Bulbul v4 Flash**<br>text to speech | A voice for each character, in every language. The mouth on the screen opens with the real sound | [`voices`](lib/voices.ts) |
 
 ### One real run
@@ -120,6 +120,8 @@ After one more try, three were left.
 > **Examiner:** If memory cells do not hold the virus itself, what exactly do they keep to recognise the invader next time?<br>
 > **Student:** They keep only the shape and design of the virus, not the live virus itself.
 
+(This talk is from 27 December. Since then he first says plainly that the answer is not right.)
+
 And when the student was not sure and asked back, he answered:
 
 > **Student:** What part of the virus is actually dangerous, sir?<br>
@@ -133,14 +135,14 @@ A wrapper sends your words to a model and shows you its reply. Here the models n
 
 * **Nothing is taken on trust.** 105B writes. Prism is asked about it separately and gives a probability. Plain code decides, and throws out what fails. Prism is itself [built on 105B](https://docs.sarvam.ai/api/token-factory/models/sarvam-prism), so this is a second look and not an independent judge. That is why quotes are matched by code, letter for letter.
 * **A hard question earns nothing.** "Applied" and "Defended" come only from what your answer showed, never from what he asked. What he did not test, he says he did not test. The reason next to each level is written by code, so it always fits the level. Nothing is listed as missing before Prism has compared it with everything you said, to him, to Bun and to Um.
-* **You are not called wrong on a hunch.** 105B and Prism each check every claim. When something looks wrong, a model that other people trained is asked too. If they do not agree, he pushes on that point and never says it is wrong, and that answer counts as "Mentioned" at most.
-* **He does not walk past a mistake.** His next question is about the exact thing you had wrong, and it may not give the right fact away. If no question passes both checks, he reads your own words back and asks why you think so. If you take it back, the last page says you put it right yourself. While one mistake stands, he never says "I believe you".
+* **You are not called wrong on a hunch.** 105B, Prism and a model that other people trained each check every claim. If they do not agree, the examiner pushes on that point and never says it is wrong, and that answer counts as "Mentioned" at most.
+* **He tells you straight away.** When the checks agree that something is wrong, he says so in the same reply, with your own words, one hint and one more try. The hint may not give the answer away, and code leaves it out if it does. Still wrong, or you don't know? Then he tells you the right fact with one short reason, checked like everything he teaches, and goes on. If you put it right in that second try, the last page says so. While one mistake stands, he never says "I believe you".
 * **Code decides the next move.** [`moves`](lib/topic.ts) tells the examiner what he may do now: probe, challenge, try a real case, make it simpler, or move on. So he can't sit on one topic or go easy for the whole viva.
 * **One memory.** What you told Um goes to Bun, and both go to the examiner, in the words you used.
 * **Turn taking is ours.** A speech detector runs in your browser. If you stopped halfway through a thought, it keeps waiting.
 * **The examiner checks his own answers.** When a student asks him something, Prism reads his reply before it is spoken. On 13 test replies in four languages, every wrong one scored 0.95 or more and every right one 0.34 or less. A wrong reply is written again, and if that fails too he says he is not sure. It is still a model checking a model. A price is different, because he can't know it: once he told a student a village would pay "about five thousand rupees". Now code stops any amount that is not in the student's own pages.
 * **"I don't know" is a real answer.** He leaves that question and asks an easier one, closer to something you did say. It is never counted as something you got right, and he never asks the same thing again in other words.
-* **Bun does not nod along, and he does not correct on a hunch.** 105B lists every claim in an answer and Prism checks each one. When something looks wrong, a model that other people trained is asked too, because 105B and Prism can share a mistake. He speaks up only if it agrees, and only after the real fact is written down and has passed one more check. We wrote 112 short talks in 11 languages and marked them right or wrong before running them: 57 with a mistake, 55 with none. Many are hard on purpose, with one small mistake inside a good answer, or something true that sounds false. Each was played three times to the version before this one and to this one. Mistakes he let pass: **14 of 171 before, 6 of 171 now**. Right talks he corrected: 1 of 165, both times. We used 14 of the talks for tuning, and fixed some wording after seeing earlier runs of the others. Why not 105B for that second opinion too? We tried, with its own prompt, on the 98 talks not used for tuning: it let 6 of 150 mistakes pass and corrected 4 of 144 right talks. GLM let 4 pass and corrected 1. He still often accepts that thunder three seconds after the lightning means three kilometres. If Bun is the one who got something wrong, you tap his line and it is never counted against you. Two more checks came later: the claim has to be what you really said, and the fact has to go against it. With them, and with the last changes to this version, one run over the same 112 talks caught 53 of 57 mistakes and corrected none of the 55 right ones. A mistake you take back leaves his list. If you insist on one, he does not give in: that part never turns clear.
+* **Bun does not nod along, and he does not correct on a hunch.** 105B lists every claim in an answer. Prism checks each one twice, with the conversation around it and all alone, and a model that other people trained checks it too, because 105B and Prism can share a mistake. If they agree that it is wrong, he says so, but only after the real fact is written down and has passed one more check. If they do not agree, or nobody could answer, he says "I'm not sure about this" and asks why. Until your answer settles it, that part is never called clear, and at the end he tells you to check it in your book. What he tells back, and every point he adds, goes through the same checks. We wrote 112 short talks in 11 languages and marked them right or wrong before running them: 57 with a mistake, 55 with none. Many are hard on purpose, with one small mistake inside a good answer, or something true that sounds false. Each was played three times to the version before this one and to this one. Mistakes he let pass: **14 of 171 before, 6 of 171 now**. Right talks he corrected: 1 of 165, both times. We used 14 of the talks for tuning, and fixed some wording after seeing earlier runs of the others. Why not 105B for that second opinion too? We tried, with its own prompt, on the 98 talks not used for tuning: it let 6 of 150 mistakes pass and corrected 4 of 144 right talks. GLM let 4 pass and corrected 1. He still often accepts that thunder three seconds after the lightning means three kilometres. If Bun is the one who got something wrong, you tap his line and it is never counted against you. Two more checks came later: the claim has to be what you really said, and the fact has to go against it. Then a family member told him that moving the soil keeps its water in, and he nodded. Now every check is asked about every claim. One run of this version over the same 112 talks told 54 of 57 mistakes, asked about 3, let 0 pass and corrected none of the 55 right ones. He asked "why?" about something true in 7 of those. A mistake you take back leaves his list. If you insist on one, he does not give in: that part never turns clear.
 * **Bun's memory is code, not a prompt.** Told to "stay away from what you already asked", 105B still asked about judicial review four times in one Hindi talk and never about the other ideas. Now the list of ideas is made once, the app keeps it, and each question is checked against it. In the next Hindi talks, all four questions were about different ideas.
 * **We measured the model and worked around it.** On one real story, 105B handed back an empty form in 8 of 8 tries. With a smallest length on each field it was 0 of 8.
 
@@ -185,10 +187,10 @@ Small checks on our own test sets, using computer-made voices.
 | Wrong things it caught, same 14 | **5 of 6** |
 | Words of 7 languages written in English letters, caught in the English round, 9 sentences | **9 of 9**, after a fix for the one it first missed |
 | Broken but clean English wrongly called mixed, 9 sentences | **0 of 9** |
-| Mistakes Bun let pass, 57 talks with a mistake, once each, this version | **4 of 57** |
+| Mistakes Bun let pass, 57 talks with a mistake, once each, this version. He told 54 and asked why about 3 | **0 of 57** |
 | Right talks Bun corrected by mistake, 55 talks, once each, this version | **0 of 55** |
 | The same two, an earlier version, three times each | 6 of 171, 1 of 165 |
-| Mistakes the examiner let pass, the same 57 talks as an answer to him, once each | **3 of 57** |
+| Mistakes the examiner let pass, the same 57 talks as an answer to him, once each. He said 54 were wrong and pushed on 3 | **0 of 57** |
 | Right talks the examiner called wrong, the same 55 | **0 of 55** |
 | A 12 page scan of 17 MB read, page by page | **21 s** |
 
@@ -217,7 +219,7 @@ npm run build && npm start     # http://localhost:3000
 The microphone needs `localhost` or `https`. The front page is at `/` and the app is at `/talk`. On a laptop the app is drawn inside a phone.
 
 ```bash
-npm test                       # 163 tests, no key needed
+npm test                       # 179 tests, no key needed
 npm run typecheck
 ```
 
@@ -273,7 +275,7 @@ The first commits are from 10:05 AM because that is when the repo was made, so t
 * **Not enough real phones.** Most testing was in a browser with computer-made voices, not on many different phones in a noisy corridor.
 * **Native speakers still need to check each language.** The app runs in all eleven, but only computer voices have spoken them from start to finish.
 * **Real handwriting is untested.** Photos and scans were tested with computer-made pages.
-* **The examiner can be wrong.** He calls you wrong only when two checks agree, but both are models, not a teacher.
+* **The examiner can be wrong.** He calls you wrong only when two checks agree, but they are models, not a teacher. When books themselves disagree, like on whether loosening the soil saves its water, he can only say that he is not sure.
 * **It does not hear pronunciation.** It works with the words, so it can't tell you how to say one.
 
 **Limits we removed:** a scan over 4 MB was turned away, now it reads the first 30 pages. A Telugu word written in English letters, like *veganga*, slipped through the English round, now it is caught. The daily limit was counted separately by each copy of the server, now they share one count. In Malayalam, Bun sometimes gave up, because Sarvam's strict answer format gets stuck inside words like ആകുമ്പോൾ. Now those answers are written freely and checked by our own code: 12 of 12. And you needed to talk out loud to see what Um does, now you can tap **Show me first**.
