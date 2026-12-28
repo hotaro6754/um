@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Arrow, Back, Bun, Check, Cross, Mic, Play, Sound, u, type Mood } from "@/components/faces";
 import { Block, Dots, Go, HOW, Own, Quote, Said, Steps, colours, fit, newId, patchChat, type P, type View } from "@/components/kit";
 import { heardByUm as everything } from "@/lib/topic";
-import { clearedUp } from "@/lib/ground";
+import { clearedUp, gotWrong } from "@/lib/ground";
 import { hush, keepAudio, post, prepare, replay, speak } from "@/lib/client";
 import { phrases } from "@/lib/languages";
 import { isQuiet, noise } from "@/lib/noise";
@@ -73,7 +73,7 @@ export function Explain({ state, go, change, view }: P & { view: Extract<View, {
 
   const t = useTake(useCallback(async (wav: Blob, heard: string) => {
     if (c && last) {
-      const r = await post<{ parts: Part[]; slips: Slip[]; review: Review }>("/api/bun", { do: "review", fresh: true, lang, title, turns: [{ who: "you", text: heard }] });
+      const r = await post<{ parts: Part[]; slips: Slip[]; review: Review }>("/api/bun", { do: "review", fresh: true, lang, title, turns: [{ who: "you", text: heard }], slips: c.slips });
       await keepAudio(c.id, wav);
       change(patchChat(c.id, (x) => ({ ...x, parts: r.parts, slips: r.slips, now: score(r.parts), review: r.review, final: { text: heard, at: Date.now() } })));
       noise("happy", "bun");
@@ -82,7 +82,7 @@ export function Explain({ state, go, change, view }: P & { view: Extract<View, {
     }
     // If they tapped a line he got wrong, he is told which one.
     const off = c?.back?.filter((_, i) => wrong.includes(i)) ?? [];
-    const text = off.length ? `(Bun got this wrong: ${off.join(" ")}) ${heard}` : heard;
+    const text = gotWrong(off, heard);
     const r = await think(text);
     thought.current = null;
     const turns: Chat["turns"] = [...(c?.turns ?? []), { who: "you", text }], parts = r.parts.length ? r.parts : c?.parts ?? [];

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { alike, pageOf, trim, onWrong, marked, onward, withSlips, clearedUp } from "../lib/ground.ts";
+import { alike, pageOf, trim, onWrong, marked, onward, withSlips, clearedUp, gotWrong, madeUp, ownPart } from "../lib/ground.ts";
 const pages = ["We built a phone app.\nIt takes a photo of a leaf.", "Random For-\nest was selected because the relation is not linear. It ends", "on this page with ﬁve trees."];
 test("a real quote is found on its page, through line breaks and hyphens", () => {
   assert.equal(pageOf("takes a photo of a leaf", pages), 1);
@@ -59,4 +59,21 @@ test("what got cleared up is only what was not clear at first", () => {
   const now = [p("weak germ", "clear"), p("memory cells", "clear"), p("antibodies", "clear"), p("fever", "thin"), p("booster dose", "clear")];
   assert.deepEqual(clearedUp(start, now).map((x) => x.idea), ["weak germ", "antibodies"]);
   assert.deepEqual(clearedUp(start, [p("antibodies", "clear"), p("memory cells", "clear")], true).map((x) => x.idea), ["antibodies"]);
+});
+
+test("a line Bun got wrong is never taken as something they said", () => {
+  const text = gotWrong(["The virus is strong (very strong).", "It lasts a day."], "No, I said it is weak (inactivated).");
+  assert.ok(text.includes("The virus is strong"));
+  assert.equal(ownPart(text), "No, I said it is weak (inactivated).");
+  assert.equal(gotWrong([], "It is weak."), "It is weak.");
+  assert.equal(ownPart("(It is weak) I think."), "(It is weak) I think.");
+});
+
+test("a price that is not in what they brought is made up", () => {
+  const asked = "What would it cost in a real village?";
+  assert.equal(madeUp(asked, "A village might spend about five thousand rupees.", "The camera is cheap."), true);
+  assert.equal(madeUp(asked, "It is about 5,000.", "The camera is cheap."), true);
+  assert.equal(madeUp(asked, "Your report says 5,000 rupees.", "Total cost: Rs 5000"), false);
+  assert.equal(madeUp(asked, "It depends on the camera and the internet.", ""), false);
+  assert.equal(madeUp("How long does urea take?", "About 2 to 3 weeks.", ""), false);
 });

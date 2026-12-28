@@ -1,5 +1,5 @@
 import "server-only";
-import { alike, theirs } from "./ground.ts";
+import { alike, ownPart, theirs } from "./ground.ts";
 import { friendly } from "./languages.ts";
 import { judge, many, must, structured } from "./sarvam.ts";
 import { isAsk, opinion, single } from "./topic.ts";
@@ -20,8 +20,8 @@ const NOT_WRONG = "Simplified but basically true is right. An opinion, a story o
  * Is what they just said true? A friend who nods at everything is no help.
  * The model reads the claims, Prism gives a second opinion, and the model has to write the real fact before anyone is told they are wrong.
  */
-export async function check(c: { lang: LangCode; title?: string; turns: Said; slips: Slip[]; not: string[] }): Promise<Checked> {
-  const said = c.turns.at(-1)!.text, asked = c.turns.at(-2)?.who === "bun" ? c.turns.at(-2)!.text : "", none: Record<string, number> = {};
+export async function check(c: { lang: LangCode; title?: string; turns: Said; slips: Slip[]; not: string[]; /** A last telling, all of it once more. */ again?: boolean }): Promise<Checked> {
+  const said = ownPart(c.turns.at(-1)!.text), asked = c.turns.at(-2)?.who === "bun" ? c.turns.at(-2)!.text : "", none: Record<string, number> = {};
   const quiet: Checked = { slips: c.slips, note: "", ask: "" };
   if (said.trim().split(/\s+/).length < 2) return quiet;
   const r = await structured<{ field: string; claims: { said: string; meaning: string; truth: string; ok: Claim["ok"] }[]; gap: string }>(
@@ -37,21 +37,24 @@ export async function check(c: { lang: LangCode; title?: string; turns: Said; sl
   const open = c.slips;
   const p = await judge(`Subject: ${r.field}.${asked ? `\nBun asked: ${asked}` : ""}\nThe student said: ${said}`, {
     ...Object.fromEntries(claims.map((x, i) => [`w${i}`, `The student claims this: ${x.meaning} Is the claim factually wrong? Simplified but basically true is not wrong.`])),
+    // "Only a weakened virus is given" is them putting it right, not a new mistake about the word "only".
+    ...(open.length ? Object.fromEntries(claims.map((x, i) => [`y${i}`, `Truth: ${open.map((s) => s.fact).join(" ")} Does this claim say the same as that truth, or part of it, in simpler words: ${x.meaning}`])) : {}),
     ...Object.fromEntries(open.flatMap((s, i) => [ // also the ones they put right, because people slip back
-      [`f${i}`, `Does the student now say the right thing about this, or clearly agree with it: ${s.fact}`],
+      [`f${i}`, `Earlier the student had this mistake: ${s.wrong} Does the student now say or accept that it is the other way? Details they leave out and other mistakes do not matter.`],
       [`k${i}`, `Does the student still claim this: ${s.wrong}`],
     ])),
     ...(asked ? { lost: "Does the student say that they do not know, forgot or cannot answer what Bun asked?" } : {}),
     ...(gap ? { gap: `Did the student already say this, in any language: ${gap}`, part: `Is this needed to answer what Bun asked: ${gap}` } : {}),
   }).catch(() => none);
   const of = (k: string, i: number) => p[`${k}${i}`] ?? 0;
-  const before = c.slips.map((s, i) => (of("k", i) >= 0.7 && of("f", i) < 0.5 ? { ...s, fixed: false } : of("f", i) >= 0.6 && of("k", i) < 0.5 ? { ...s, fixed: true } : s));
+  const agrees = claims.some((_, i) => of("y", i) >= 0.85);
+  const before = c.slips.map((s, i) => (of("k", i) >= 0.7 && of("f", i) < 0.5 ? { ...s, fixed: false } : of("f", i) >= (agrees ? 0.4 : 0.6) && of("k", i) < 0.6 ? { ...s, fixed: true } : s));
   // Either check may raise it: both together, or the second one alone when it is very sure. The next step still has to agree.
-  const fresh = claims.filter((x, i) => opinion(x.ok, p[`w${i}`]).ok === "wrong" || (p[`w${i}`] ?? 0) >= 0.85).map((x) => ({ said: x.said.trim(), wrong: x.meaning.trim(), truth: x.truth.trim() }));
+  const fresh = claims.filter((x, i) => of("y", i) < 0.7 && (opinion(x.ok, p[`w${i}`]).ok === "wrong" || of("w", i) >= 0.85)).map((x) => ({ said: x.said.trim(), wrong: x.meaning.trim(), truth: x.truth.trim() }));
   // Saying the same wrong thing again is holding on to it, not a second mistake.
   const held = before.filter((s, i) => !s.fixed && s.told > 0 && (of("k", i) >= 0.6 || fresh.some((x) => alike(x.wrong, s.wrong) >= 0.6)));
   // One mistake drags others along. Once it is put right, the ones he never mentioned are gone too, unless they say them again.
-  const cured = before.some((s, i) => s.fixed && !c.slips[i].fixed), live = before.filter((s, i) => s.told || s.fixed || !cured || of("k", i) >= 0.6);
+  const cured = before.some((s, i) => s.fixed && !c.slips[i].fixed), live = before.filter((s, i) => (c.again ? s.fixed || of("k", i) >= 0.5 : s.told || s.fixed || !cured || of("k", i) >= 0.6));
   const news = fresh.filter((x) => !before.some((s) => alike(x.wrong, s.wrong) >= (held.includes(s) ? 0.4 : 0.6)));
   const waiting = live.filter((s) => !s.fixed && !s.told);
   const again = held.find((s) => s.told < TELL);

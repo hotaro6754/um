@@ -20,8 +20,8 @@ export const POST = route(async (req) => {
   const title = typeof b.title === "string" ? b.title.slice(0, 80) : undefined;
   const s = (x: unknown, n: number) => (typeof x === "string" ? x.slice(0, n) : "");
   const slips: Slip[] = (Array.isArray(b.slips) ? b.slips : []).slice(0, 8).filter((x: Partial<Slip> | null) => x?.said && x.wrong && x.fact).map((x: Slip) => ({ said: s(x.said, 200), wrong: s(x.wrong, 240), fact: s(x.fact, 260), name: s(x.name, 70), told: Number(x.told) || 0, ...(x.fixed === true && { fixed: true }), ...(x.idea && { idea: s(x.idea, 70) }) }));
-  // Is it true? This runs next to everything else. A last telling is checked from zero, because it stands alone.
-  const facts = b.do === "review" && !b.fresh ? null : check({ lang: b.lang, title, turns, slips: b.fresh ? [] : slips, not });
+  // Is it true? This runs next to everything else. A last telling stands alone, but what they put right before still counts.
+  const facts = b.do === "review" && !b.fresh ? null : check({ lang: b.lang, title, turns, slips, not, again: b.fresh === true });
   if (b.do === "review") return Response.json(await review({ lang: b.lang, title: title ?? "This topic", turns, slips: facts ? (await facts).slips : slips, had: b.fresh ? [] : had }));
   // He may not need to ask anything, so he gets both ready at once when the questions are nearly used up.
   const asks = turns.filter((t) => t.who === "bun").length, enough = b.do === "back" || asks >= MOST;

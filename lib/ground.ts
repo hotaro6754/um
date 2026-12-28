@@ -60,3 +60,16 @@ export function onward(had: Part[], now: Part[]): Part[] {
   });
   return [...kept, ...now.filter((_, i) => !used.has(i))].slice(0, Math.max(6, had.length));
 }
+
+/** When they tap a line Bun got wrong, his line is put in front of what they say. That part is his, not theirs. */
+export const gotWrong = (lines: string[], said: string) => (lines.length ? `(Bun got this wrong: ${lines.join(" ")}) ${said}` : said);
+export const ownPart = (said: string) => said.replace(/^\(Bun got this wrong: [^]*?\) (?=\S)/, "");
+
+const COST = /\b(costs?|costly|prices?|priced|pricing|expens\w*|budget|cheap\w*|afford\w*|fees?|rupees?|money|spend)\b/i;
+const MONEY = /₹|\$|\brs\b|rupee|dollar|lakh|crore|रुप|రూపా|ரூபா|ರೂಪಾ|രൂപ|ଟଙ୍କା/i;
+/** Asked for a price, did he name an amount that is nowhere in what they brought? */
+export function madeUp(asked: string, reply: string, own: string): boolean {
+  if (!COST.test(asked)) return false;
+  const digits = (reply.match(/\p{Nd}[\p{Nd},.]*/gu) ?? []).map((x) => x.replace(/[,.]/g, ""));
+  return digits.length ? !digits.every((d) => own.replace(/(?<=\p{Nd}),(?=\p{Nd})/gu, "").includes(d)) : MONEY.test(reply) && !MONEY.test(own);
+}
