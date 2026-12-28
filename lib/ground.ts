@@ -36,13 +36,13 @@ export function alike(a: string, b: string): number {
 
 /** A part that rests on something untrue is not clear, however well it was told. Once they have it right, it can be clear again. */
 export const withSlips = (parts: Part[], slips: Slip[]): Part[] => parts.map((p) => {
-  const s = slips.find((x) => !x.fixed && x.idea === p.idea), done = slips.find((x) => x.fixed && x.told && x.idea === p.idea);
-  // They said the right thing themselves, so the part is clear and stops carrying the name of the mistake.
+  const s = slips.find((x) => !x.fixed && x.idea === p.idea), done = slips.find((x) => x.fixed && x.idea === p.idea);
+  // They said the right thing themselves, so the part is clear and stops carrying the name of the mistake, also when he never spoke about it.
   return s ? { ...p, how: "wrong", why: s.fact } : done ? { idea: done.name || p.idea, how: "clear", why: done.fact } : p;
 });
 
 /** Is this idea only the mistake he already spoke about? It is settled, so asking about it again would treat it as true. */
-export const settled = (idea: string, slips: Slip[]) => slips.some((s) => s.told > 0 && (alike(idea, s.said) >= 0.6 || alike(idea, s.wrong) >= 0.6));
+export const settled = (idea: string, slips: Slip[]) => slips.some((s) => (s.told > 0 || s.fixed) && (alike(idea, s.said) >= 0.6 || alike(idea, s.wrong) >= 0.6));
 
 /** The model sometimes leaves the mark off a question, most often in Malayalam. A line that ends like a statement stays one. */
 export const marked = (ask: string) => /[\p{L}\p{M}\p{N}"”’)]$/u.test(ask.trim()) ? `${ask.trim()}?` : ask.trim();

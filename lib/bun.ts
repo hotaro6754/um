@@ -1,5 +1,5 @@
 import "server-only";
-import { check, onlyTrue, place, type Checked } from "./facts.ts";
+import { check, onlyTrue, place, stale, type Checked } from "./facts.ts";
 import { alike, marked, onWrong, onward, settled, theirs, withSlips } from "./ground.ts";
 import { friendly, phrases, style } from "./languages.ts";
 import { repeats } from "./fresh.ts";
@@ -64,7 +64,7 @@ Language of got, ask, idea and why: ${friendly(c.lang)}`, { "The whole conversat
   // He opens with the biggest gap, follows up on the first answer once, and then goes back to what is still open.
   const asks = (asked.length === 1 ? [r.follow, r.gap, r.other] : [r.gap, r.other, r.follow]).map((x) => ({ ...x, ask: marked(single(x.ask)).slice(0, 300) })).filter((x) => /[?？]$/.test(x.ask) && x.ask.split(/\s+/).length <= 24 && inTongue(x.ask, c.lang));
   const f = await c.facts; // it started together with the questions, so this is hardly a wait
-  const told = f.slips.filter((x) => x.told), wrong = f.slips.map((x) => `"${x.wrong}"`).join(", ");
+  const told = f.slips.filter((x) => x.told || x.fixed), wrong = f.slips.map((x) => `"${x.wrong}"`).join(", ");
   const [p, same, old] = await Promise.all([
     judge(`A conversation between a friend, who explains ${r.main}, and Bun, who listens.\n${talk(c.turns).slice(-14_000)}${f.note ? `\nBun: ${f.note}` : ""}`, {
       ...(last.split(/\s+/).length > 3 && got ? { got: `Is this supported by what the friend said, in any language or grammar: ${got}?` } : {}),
@@ -83,8 +83,10 @@ Language of got, ask, idea and why: ${friendly(c.lang)}`, { "The whole conversat
     believes(asks.map((x) => x.ask), f.slips),
   ]);
   // Naming a thing is not explaining it, so "clear" needs a reason that was really given.
-  const heard = onward(c.had ?? [], drafts.map((d, i) => (d.how === "clear" && (p[`p${i}`] ?? 1) < 0.5 ? { ...d, how: "thin" as const } : d)));
-  const placed = await place(f.slips, heard), parts = withSlips(heard, placed);
+  const all = onward(c.had ?? [], drafts.map((d, i) => (d.how === "clear" && (p[`p${i}`] ?? 1) < 0.5 ? { ...d, how: "thin" as const } : d))), kept = c.had?.length ?? 0;
+  const [placed, again] = await Promise.all([place(f.slips, all), stale(f.slips, all.slice(kept).map((x) => x.idea))]);
+  // A new part that only repeats a mistake they took back is left out, unless that mistake has no other place on the list.
+  const heard = all.filter((x, i) => i < kept || !again[i - kept] || placed.some((s) => s.fixed && s.idea === x.idea)), parts = withSlips(heard, placed);
   // A part that was put right has a new name now, and its slip has to follow it.
   const slips = placed.map((x) => { const i = heard.findIndex((h) => h.idea === x.idea); return i >= 0 ? { ...x, idea: parts[i].idea } : x; });
   // What he has put right is off the list, or he comes back later and asks why the wrong thing happens.

@@ -125,3 +125,24 @@ test("he still stops when he has asked enough", async () => {
     assert.equal(r.ask, "");
   } finally { s.stop(); }
 });
+
+/* Two mistakes at once. Bun spoke about one of them, and they took both back. */
+test("a mistake they took back leaves the list, also one Bun never spoke about, and it does not come back", async () => {
+  const oxygen: Slip = { said: "Plants only breathe in oxygen", wrong: "Plants only breathe in oxygen.", fact: "Plants take in carbon dioxide too.", name: "What plants take in", told: 1, fixed: true, idea: "Plants only breathe in oxygen" };
+  const carbon: Slip = { said: "Plants never use carbon dioxide", wrong: "Plants never use carbon dioxide.", fact: "Plants use carbon dioxide to make sugar.", name: "Carbon dioxide becomes sugar", told: 0, fixed: true, idea: "Plants never use carbon dioxide" };
+  const had: Part[] = [{ idea: "Sunlight makes sugar", how: "clear", why: "" }, { idea: oxygen.idea!, how: "wrong", why: "" }, { idea: carbon.idea!, how: "wrong", why: "" }];
+  const turns = [{ who: "you" as const, text: "Plants use sunlight to make sugar. Plants only breathe in oxygen. Plants never use carbon dioxide." }, { who: "bun" as const, text: "Plants take in carbon dioxide too. Why do they need it?" }, { who: "you" as const, text: "Oh right, they take in carbon dioxide and make the sugar from it." }];
+  const lost = (idea: string): Part => ({ idea, how: "lost", why: "You said this and then the opposite" });
+  const model = { title: "Plants", main: "How plants make their food from light.", got: "They make sugar from carbon dioxide.", gap: q("Sunlight makes sugar", "How does sunlight make sugar?"), follow: q("x", "What happens to the sugar?"), other: q("x", "Why do leaves need light?") };
+  const same = (x: string) => (/only another way to say this wrong belief/.test(x) ? (/^Is "(Plants|They) never use/.test(x) && /belief: "Plants never/.test(x) ? 0.9 : 0.05) : /explain how or why|Would the answer/.test(x) ? 0.9 : 0.05);
+  const go = async (had: Part[], slips: Slip[], now: Part[]) => { const s = sarvam({ bun: { ...model, parts: now } }, same); try { return await listen({ lang: "en", title: "Plants", turns, not: [], most: 4, left: ["Sunlight makes sugar", carbon.idea!], had, slips, facts: none(slips) }); } finally { s.stop(); } };
+  const one = await go(had, [oxygen, carbon], [had[0], lost(oxygen.idea!), lost(carbon.idea!)]);
+  assert.deepEqual(one.parts.map((p) => [p.idea, p.how]), [["Sunlight makes sugar", "clear"], ["What plants take in", "clear"], ["Carbon dioxide becomes sugar", "clear"]]);
+  assert.ok(!one.left.includes(carbon.idea!));
+  // The model reads the whole talk again and puts the old mistake back at the end.
+  const two = await go(one.parts, one.slips, [...one.parts, lost("They never use carbon dioxide")]);
+  assert.deepEqual(two.parts.map((p) => p.idea), one.parts.map((p) => p.idea));
+  // And when it only turns up on the list after they took it back, it gets the name of the right idea.
+  const late = await go([had[0]], [{ ...carbon, idea: undefined }], [had[0], lost("They never use carbon dioxide")]);
+  assert.deepEqual(late.parts.map((p) => [p.idea, p.how]), [["Sunlight makes sugar", "clear"], ["Carbon dioxide becomes sugar", "clear"]]);
+});

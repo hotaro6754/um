@@ -40,6 +40,9 @@ export async function check(c: { lang: LangCode; title?: string; turns: Said; sl
   const open = c.slips;
   const p = await judge(`Subject: ${r.field}.${asked ? `\nBun asked: ${asked}` : ""}\nThe student said: ${said}`, {
     ...Object.fromEntries(claims.map((x, i) => [`w${i}`, `The student claims this: ${x.meaning} Is the claim factually wrong? Simplified but basically true is not wrong.`])),
+    ...Object.fromEntries(claims.map((x, i) => [`o${i}`, `Is this true on its own, as it stands: ${x.said}`])),
+    // Once "they remember the germ" was read as "they remember it for speech recognition", and he corrected that.
+    ...Object.fromEntries(claims.map((x, i) => [`r${i}`, `Is this a fair reading of what the student said, with nothing added that they did not say: ${x.meaning}`])),
     // "Only a weakened virus is given" is them putting it right, not a new mistake about the word "only".
     ...(open.length ? Object.fromEntries(claims.map((x, i) => [`y${i}`, `Truth: ${open.map((s) => s.fact).join(" ")} Does this claim say the same as that truth, or part of it, in simpler words: ${x.meaning}`])) : {}),
     ...Object.fromEntries(open.flatMap((s, i) => [ // also the ones they put right, because people slip back
@@ -53,15 +56,18 @@ export async function check(c: { lang: LangCode; title?: string; turns: Said; sl
   const agrees = claims.some((_, i) => of("y", i) >= 0.85);
   const before = c.slips.map((s, i) => (of("k", i) >= 0.7 && of("f", i) < 0.5 ? { ...s, fixed: false } : of("f", i) >= (agrees ? 0.4 : 0.6) && of("k", i) < 0.6 ? { ...s, fixed: true } : s));
   // Something looks wrong to one of them, so the outside model is asked about exactly that. It has to agree before anyone is told they are wrong. Without its answer: both checks together, or Prism alone when it is very sure.
-  const odd = claims.filter((x, i) => of("y", i) < 0.7 && (x.ok === "wrong" || of("w", i) >= 0.6)), other = await second(r.field, asked, said, odd);
+  const reads = (i: number) => (p[`r${i}`] ?? 1) >= 0.35;
+  const odd = claims.filter((x, i) => reads(i) && of("y", i) < 0.7 && (x.ok === "wrong" || of("w", i) >= 0.6)), other = await second(r.field, asked, said, odd);
   const third = (x: (typeof claims)[number]) => other?.[odd.indexOf(x)];
   const bad = (x: (typeof claims)[number], i: number) => opinion(x.ok, p[`w${i}`], third(x)?.student).ok === "wrong" || (!other && of("w", i) >= 0.85);
-  const fresh = claims.flatMap((x, i) => (of("y", i) < 0.7 && bad(x, i) ? [{ said: x.said.trim(), wrong: x.meaning.trim(), truth: third(x)?.truth || x.truth.trim(), sure: !!other }] : []));
+  const found = claims.flatMap((x, i) => (reads(i) && of("y", i) < 0.7 && bad(x, i) ? [{ said: x.said.trim(), wrong: x.meaning.trim(), truth: third(x)?.truth || x.truth.trim(), sure: !!other, alone: of("o", i) >= 0.85 }] : []));
+  // "The sky looks blue in the day" is true. The mistake sits in the next sentence, so it is pinned there.
+  const fresh = found.some((x) => !x.alone) ? found.filter((x) => !x.alone) : found;
   // Saying the same wrong thing again is holding on to it, not a second mistake.
   const held = before.filter((s, i) => !s.fixed && s.told > 0 && (of("k", i) >= 0.6 || fresh.some((x) => alike(x.wrong, s.wrong) >= 0.6)));
   // One mistake drags others along. Once it is put right, the ones he never mentioned are gone too, unless they say them again.
   const cured = before.some((s, i) => s.fixed && !c.slips[i].fixed), live = before.filter((s, i) => (c.again ? s.fixed || of("k", i) >= 0.5 : s.told || s.fixed || !cured || of("k", i) >= 0.6));
-  const news = fresh.filter((x) => !before.some((s) => alike(x.wrong, s.wrong) >= (held.includes(s) ? 0.4 : 0.6)));
+  const news = fresh.filter((x, i) => !fresh.slice(0, i).some((y) => alike(x.wrong, y.wrong) >= 0.8)).filter((x) => !before.some((s) => alike(x.wrong, s.wrong) >= (held.includes(s) ? 0.4 : 0.6)));
   const waiting = live.filter((s) => !s.fixed && !s.told);
   const again = held.find((s) => s.told < TELL);
   // While they argue about one thing, the rest of what they say is mostly the same mistake in other words.
@@ -105,9 +111,12 @@ Language of fact, name, line and ask: ${friendly(lang)}`, { "The whole conversat
     [`x${i}`, `Is something in this factually wrong, in the fact or in the reason it gives: ${x.fact}`],
     [`c${i}`, `A student claimed: ${slips[i].wrong} A friend corrected them: ${x.line} Is the correction right, and the student wrong?`],
     [`q${i}`, `The truth: ${x.fact} Does this question treat the opposite as true, or make no sense next to the truth: ${x.ask}`],
+    // "A weak germ does not make you ill" is not put right with "antibodies bind to germs". Both are true.
+    [`k${i}`, `A student said: "${slips[i].wrong}" A textbook says: "${x.really}" Does the textbook show that the student is wrong?`],
+    [`g${i}`, `Bun says: ${x.line} Does Bun say two things that do not fit together, both as facts, and never say that the first one is wrong or that the friend said it?`],
   ] : [])))).catch(unless<Record<string, number>>({}));
   const same = await echo;
-  return all.map((x, i) => (x?.verdict === "wrong" && !same[i] && (p[`x${i}`] ?? 1) < 0.6 && (slips[i].sure || (p[`c${i}`] ?? 0) >= 0.5) ? { fact: x.fact.trim().slice(0, 260), name: x.name.trim().slice(0, 70), line: x.line.trim().replace(/[?？]+$/, ".").slice(0, 360), ask: isAsk(single(x.ask)) && (p[`q${i}`] ?? 0) < 0.6 ? single(x.ask).slice(0, 260) : "" } : null));
+  return all.map((x, i) => (x?.verdict === "wrong" && !same[i] && (p[`k${i}`] ?? 1) >= 0.75 && (p[`x${i}`] ?? 1) < 0.6 && (slips[i].sure || (p[`c${i}`] ?? 0) >= 0.5) ? { fact: x.fact.trim().slice(0, 260), name: x.name.trim().slice(0, 70), line: ((p[`g${i}`] ?? 0) >= 0.55 ? x.fact : x.line).trim().replace(/[?？]+$/, ".").slice(0, 360), ask: isAsk(single(x.ask)) && (p[`q${i}`] ?? 0) < 0.6 ? single(x.ask).slice(0, 260) : "" } : null));
 }
 
 /** The one point their answer was missing, said the way a friend would. "" when it does not pass the check. */
@@ -121,17 +130,31 @@ Language of line: ${friendly(lang)}`, gap ? { "The fact to say, in the language 
   return line && ((await wrongs(field, [line])).x0 ?? 0) < 0.6 ? line : "";
 }
 
-/** Which part of the explanation does a wrong point sit in? */
+/** Which part of the explanation does a wrong point sit in? None, when no part is really about it, because a true part must not be marked wrong. */
 export async function place(slips: Slip[], parts: Part[]): Promise<Slip[]> {
-  const loose = slips.filter((s) => !s.fixed && !parts.some((x) => x.idea === s.idea));
+  const loose = slips.filter((s) => !parts.some((x) => x.idea === s.idea));
   if (!loose.length || !parts.length) return slips;
-  const p = await judge(`Parts of an explanation: ${parts.map((x) => x.idea).join("; ")}`, Object.fromEntries(loose.flatMap((s, i) => parts.map((x, k) => [`s${i}_${k}`, `Does "${s.said}" (${s.wrong}) belong to the part "${x.idea}"?`])))).catch((): Record<string, number> => ({}));
+  const p = await judge(`Parts of an explanation: ${parts.map((x) => x.idea).join("; ")}`, Object.fromEntries(loose.flatMap((s, i) => parts.flatMap((x, k) => [[`o${i}_${k}`, OLD(x.idea, s)], ...(s.fixed ? [] : [
+    [`s${i}_${k}`, `Does "${s.said}" (${s.wrong}) belong to the part "${x.idea}"?`],
+    [`e${i}_${k}`, `Is the wrong idea "${s.wrong}" an answer to, or a part of, exactly this point and not another one: "${x.idea}"?`],
+  ])])))).catch((): Record<string, number> => ({}));
   return slips.map((s) => {
     const i = loose.indexOf(s);
     if (i < 0) return s;
-    const top = parts.map((x, k) => ({ x, n: p[`s${i}_${k}`] ?? 0 })).sort((a, b) => b.n - a.n)[0];
-    return top.n >= 0.3 ? { ...s, idea: top.x.idea } : s;
+    // First the part that says the mistake itself, so a true part next to it stays clean.
+    const top = (k1: string, ok: (k: number) => boolean) => parts.map((x, k) => ({ x, n: ok(k) ? p[`${k1}${i}_${k}`] ?? 0 : 0 })).sort((a, b) => b.n - a.n)[0];
+    const own = top("o", () => true), near = top("s", (k) => (p[`e${i}_${k}`] ?? 0) >= 0.4), at = own.n >= 0.5 ? own : near.n >= 0.6 ? near : null;
+    return at ? { ...s, idea: at.x.idea } : s;
   });
+}
+const OLD = (idea: string, s: Slip) => `Is "${idea}" only another way to say this wrong belief: "${s.wrong}"`;
+
+/** The model reads the whole talk every time, so it can put a mistake they took back on the list once more. Which of these new parts are only that? */
+export async function stale(slips: Slip[], ideas: string[]): Promise<boolean[]> {
+  const back = slips.filter((s) => s.fixed);
+  if (!back.length || !ideas.length) return ideas.map(() => false);
+  const p = await judge("Parts of an explanation.", Object.fromEntries(ideas.flatMap((x, i) => back.map((s, k) => [`o${i}_${k}`, OLD(x, s)])))).catch((): Record<string, number> => ({}));
+  return ideas.map((_, i) => back.some((_, k) => (p[`o${i}_${k}`] ?? 0) >= 0.5));
 }
 
 /** Keep only what the second check does not call wrong. The first lines can be quotes: "I don't know this" is true, but it is nothing to praise. */

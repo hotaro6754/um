@@ -221,7 +221,7 @@ function Done({ c, home, again, exam, gone, play }: { c: Chat; home: () => void;
           <p style={{ marginTop: 9, fontSize: 19, lineHeight: 1.25, fontWeight: 550, letterSpacing: "-.02em" }}><Own>{x.fact}</Own></p>
         </div>)}</Block>}
         <Block title="Your explanation, part by part">
-          {c.parts.map((p) => <div key={p.idea} style={{ display: "grid", gridTemplateColumns: "30px 1fr", gap: 12, padding: "11px 0", borderTop: "2px solid #17110f1f" }}>
+          {c.parts.map((p, i) => <div key={i + p.idea} style={{ display: "grid", gridTemplateColumns: "30px 1fr", gap: 12, padding: "11px 0", borderTop: "2px solid #17110f1f" }}>
             <span aria-hidden="true" style={{ display: "grid", placeItems: "center", width: 30, height: 30, borderRadius: 15, background: p.how === "clear" ? "var(--green)" : p.how === "wrong" ? "var(--red)" : p.how === "thin" ? "var(--yellow)" : "var(--pink)", color: p.how === "clear" || p.how === "wrong" ? "#fff" : "var(--ink)" }}>{p.how === "clear" ? <Check /> : p.how === "wrong" ? <Cross /> : <b>{p.how === "thin" ? "…" : "?"}</b>}</span>
             <span><b style={{ fontWeight: 650 }}><Own>{p.idea}</Own></b> <span style={{ fontSize: 15, opacity: 0.72 }}>{HOW[p.how]}</span><br /><span style={{ fontSize: 16 }}><Own>{p.why}</Own></span>{adds.filter((a) => a.idea === p.idea && p.how !== "wrong").map((a) => <span key={a.fact} style={{ display: "block", marginTop: 7, padding: "9px 13px", borderRadius: 16, background: "#fff", fontSize: 16 }}><b style={{ fontWeight: 650 }}>Add this: </b><Own>{a.fact}</Own></span>)}</span>
           </div>)}

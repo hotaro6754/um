@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { check } from "../lib/facts.ts";
+import { check, place } from "../lib/facts.ts";
+import type { Part, Slip } from "../lib/types.ts";
 import { BUSY, sarvam } from "./fake.ts";
 
 const far = { lang: "en" as const, title: "Seasons", turns: [{ who: "you" as const, text: "It is winter when the Earth is far from the Sun." }], slips: [], not: [] };
@@ -15,7 +16,7 @@ test("when Sarvam is too busy to check a fact, he says so and does not nod along
 });
 test("a busy moment that passes is waited out", async () => {
   let n = 0;
-  const s = sarvam({ facts, right: { fixes: [{ n: 1, really: "Winter comes from the tilt.", verdict: "wrong", line: "It is not the distance. It is the tilt.", fact: "Winter comes from the tilt of the Earth.", name: "The tilt", ask: "Why does the tilt make it cold?" }] } }, (x) => (/Is the correction right/.test(x) || /Is the claim/.test(x) ? 0.9 : 0.1));
+  const s = sarvam({ facts, right: { fixes: [{ n: 1, really: "Winter comes from the tilt.", verdict: "wrong", line: "It is not the distance. It is the tilt.", fact: "Winter comes from the tilt of the Earth.", name: "The tilt", ask: "Why does the tilt make it cold?" }] } }, (x) => (/Is the correction right|Does the textbook show/.test(x) || /Is the claim/.test(x) ? 0.9 : 0.1));
   const fake = globalThis.fetch;
   globalThis.fetch = (async (u: string, i: RequestInit) => (n++ < 3 ? new Response("rate limit", { status: 429, headers: { "retry-after": "0" } }) : fake(u, i))) as typeof fetch;
   try { assert.equal((await check(far)).kind, "fix"); } finally { s.stop(); }
@@ -24,12 +25,12 @@ test("a right answer is not put right with the same thing in other words", async
   const low = { ...far, turns: [{ who: "you" as const, text: "Low light spreads its heat over more ground and gives less heat." }] };
   const put = { fixes: [{ n: 1, really: "Low light spreads over a larger area, so each spot gets less heat.", verdict: "wrong", line: "Really, low light spreads out, so each spot gets less heat.", fact: "Low light spreads out, so each spot gets less heat.", name: "Low light", ask: "Why does low light give less heat?" }] };
   const c = { ...claim, said: "Low light spreads its heat over more ground", meaning: "Low light spreads its heat over more ground and gives less heat." };
-  const run = async (echo: number) => { const s = sarvam({ facts: { ...facts, claims: [c] }, right: put }, (x) => (/state this idea/.test(x) ? echo : /Is the correction right|Is the claim/.test(x) ? 0.9 : 0.1)); try { return await check(low); } finally { s.stop(); } };
+  const run = async (echo: number) => { const s = sarvam({ facts: { ...facts, claims: [c] }, right: put }, (x) => (/state this idea/.test(x) ? echo : /Is the correction right|Is the claim|Does the textbook show/.test(x) ? 0.9 : 0.1)); try { return await check(low); } finally { s.stop(); } };
   assert.equal((await run(0.9)).kind, undefined);
   assert.equal((await run(0.1)).kind, "fix");
 });
 const put = { fixes: [{ n: 1, really: "Winter comes from the tilt.", verdict: "wrong", line: "It is not the distance. It is the tilt.", fact: "Winter comes from the tilt of the Earth.", name: "The tilt", ask: "Why does the tilt make it cold?" }] };
-const both = (x: string) => (/Is the correction right|Is the claim/.test(x) ? 0.9 : 0.1);
+const both = (x: string) => (/Is the correction right|Is the claim|Does the textbook show/.test(x) ? 0.9 : 0.1);
 const says = (student: string) => ({ checks: [{ n: 1, truth: "Winter comes from the tilt of the axis.", student }] });
 
 test("nobody is told they are wrong when the outside model says they are right", async () => {
@@ -62,4 +63,53 @@ test("a quote copied in the letters of another language is asked for again, and 
   const free = (prompt: string) => (/You check facts/.test(prompt) ? { ...facts, claims: [n++ ? one : { ...one, said: "Veins இரத்தத்தை இதயத்தில் இருந்து உடலுக்கு கொண்டு செல்கின்றன" }] } : put);
   const s = sarvam({ free }, both);
   try { assert.equal((await check({ ...far, lang: "ml", turns: [{ who: "you", text: said }] })).kind, "fix"); assert.equal(n, 2); } finally { s.stop(); }
+});
+
+/* What he says has to be about what they said. */
+test("a claim that is not what they said is never corrected", async () => {
+  for (const [fair, kind] of [[0.05, undefined], [0.9, "fix"]] as const) {
+    const s = sarvam({ facts, right: put, second: says("wrong") }, both, fair);
+    try { assert.equal((await check(far)).kind, kind); } finally { s.stop(); }
+  }
+});
+test("a correction that first says the mistake as a fact is not said. He says the right fact", async () => {
+  const line = "Winter comes from the distance, but it really comes from the tilt.";
+  for (const [odd, note] of [[0.9, put.fixes[0].fact], [0.1, line]] as const) {
+    const s = sarvam({ facts, right: { fixes: [{ ...put.fixes[0], line }] }, second: says("wrong") }, (x) => (/do not fit together/.test(x) ? odd : both(x)));
+    try { assert.equal((await check(far)).note, note); } finally { s.stop(); }
+  }
+});
+
+/* Which part of the list does a mistake sit in? */
+const row = (idea: string, how: Part["how"] = "clear"): Part => ({ idea, how, why: "" });
+const oxygen: Slip = { said: "Plants only breathe in oxygen", wrong: "Plants only breathe in oxygen.", fact: "Plants take in carbon dioxide too.", name: "What plants take in", told: 1 };
+test("a part that only shares the subject with a mistake is not marked wrong", async () => {
+  const s = sarvam({}, (x) => (/belong to the part "Sugar in the leaves"/.test(x) ? 0.4 : 0.1));
+  try { assert.equal((await place([oxygen], [row("Sugar in the leaves"), row("Sunlight")]))[0].idea, undefined); } finally { s.stop(); }
+  const t = sarvam({}, (x) => (/What plants breathe/.test(x) && !/only another way/.test(x) ? 0.8 : 0.1));
+  try { assert.equal((await place([oxygen], [row("Sugar in the leaves"), row("What plants breathe")]))[0].idea, "What plants breathe"); } finally { t.stop(); }
+});
+
+test("the mistake is pinned on the sentence that has it, not on a true one next to it", async () => {
+  const day = { said: "The sky looks blue in the day", meaning: "The sky looks blue because it reflects the sea.", truth: "Air scatters blue light.", ok: "wrong" }, sea = { ...day, said: "It is blue because it reflects the sea" };
+  const sky = { ...far, title: "Sky", turns: [{ who: "you" as const, text: "The sky looks blue in the day. It is blue because it reflects the sea." }] };
+  const two = { checks: [1, 2].map((n) => ({ n, truth: "Air scatters blue light.", student: "wrong" })) }, line = { ...put.fixes[0], line: "It is not the sea. Air scatters blue light.", fact: "Air scatters blue light.", name: "Scattered light", ask: "Why is blue scattered more?" };
+  const run = async (claims: object[]) => { const s = sarvam({ facts: { ...facts, claims }, right: { fixes: claims.map((_, i) => ({ ...line, n: i + 1 })) }, second: two }, (x) => (/true on its own/.test(x) ? (/looks blue/.test(x) ? 0.96 : 0.04) : both(x))); try { return (await check(sky)).slips.map((x) => x.said); } finally { s.stop(); } };
+  assert.deepEqual(await run([day, sea]), [sea.said]);
+  assert.deepEqual(await run([day]), [day.said], "with nothing else to pin it on, the mistake is not lost");
+});
+test("a fact that does not go against what they said is no correction", async () => {
+  for (const [against, kind] of [[0.2, undefined], [0.96, "fix"]] as const) {
+    const s = sarvam({ facts, right: put, second: says("wrong") }, (x) => (/Does the textbook show/.test(x) ? against : both(x)));
+    try { assert.equal((await check(far)).kind, kind); } finally { s.stop(); }
+  }
+});
+test("a mistake sits in the part that says it, and the true part next to it stays clean", async () => {
+  const sea: Slip = { ...oxygen, said: "It is blue because it reflects the sea", wrong: "The sky is blue because it reflects the sea.", fact: "Air scatters blue light." };
+  const s = sarvam({}, (x) => (/only another way to say/.test(x) ? (/^Is "Blue comes from the sea"/.test(x) ? 0.9 : 0.05) : /Blue comes from the sea"/.test(x) ? 0.7 : 0.9));
+  try { assert.equal((await place([sea], [row("Sky is blue in the day"), row("Blue comes from the sea")]))[0].idea, "Blue comes from the sea"); } finally { s.stop(); }
+});
+test("one mistake in two sentences is on the list once", async () => {
+  const twice = [claim, { ...claim, said: "far from the Sun it gets cold" }], s = sarvam({ facts: { ...facts, claims: twice }, right: { fixes: [put.fixes[0], { ...put.fixes[0], n: 2 }] }, second: { checks: [1, 2].map((n) => ({ n, truth: "Winter comes from the tilt.", student: "wrong" })) } }, both);
+  try { assert.equal((await check({ ...far, turns: [{ who: "you", text: "It is winter when the Earth is far from the Sun. So far from the Sun it gets cold." }] })).slips.length, 1); } finally { s.stop(); }
 });
