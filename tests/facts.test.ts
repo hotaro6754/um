@@ -129,6 +129,6 @@ test("a part that looked false is checked at the next turn, in the student's own
   const turns = [{ who: "you" as const, text: "Stones fall. The force of your hand stays in the ball." }, { who: "bun" as const, text: "Why do stones fall?" }, { who: "you" as const, text: "Because gravity pulls them down." }], ball = "Hand force stays in ball";
   const s = sarvam({ facts: { ...facts, claims: [] }, right: put, second: says("wrong") }, (x) => (/^Is "The force of your hand stays in the ball\."/.test(x) ? 0.9 : both(x)));
   try { const r = await check({ ...far, turns, doubts: [ball] }); assert.equal(r.kind, "fix"); assert.equal(r.slips[0].said, "The force of your hand stays in the ball."); } finally { s.stop(); }
-  const t = sarvam({ facts: { ...facts, claims: [] }, right: put, second: says("wrong") }, (x) => (/take this back later/.test(x) ? 0.9 : both(x)));
+  const t = sarvam({ facts: { ...facts, claims: [] }, right: put, second: says("wrong") }, (x) => (/say later that exactly this is not so/.test(x) ? 0.9 : both(x)));
   try { assert.equal((await check({ ...far, turns, doubts: [ball] })).kind, undefined, "they took it back themselves"); } finally { t.stop(); }
 });

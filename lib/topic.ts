@@ -20,13 +20,14 @@ export function told(state: State, from: { from?: string; chat?: string; report?
     }).filter(Boolean).join("\n\n"),
     chat && `Explained to Bun, who asked questions:\n${chat.turns.map((t) => `${t.who === "you" ? "Student" : "Bun"}: ${t.text}`).join("\n")}${chat.final ? `\nStudent, all of it once more: ${chat.final.text}` : ""}`,
     chat?.slips?.some((s) => !s.fixed) && `They still had this wrong with Bun:\n${chat.slips.filter((s) => !s.fixed).map((s) => `- They said "${s.said}". Really: ${s.fact}`).join("\n")}`,
+    chat?.slips?.some((s) => s.fixed) && `They put this right with Bun, and do not think it any more:\n${chat.slips.filter((s) => s.fixed).map((s) => `- First: "${s.said}" (${s.wrong}) Now: ${s.fact}`).join("\n")}`,
     chat && !chat.final && chat.parts.some((p) => p.how === "thin" || p.how === "lost") && `Still not clear to Bun at the end:\n${chat.parts.filter((p) => p.how === "thin" || p.how === "lost").map((p) => `- ${p.idea}: ${p.why}`).join("\n")}`,
     report && `Ideas in the document they brought ("${report.title}"):\n${report.ideas.map((i) => `- ${i.name}: ${i.note} (page ${i.page})`).join("\n")}`,
   ].filter(Boolean).join("\n\n");
 }
 
 /** Only the student's own words out of all that: not Bun's lines, not what was unclear or wrong, and not their document. */
-export const ownTold = (told: string) => told.split("\n\n").filter((x) => !/^(They still had this wrong|Still not clear|Ideas in the document)/.test(x)).flatMap((x) => x.split("\n")).filter((x) => !/^Bun: /.test(x)).join("\n");
+export const ownTold = (told: string) => told.split("\n\n").filter((x) => !/^(They still had this wrong|They put this right|Still not clear|Ideas in the document)/.test(x)).flatMap((x) => x.split("\n")).filter((x) => !/^Bun: /.test(x)).join("\n");
 
 /** Things they can take to the examiner, newest first. One line for each topic, not one for Um and one for Bun. */
 export function topics(state: State): { title: string; from?: string; chat?: string; said: string }[] {
@@ -119,7 +120,7 @@ export function best(topic: string, turns: Turn[]): { level: Depth; proof?: Turn
 export function verdict(turns: Turn[], r: Result): { title: string; proud: boolean; wrong: Claim[] } {
   const claims = turns.flatMap((t) => t.claims ?? []).filter((c) => !r.mended?.includes(c.said)), wrong = claims.filter((c) => c.ok === "wrong");
   const of = r.marks.length, held = r.marks.filter((m) => m.level > 1).length;
-  const title = !held ? "Not yet. But now you know where." : held < of ? `${held} of ${of} parts held up.` : wrong.length ? (wrong.length === 1 ? "One thing isn’t right yet." : `${wrong.length} things aren’t right yet.`) : claims.some((c) => c.doubt) ? `${held} of ${of} parts held up.` : "I believe you.";
+  const title = !held ? "Not yet. But now you know where." : held < of ? `${held} of ${of} parts held up.` : wrong.length ? (wrong.length === 1 ? "One thing isn’t right yet." : `${wrong.length} things aren’t right yet.`) : turns.some((t) => t.claims?.some((c) => c.doubt) && !t.claims.some((c) => r.mended?.includes(c.said))) ? `${held} of ${of} parts held up.` : "I believe you.";
   return { title, proud: held > 0 && held >= of / 2 && !wrong.length, wrong };
 }
 
@@ -148,6 +149,9 @@ export const saidOut = (state: State) => state.sessions.reduce((n, s) => n + s.p
 export const vivaOf = (state: State, r: Report) => state.vivas.filter((v) => v.report === r.id);
 export const chatOf = (state: State, s: Session): Chat | undefined => state.chats.find((c) => c.from === s.id);
 export const isDone = (v: Viva) => !!v.result;
+
+/** What they thought first and put right with Bun, out of the text the examiner reads. */
+export const putRight = (told: string): { wrong: string; fact: string }[] => told.split("\n\n").filter((x) => x.startsWith("They put this right")).flatMap((x) => [...x.matchAll(/^- First: ".*" \((.*?)\) Now: (.*)$/gm)].map((m) => ({ wrong: m[1], fact: m[2] })));
 
 /** Nothing is called missing before this has been asked about it. */
 export const SAID_IT = "Did the student already say this, in any language or in other words";

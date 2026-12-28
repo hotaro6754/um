@@ -4,7 +4,7 @@ import { phrases, polite } from "./languages.ts";
 import { unused } from "./fresh.ts";
 import { judge, many, must, structured } from "./sarvam.ts";
 import { second } from "./second.ts";
-import { best, isAsk, opinion, LEVEL, moves, ownTold, proven, SAID_IT, single, type Proof } from "./topic.ts";
+import { best, isAsk, putRight, opinion, LEVEL, moves, ownTold, proven, SAID_IT, single, type Proof } from "./topic.ts";
 import type { Act, Claim, Depth, LangCode, Mark, Result, Topic, Turn } from "./types.ts";
 
 export type Page = { page: number; text: string };
@@ -34,26 +34,33 @@ const ONLY_SURE = "Is this only the student saying that they do not know, forgot
 
 /** Read first, ask later: what is this student talking about, and what did they actually say? */
 export async function open(c: { lang: LangCode; told: string }): Promise<{ title: string; field: string; map: Topic[]; heard: string[]; question: string; topic: string }> {
-  const r = await structured<{ title: string; field: string; heard: { quote: string; idea: string }[]; topics: { name: string; mentioned: boolean }[]; first_topic: string; question: string }>(
+  const was = putRight(c.told);
+  const r = await structured<{ title: string; field: string; heard: { quote: string; idea: string }[]; topics: { name: string; mentioned: boolean }[]; first_topic: string; question: string; spare: string }>(
     `${WHO({ field: "", told: c.told })}
 
 Before the viva you read everything the student has already said or brought, and prepare. Put real content in every field.
 
 1. title: the topic in 1 to 4 plain words. field: the subject it belongs to, like agriculture, history, physics, law, cooking, computer science.
-2. heard: the 2 to 4 main ideas the student gave. quote: 3 to 14 words copied exactly from the text. idea: the same thing as one short, full sentence about the subject itself, in their own words made complete. Add nothing they did not say, not even something true. Never "you said", "you think" or "they". ${polite(c.lang)}
+2. heard: the 2 to 4 main ideas the student gave. quote: 3 to 14 words copied exactly from the text. idea: the same thing as one short, full sentence about the subject itself, in their own words made complete. Add nothing they did not say, not even something true. Never "you said", "you think" or "they". ${polite(c.lang)}${was.length ? " What they put right with Bun is not their view any more: never write the first version down, and never ask as if they still think it." : ""}
 3. topics: 4 to 6 parts of this topic to examine, 1 to 4 plain English words each, most important first. Take most from what the student said or brought, and always include what is listed as still not clear. mentioned: true only if they already talked about it. You may add 1 or 2 important ones they left out.
 4. question: your first question, about something they said or brought. Start from their own idea and ask how or why. One short sentence with one question in it, at most 18 words, asked to them directly and about the subject itself, never "how do you say". Do not ask for a definition they already gave. first_topic: the exact name of the topic it is about.
-Language of question and idea: ${polite(c.lang)}`, { "What the student already said or brought": c.told.slice(0, 14_000) }, "ingest",
-    obj({ title: must(), field: must(), heard: many(obj({ quote: must(), idea: must(5) })), topics: many(obj({ name: must(), mentioned: { type: "boolean" } }), 3), first_topic: must(), question: must(10) }), 2500, undefined, (o) => o.topics.length > 1 && isAsk(asksOne(o.question)));
+5. spare: a different first question about another thing they said, same rules.
+Language of question, spare and idea: ${polite(c.lang)}`, { "What the student already said or brought": c.told.slice(0, 14_000) }, "ingest",
+    obj({ title: must(), field: must(), heard: many(obj({ quote: must(), idea: must(5) })), topics: many(obj({ name: must(), mentioned: { type: "boolean" } }), 3), first_topic: must(), question: must(10), spare: must(10) }), 2500, undefined, (o) => o.topics.length > 1 && isAsk(asksOne(o.question)));
   const map: Topic[] = [];
   for (const t of r.topics) if (t.name.trim() && !map.some((m) => m.name.toLowerCase() === t.name.trim().toLowerCase())) map.push({ name: t.name.trim().slice(0, 50), depth: t.mentioned ? 1 : 0 });
   const heard = r.heard.filter((h) => theirs(h.quote, c.told)).map((h) => h.idea.trim().slice(0, 200)).filter(Boolean).slice(0, 4);
   // "What I understood from you" must not hold a fact that is really his own.
-  const question = asksOne(r.question).slice(0, 300), named = map.find((m) => m.name.toLowerCase() === r.first_topic.trim().toLowerCase())?.name ?? map[0]?.name ?? r.title;
+  const asks = [r.question, r.spare].map((q) => asksOne(q ?? "").slice(0, 300)).filter(isAsk);
+  // Two wordings, because each alone missed some. On 15 lines in two languages their average was 0.44 or more for an old belief, and 0.28 or less for all others but a plain "Why does ice float?".
+  const lines = Object.entries(Object.fromEntries([...heard.map((h, i) => [`o${i}`, h]), ...asks.map((q, i) => [`q${i}`, q])]));
+  const old = was.length ? await judge("Lines from a talk with a student.", Object.fromEntries(lines.flatMap(([id, x]) => was.flatMap((w, k) => [[`${id}_${k}b`, `Does this question take for granted that they still believe "${w.wrong}"? The line: ${x}`], [`${id}_${k}c`, `Wrong idea: "${w.wrong}" Right idea: "${w.fact}" Does this line still rest on the wrong idea? The line: ${x}`]])))).catch((): Record<string, number> => ({})) : {} as Record<string, number>;
+  const stale = (id: string) => was.some((_, k) => ((old[`${id}_${k}b`] ?? 0) + (old[`${id}_${k}c`] ?? 0)) / 2 >= 0.42);
+  const question = asks.find((_, i) => !stale(`q${i}`)) ?? asks[0], named = map.find((m) => m.name.toLowerCase() === r.first_topic.trim().toLowerCase())?.name ?? map[0]?.name ?? r.title;
   const [sure, topic] = await Promise.all([heard.length ? judge(`A student said or brought this:\n${c.told.slice(0, 14_000)}`, Object.fromEntries(heard.map((h, i) => [`h${i}`, `Did the student themselves say all of this, in any language, with no fact added: ${h}`]))).catch((): Record<string, number> => ({})) : {} as Record<string, number>, filed(question, named, map.slice(0, 6))]);
   return {
     title: r.title.trim().slice(0, 60), field: r.field.trim().slice(0, 40), map: map.slice(0, 6), topic, question,
-    heard: heard.filter((_, i) => (sure[`h${i}`] ?? 1) >= 0.5),
+    heard: heard.filter((_, i) => (sure[`h${i}`] ?? 1) >= 0.5 && !stale(`o${i}`)),
   };
 }
 
@@ -263,7 +270,7 @@ ${seen.map((name) => { const b = levels.get(name)!; return `  ${name}: ${["no re
 - missing: up to 4 specific facts, causes or examples that they had wrong and never put right, or never said, not in the viva and not before it. Read everything they said first. Each is the right idea itself, one short sentence about the subject, never "you left out" or "you did not say", and each a different one. Fewer is fine.
 - plan: a better way to tell this, 3 to 5 steps in order, and no two steps say the same. Each step names the actual content to say from this topic, at most 14 words. Never general advice like "speak clearly".
 - talk: one sentence to the student on how easy it was to follow what they said: their order, their examples, words they did not explain. Nothing about you or your questions. Never accent, grammar, language or speed.
-- next: one harder question for next time, at most 22 words, in short everyday words and the subject words the student has used, ending with a question mark. It gives nothing away.
+- next: one harder question for next time that was not asked in the viva, at most 22 words, in short everyday words and the subject words the student has used, ending with a question mark. It gives nothing away.
 Remember the language: ${polite(c.lang)}`, { "What they told others before": c.told.slice(0, 14_000), "The viva": talk(done) }, "result",
     obj({ marks: many(obj({ name: must(), next: must(), quote: str }), 1, 8), good: list(obj({ quote: must(), why: must() })), missing: list(must(5)), plan: many(must(5), 2, 5), next: must(10), talk: must(5) }), 2600, 45_000, (o) => steps(o.plan).length > 1 && isAsk(asksOne(o.next)));
   const bad = [...wrong, ...mended, ...done.flatMap((t) => (t.claims ?? []).filter((x) => x.doubt))]; // put right or not, it is never quoted as proof
@@ -283,6 +290,8 @@ Remember the language: ${polite(c.lang)}`, { "What they told others before": c.t
   // "I don't know" is no proof. Then a claim of theirs that was right is, and without one the level goes too.
   marks.forEach((m, i) => { if ((p?.[`u${i}`] ?? 0) < 0.6) return; m.quote = levels.get(m.name)?.proof?.claims?.find((x) => x.ok === "right" && x.said !== m.quote && !onWrong(x.said, bad))?.said ?? ""; if (!m.quote) m.level = 0; });
   const before = ownTold(c.told).trim() && marks.some((m) => !m.level) ? await judge(`What a student told a friend about ${c.title}:\n${ownTold(c.told).slice(-14_000)}`, Object.fromEntries(marks.map((m, i) => [`e${i}`, `Does the student explain "${m.name}" here, at least in a simple way?`]))).catch(() => none) : none;
+  // A question they answered with a reason is no challenge for next time. One they could not answer is.
+  const good = isAsk(asksOne(r.next)) ? asksOne(r.next).slice(0, 260) : "", known = done.filter((t) => (t.depth ?? 0) > 1).map((t) => t.question), again = good && known.length ? (await asksAgain([good], known).catch(() => [false]))[0] : false;
   // Each thing is told once: next to its topic, or in the list.
   const once = (x: string, i: number) => !marks.slice(0, i).some((m) => alike(x, m.next) >= 0.8);
   // If nobody could check what they said, nothing is called missing.
@@ -292,7 +301,7 @@ Remember the language: ${polite(c.lang)}`, { "What they told others before": c.t
     claims: read, depth: end?.depth,
     result: {
       marks: marks.map((m, i): Mark => ({ ...m, next: m.level < 4 && fresh(`m${i}`) && once(m.next, i) ? m.next : "", ...(!m.level && (before[`e${i}`] ?? 0) >= 0.6 && { before: true }) })), good: praise.filter((_, i) => (p?.[`g${i}`] ?? 0) < 0.7 && (p?.[`q${i}`] ?? 0) < 0.6).map((g) => ({ quote: g.quote.trim().slice(0, 260), why: g.why.trim().slice(0, 180) })).slice(0, 3),
-      missing: teach.filter((x, i) => fresh(`t${i}`) && !marks.some((m, j) => m.level < 4 && fresh(`m${j}`) && alike(x, m.next) >= 0.8)).slice(0, 4), plan: tidy(steps(r.plan), 5), next: isAsk(asksOne(r.next)) ? asksOne(r.next).slice(0, 260) : "", talk: (p?.talk ?? 1) >= 0.4 ? r.talk.trim().slice(0, 260) : "",
+      missing: teach.filter((x, i) => fresh(`t${i}`) && !marks.some((m, j) => m.level < 4 && fresh(`m${j}`) && alike(x, m.next) >= 0.8)).slice(0, 4), plan: tidy(steps(r.plan), 5), next: good && !again ? good : done.find((t) => t.depth === 0 && t.act !== "challenge")?.question.slice(0, 260) ?? "", talk: (p?.talk ?? 1) >= 0.4 ? r.talk.trim().slice(0, 260) : "",
       ...(mended.length && { mended: mended.map((x) => x.said) }),
     },
   };

@@ -115,7 +115,8 @@ test("the examiner knows what they still had wrong with Bun, and not what they p
   const slips = [{ said: "strong virus", wrong: "x", fact: "It is weakened.", told: 2 }, { said: "lasts one day", wrong: "y", fact: "It lasts years.", told: 1, fixed: true }];
   const text = told(state({ chats: [{ ...c, slips }] }), { chat: "c" });
   assert.match(text, /still had this wrong[^]*strong virus[^]*It is weakened/);
-  assert.ok(!text.includes("lasts one day"));
+  assert.match(text, /put this right with Bun[^]*lasts one day[^]*It lasts years/);
+  assert.ok(!ownTold(text).includes("lasts one day") && !ownTold(text).includes("It lasts years"), "Bun's facts are not their words");
 });
 test("Bun gets everything Um heard, also when it was long", () => {
   const long = Array.from({ length: 8 }, (_, i) => ({ kind: "own" as const, text: `idea ${i} ${"నేల ".repeat(225)}`, at: i, verdicts: {} }));
@@ -244,6 +245,16 @@ test("a question is filed under the topic it is really about", async () => {
   try { const r = await next({ ...viva, map, turns: [{ act: "open", topic: "Price rise", question: "Why do prices go up?", basis: "said", answer: "Because people want more than there is." }] }); assert.match(r.turn.question, /RBI/); assert.equal(r.turn.topic, "Repo rate"); } finally { t.stop(); }
 });
 
+test("the examiner does not start from a mistake they put right with Bun", async () => {
+  const said = told(state({ chats: [{ ...c, slips: [{ said: "ice floats because it is cold", wrong: "Ice floats because it is cold.", fact: "Ice is less dense than water.", told: 1, fixed: true }] }] }), { chat: "c" });
+  const s = sarvam({ ingest: { title: "Ice", field: "physics", heard: [{ quote: "Urea ఎక్కువ", idea: "Ice floats because it is cold." }, { quote: "Urea ఎక్కువ", idea: "Frozen water takes more space." }], topics: [{ name: "Ice", mentioned: true }, { name: "Lakes", mentioned: true }], first_topic: "Ice", question: "Why does cold make ice float?", spare: "Why does frozen water take more space?" } }, (x) => (/still believe|still rest on/.test(x) ? (/cold/.test(x.split("The line: ").at(-1)!) ? 0.9 : 0.1) : /themselves say all of this/.test(x) ? 0.9 : 0.1));
+  try { const r = await open({ lang: "en", told: said }); assert.deepEqual([r.heard, r.question], [["Frozen water takes more space."], "Why does frozen water take more space?"]); } finally { s.stop(); }
+});
+test("the last question is not one they answered already", async () => {
+  assert.equal((await over({ next: cooker[0].question })).next, cooker[1].question, "answered with a reason, so he gives back the one they could not answer");
+  assert.equal((await over({ next: cooker[0].question }, [cooker[0]])).next, "", "nothing left to practise");
+  assert.equal((await over({ next: cooker[1].question })).next, cooker[1].question, "they did not know it, so it is worth practising");
+});
 test("asking twice about one thing is pushing", () => {
   const t = (topic: string, act: Turn["act"]) => ({ act, topic, question: "?", basis: "said", answer: "Because it does." }) as Turn;
   assert.ok(!pushedOn([t("Soil", "open")], "Soil"));
@@ -308,6 +319,7 @@ test("he only says he believes them when nothing is wrong", () => {
   assert.equal(of([bad, { ...bad, said: "y" }], [2]).title, "2 things aren’t right yet.");
   assert.equal(of([bad], [2], [hill]).title, "I believe you.", "they put it right");
   assert.equal(of([{ ...bad, ok: "unsure", doubt: true }], [2]).title, "1 of 1 parts held up.");
+  assert.equal(of([bad, { ...bad, said: "so it cooks faster", ok: "unsure", doubt: true }], [2], [hill]).title, "I believe you.", "a doubt goes with the mistake it hung on");
   assert.equal(of([bad], [2, 0]).title, "1 of 2 parts held up.");
   assert.equal(of([], [0]).title, "Not yet. But now you know where.");
 });
@@ -343,5 +355,5 @@ test("the plan says each thing once, the last line is a question, and the feedba
   const twice = "More pressure means the water boils later and food cooks quickly", r = await over({ plan: ["Steam stays inside", twice, twice.replace("quickly", "quikly"), `${twice}.`], talk: "I repeated what you said in clean words." });
   assert.deepEqual(r.plan, ["Steam stays inside", twice]);
   assert.equal(r.talk, "");
-  assert.equal((await over({ next: "Tell why water boils at a lower temperature there." })).next, "");
+  assert.equal((await over({ next: "Tell why water boils at a lower temperature there." }, [cooker[0]])).next, "");
 });

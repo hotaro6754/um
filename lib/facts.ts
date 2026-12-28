@@ -38,9 +38,9 @@ export async function check(c: { lang: LangCode; title?: string; turns: Said; sl
   const lines = said.split(/(?<=[.!?।])\s+/).filter((x) => !/[?？]\s*$/.test(x)).slice(0, 30), stated = lines.join(" ");
   const now = r.claims.filter((x, i, all) => theirs(x.said, stated) && !c.not.some((w) => x.said.includes(w)) && !all.slice(0, i).some((y) => theirs(x.said, y.said) || theirs(y.said, x.said))), gap = asked ? some(r.gap) : "";
   const doubts = (c.doubts ?? []).filter((d) => !now.some((x) => alike(x.meaning, d) >= 0.6) && !c.slips.some((s) => alike(s.wrong, d) >= 0.6)).slice(0, 3);
-  // If they took it back by themselves, there is nothing left to put right.
-  const gone = doubts.length ? await judge(`Everything a student said, in order:\n${c.turns.filter((t) => t.who === "you").map((t) => ownPart(t.text)).join("\n").slice(-12_000)}`, Object.fromEntries(doubts.map((d, i) => [`t${i}`, `Does the student take this back later, or say later that it is otherwise: ${d}`]))).catch(() => none) : none;
-  const claims = [...now, ...doubts.filter((_, i) => (gone[`t${i}`] ?? 0) < 0.5).map((d) => ({ said: d, meaning: d, truth: "", ok: "wrong" as const }))];
+  // If they took it back by themselves, there is nothing left to put right. Putting another mistake right is not taking this one back: real ones scored 0.88 or more, the others 0.76 or less.
+  const gone = doubts.length ? await judge(`Everything a student said, in order:\n${c.turns.filter((t) => t.who === "you").map((t) => ownPart(t.text)).join("\n").slice(-12_000)}`, Object.fromEntries(doubts.map((d, i) => [`t${i}`, `Does the student say later that exactly this is not so: ${d}`]))).catch(() => none) : none;
+  const claims = [...now, ...doubts.filter((_, i) => (gone[`t${i}`] ?? 0) < 0.82).map((d) => ({ said: d, meaning: d, truth: "", ok: "wrong" as const }))];
   const open = c.slips;
   const p = await judge(`Subject: ${r.field}.${asked ? `\nBun asked: ${asked}` : ""}\nThe student said: ${said}`, {
     ...Object.fromEntries(claims.map((x, i) => [`w${i}`, `The student claims this: ${x.meaning} Is the claim factually wrong? Simplified but basically true is not wrong.`])),
