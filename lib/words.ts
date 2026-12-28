@@ -28,6 +28,13 @@ export const hanging = (text: string) =>
 export const hasWord = (text: string, word: string) =>
   new RegExp(`(?<![\\p{L}\\p{N}])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "iu").test(text);
 
+const long = (x: string) => x.toLowerCase().match(/[a-z]{4,}/g) ?? [];
+/** Words from our own instructions that the student never said. "Away from the metal" once came back as "away from the speech", because the instructions talked about speech recognition. */
+export const leaked = (line: string, said: string, rules: string): string[] => {
+  const own = new Set(long(said)), ours = new Set(long(rules));
+  return long(line).filter((w) => ours.has(w) && !own.has(w));
+};
+
 /** The same text with these words taken out. */
 export const without = (text: string, words: string[]) =>
   words.reduce((t, w) => t.replace(new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "giu"), " "), text).replace(/\s+([,.!?])/g, "$1").replace(/\s+/g, " ").trim();

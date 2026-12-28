@@ -1,11 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { hanging, hasWord, joinNumbers, listenFor, opener, unread, without } from "../lib/words.ts";
+import { hanging, hasWord, joinNumbers, leaked, listenFor, opener, unread, without } from "../lib/words.ts";
 import type { Report } from "../lib/types.ts";
 
 test("spelled out part numbers are joined", () => {
   assert.equal(joinNumbers("Nenu ESP three two tho DHT one one kuda vaadaanu"), "Nenu ESP32 tho DHT11 kuda vaadaanu");
   assert.equal(joinNumbers("I had three two-wheelers and one IT job"), "I had three two-wheelers and one IT job");
+});
+test("a word from our own instructions is seen in a line of theirs", () => {
+  const said = "Paint keeps the water and air away from the metal.", rules = "Their words come from speech recognition, so quietly fix a word. Keep the water.";
+  assert.deepEqual(leaked("Paint keeps the water and air away from the speech.", said, rules), ["speech"]);
+  assert.deepEqual(leaked("Paint protects metal from the water and air.", said, rules), []);
+  assert.deepEqual(leaked("Speech is sound.", "My speech was long.", rules), []);
 });
 test("a sentence that needs more is not finished", () => {
   for (const s of ["It is free and", "I used it because.", "So,", "Kyunki"]) assert.ok(hanging(s), s);
