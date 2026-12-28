@@ -10,11 +10,11 @@ Built for the Sarvam Year-End Hackathon 2026. Track: **Learn a New Skill**. &nbs
 
 [The problem](#the-problem) · [How it solves it](#one-idea-three-listeners) · [How we use Sarvam](#how-we-use-sarvam) · [Run it](#run-it) · [The research](#the-research-behind-it) · [What we measured](#what-we-measured) · [What it can't do yet](#what-it-cant-do-yet)
 
-<a href="docs/um-demo.mp4"><img src="docs/play.webp" width="100%" alt="Moving preview of the demo. The word um stretches across the hills. On a phone, a student talks about vaccines in Telugu and English, Um gives the one missing word, Bun asks what is missing, and the examiner pushes on a wrong idea. Tap for the full 2 minute video with sound."></a>
+<a href="https://um-pink.vercel.app/um-demo.mp4"><img src="docs/play.webp" width="100%" alt="Moving preview of the demo. The word um stretches across the hills. On a phone, a student talks about vaccines in Telugu and English, Um gives the one missing word, Bun asks what is missing, and the examiner pushes on a wrong idea. Tap for the full 2 minute video with sound."></a>
 
 <p align="center"><sub>Tap for the 2 minute video with sound. It replays <a href="#one-real-run">a real run on vaccines</a> in the app as it is now, shortened: the waiting and some of the questions are cut. The student's voice is made by Bulbul.</sub></p>
 
-<p align="center"><sub>Short on time? <a href="docs/um-15s.mp4"><b>Watch 15 seconds</b></a>: one live run, nothing sped up. A Telugu word slips in, and Um gives the English one. It names the Sarvam model at work at each moment.</sub></p>
+<p align="center"><sub>Short on time? <a href="https://um-pink.vercel.app/um-15s.mp4"><b>Watch 15 seconds</b></a>: one live run, nothing sped up. A Telugu word slips in, and Um gives the English one. It names the Sarvam model at work at each moment.</sub></p>
 
 <br>
 
