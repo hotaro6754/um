@@ -136,9 +136,9 @@ A wrapper sends your words to a model and shows you its reply. Here the models n
 * **Code decides the next move.** [`moves`](lib/topic.ts) tells the examiner what he may do now: probe, challenge, try a real case, make it simpler, or move on. So he can't sit on one topic or go easy for the whole viva.
 * **One memory.** What you told Um goes to Bun, and both go to the examiner, in the words you used.
 * **Turn taking is ours.** A speech detector runs in your browser. If you stopped halfway through a thought, it keeps waiting.
-* **The examiner checks his own answers.** When a student asks him something, Prism reads his reply before it is spoken. On 13 test replies in four languages, every wrong one scored 0.95 or more and every right one 0.34 or less. A wrong reply is written again, and if that fails too he says he is not sure. It is still a model checking a model.
+* **The examiner checks his own answers.** When a student asks him something, Prism reads his reply before it is spoken. On 13 test replies in four languages, every wrong one scored 0.95 or more and every right one 0.34 or less. A wrong reply is written again, and if that fails too he says he is not sure. It is still a model checking a model. A price is different, because he can't know it: once he told a student a village would pay "about five thousand rupees". Now code stops any amount that is not in the student's own pages.
 * **"I don't know" is a real answer.** He leaves that question and asks an easier one, closer to something you did say. It is never counted as something you got right.
-* **Bun does not nod along.** He used to call a wrong point "clear" when it was explained well. Now 105B lists every claim in an answer, Prism gives a second opinion, and he has to write the real fact and pass one more check before he says anything. We tuned this on 16 short talks and then tried 12 new ones on other subjects. Of the 28, 14 had mistakes in them. He caught something wrong in all 14, and never corrected any of the right ones. We wrote those talks ourselves with clear mistakes, so real talks will be harder.
+* **Bun does not nod along.** He used to call a wrong point "clear" when it was explained well. Now 105B lists every claim in an answer, Prism gives a second opinion, and he has to write the real fact and pass one more check before he says anything. We tuned this on 16 short talks and then tried 12 new ones on other subjects. Of the 28, 14 had mistakes in them. He caught something wrong in all 14, and never corrected any of the right ones. We wrote those talks ourselves with clear mistakes, so real talks will be harder. If Bun is the one who got something wrong, you tap his line and it is never counted against you.
 * **Bun's memory is code, not a prompt.** Told to "stay away from what you already asked", 105B still asked about judicial review four times in one Hindi talk and never about the other ideas. Now the list of ideas is made once, the app keeps it, and each question is checked against it. In the next Hindi talks, all four questions were about different ideas.
 * **We measured the model and worked around it.** On one real story, 105B handed back an empty form in 8 of 8 tries. With a smallest length on each field it was 0 of 8.
 
@@ -209,7 +209,7 @@ npm run build && npm start     # http://localhost:3000
 The microphone needs `localhost` or `https`. The front page is at `/` and the app is at `/talk`. On a laptop the app is drawn inside a phone.
 
 ```bash
-npm test                       # 79 tests, no key needed
+npm test                       # 81 tests, no key needed
 npm run typecheck
 ```
 
@@ -245,7 +245,7 @@ Next.js 16, React 19, TypeScript and plain CSS. No UI kit. The front page moves 
 
 ## How it was built
 
-From scratch, during the hackathon. All times are Indian time, 25 December 2026.
+From scratch, during the hackathon. All times are Indian time. The first four rows are 25 December 2026.
 
 | When | What |
 | --- | --- |
@@ -253,6 +253,7 @@ From scratch, during the hackathon. All times are Indian time, 25 December 2026.
 | 9:21 to 10:51 AM | Faster replies, voices and sounds, tests, this README, going online |
 | After that | Softer voices, smoother moves, a logo. Then a family member tried it and it failed them: it cut long answers, repeated itself and only knew engineering. So Um, Bun and the examiner were rebuilt |
 | Evening | The scroll story on the front page, a full run on a new subject, the fixes it asked for, and a new demo video |
+| 26 to 28 December | Long scans, an examiner who checks his own answers, and a Bun who checks the facts instead of nodding along |
 
 The first commits are from 10:05 AM because that is when the repo was made, so the night's work arrived there in 13 commits together.
 
