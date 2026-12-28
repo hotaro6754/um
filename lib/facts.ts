@@ -1,6 +1,6 @@
 import "server-only";
 import { agree, alone } from "./agree.ts";
-import { alike, ownPart, plain, sentence, theirs } from "./ground.ts";
+import { alike, ownPart, pin, plain, sentence, theirs } from "./ground.ts";
 import { friendly, lang } from "./languages.ts";
 import { SAID } from "./logic.ts";
 import { judge, many, must, structured, unless } from "./sarvam.ts";
@@ -29,17 +29,15 @@ export async function check(c: { lang: LangCode; title?: string; turns: Said; sl
   const quiet: Checked = { slips: c.slips, note: "", ask: "", unsure: c.doubts ?? [] };
   if (said.trim().split(/\s+/).length < 2) return quiet;
   const lines = said.split(/(?<=[.!?।])\s+/).filter((x) => !/[?？]\s*$/.test(x)).slice(0, 30), stated = lines.join(" ");
-  // One changed word in the copy, like "the student's soil" for "the soil", and the claim used to vanish without a word.
-  const pin = (x: string) => theirs(x, stated) ? x : lines.map((l) => ({ l, n: alike(l, x) })).sort((a, b) => b.n - a.n).find((y) => y.n >= 0.7)?.l;
   const r = await structured<{ field: string; claims: { said: string; meaning: string; truth: string; ok: Claim["ok"] }[]; gap: string }>(
     `You check facts for a student who is explaining something out loud. ${c.title ? `The topic: ${c.title}. ` : ""}They speak an Indian language mixed with English, and the words come from speech recognition. Put real content in every field.
 - field: the school or college subject this belongs to.
 - claims: up to 7 separate things they state about the subject in their newest message, also small ones, and also when they give a wrong cause or mix two things up. A question or "I don't know" is not a claim. said: 3 to 16 words copied exactly from the message${c.lang !== "en" ? `, every letter as it is there: ${lang(c.lang).english} stays in ${lang(c.lang).script} letters, never in the letters of another language` : ""}. meaning: the claim as one plain English sentence that makes sense alone, with the condition or cause they gave for it, exactly as they mean it, also when it is wrong. truth: what is really true about exactly this, one plain English sentence. ok: "right", "wrong" or "unsure". ${NOT_WRONG} "wrong" only if a textbook would clearly say something else. Judge each claim alone: a true thing that follows after a wrong start is still right.
 - gap: ${asked ? `Bun asked them: ${asked} The one fact or reason that a full answer to this needs and that they have not said, one plain English sentence. If they do not know, the answer itself. If they answered it well, write "none".` : `write "none".`}`,
     { "The conversation before": talk(c.turns.slice(0, -1)) || "Nothing yet.", "Their newest message": said }, "facts",
-    obj({ field: must(), claims: { type: "array", maxItems: 7, items: obj({ said: must(), meaning: must(), truth: must(), ok: { type: "string", enum: ["right", "wrong", "unsure"] } }) }, gap: str }), 2000, undefined, (o) => !o.claims.length || o.claims.some((x) => theirs(x.said, said) || pin(x.said))).catch(unless(null));
+    obj({ field: must(), claims: { type: "array", maxItems: 7, items: obj({ said: must(), meaning: must(), truth: must(), ok: { type: "string", enum: ["right", "wrong", "unsure"] } }) }, gap: str }), 2000, undefined, (o) => !o.claims.length || o.claims.some((x) => theirs(x.said, said) || pin(x.said, stated))).catch(unless(null));
   if (!r) return { ...quiet, blind: true };
-  const now = r.claims.map((x) => ({ ...x, said: pin(x.said) ?? x.said })).filter((x, i, all) => theirs(x.said, stated) && !c.not.some((w) => x.said.includes(w)) && !all.slice(0, i).some((y) => theirs(x.said, y.said) || theirs(y.said, x.said))), gap = asked ? some(r.gap) : "";
+  const now = r.claims.map((x) => ({ ...x, said: pin(x.said, stated) ?? x.said })).filter((x, i, all) => theirs(x.said, stated) && !c.not.some((w) => x.said.includes(w)) && !all.slice(0, i).some((y) => theirs(x.said, y.said) || theirs(y.said, x.said))), gap = asked ? some(r.gap) : "";
   const doubts = (c.doubts ?? []).filter((d) => !c.slips.some((s) => alike(s.wrong, d.means) >= 0.6)).slice(0, 3);
   // If they took it back by themselves, there is nothing left to put right. Putting another mistake right is not taking this one back: real ones scored 0.88 or more, the others 0.76 or less.
   const gone = doubts.length ? await judge(`Everything a student said, in order:\n${c.turns.filter((t) => t.who === "you").map((t) => ownPart(t.text)).join("\n").slice(-12_000)}`, Object.fromEntries(doubts.map((d, i) => [`t${i}`, `Does the student say later that exactly this is not so: ${d.means}`]))).catch(() => none) : none;
@@ -66,9 +64,9 @@ export async function check(c: { lang: LangCode; title?: string; turns: Said; sl
   // The outside model has to agree before anyone is told they are wrong. Without its answer: both checks together, or Prism alone when it is very sure.
   const reads = (i: number) => i >= now.length || (p[`r${i}`] ?? 1) >= 0.35 || plain(claims[i].said, claims[i].meaning);
   const third = (x: (typeof claims)[number]) => other?.[claims.indexOf(x)];
-  const bad = (x: (typeof claims)[number], i: number) => opinion(x.ok, p[`w${i}`], third(x)?.student).ok === "wrong" || (!other && of("w", i) >= 0.85);
-  const found = claims.flatMap((x, i) => (reads(i) && of("y", i) < 0.7 && bad(x, i) ? [{ said: x.said.trim(), wrong: x.meaning.trim(), truth: third(x)?.truth || x.truth.trim(), sure: !!other, alone: of("o", i) >= 0.85 }] : [])).filter((x, i, all) => !all.slice(0, i).some((y) => alike(x.wrong, y.wrong) >= 0.6 && doubts.some((d) => d.said.trim() === x.said)));
   const votes = agree(claims, claims.map((_, i) => p[`w${i}`]), other, bare);
+  const bad = (x: (typeof claims)[number], i: number) => votes[i].wrong || opinion(x.ok, p[`w${i}`], third(x)?.student).ok === "wrong" || (!other && of("w", i) >= 0.85);
+  const found = claims.flatMap((x, i) => (reads(i) && of("y", i) < 0.7 && bad(x, i) ? [{ said: x.said.trim(), wrong: x.meaning.trim(), truth: third(x)?.truth || x.truth.trim(), sure: !!other, alone: of("o", i) >= 0.85 }] : [])).filter((x, i, all) => !all.slice(0, i).some((y) => alike(x.wrong, y.wrong) >= 0.6 && doubts.some((d) => d.said.trim() === x.said)));
   /** This answer is about the doubt: he had just asked about it. */
   const about = (d: Doubt) => asksAbout(d, asked), near = (means: string, d: Doubt) => alike(means, d.means) >= (about(d) ? 0.3 : 0.5);
   const unsettled = (slips = c.slips): Doubt[] => {

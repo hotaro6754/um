@@ -40,6 +40,13 @@ export function alike(a: string, b: string): number {
   return small.size ? [...small].filter((w) => big.has(w)).length / small.size : 0;
 }
 
+/**
+ * Their own words for a quote that was copied almost right. Sarvam 105B sometimes changes one word, like "the demanding soil" for "the soil",
+ * and then the claim used to vanish without a word, also a wrong one. undefined: they never said it.
+ */
+export const pin = (quote: string, said: string): string | undefined => theirs(quote, said) ? quote
+  : said.split(/(?<=[.!?।])\s+/).map((l) => ({ l, n: alike(l, quote) })).sort((a, b) => b.n - a.n).find((y) => y.n >= 0.7)?.l;
+
 /** Does the reading add nothing to what they said? "No light of its own because it makes its own light" adds a reason they never gave. */
 export const plain = (said: string, meaning: string): boolean => { const x = words(said), y = [...words(meaning)]; return y.length > 1 && y.every((w) => x.has(w)); };
 

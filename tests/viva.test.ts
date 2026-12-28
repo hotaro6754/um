@@ -257,8 +257,8 @@ test("the last question is not one they answered already", async () => {
 });
 test("he never tells a mistake of theirs as a fact, not in his question and not in the last one", async () => {
   const f = "damp air dries sweat faster", bad = "Damp air dries sweat faster, so who takes the heat from the skin?", fine = "What does the fan do to the sweat?";
-  const falls = (x: string) => (/take the wrong statement for granted|goes against the truth/.test(x) ? (x.includes(bad) ? 0.9 : 0.1) : /about what the student just said/.test(x) ? 0.9 : 0.1);
-  const one = async (first: string, spare: string) => { const s = sarvam({ answer: { gist: "Sweat.", claims: [{ said: f, meaning: "Damp air dries sweat faster.", ok: "wrong", why: "It is slower." }], depth: 1, gap: "none", asked: "none" }, second: { checks: [{ n: 1, truth: "It is slower.", student: "wrong" }] }, next: { reply: "", act: "challenge", topic: "Sweat", basis: "said", page: 0, question: first, spare } }, (x) => (/factually wrong/.test(x) ? 0.9 : falls(x)));
+  const falls = (x: string) => (/take the wrong statement for granted|goes against the truth/.test(x) ? (x.includes(bad) ? 0.9 : 0.1) : /about the same thing/.test(x) ? 0.9 : 0.1);
+  const one = async (first: string, spare: string) => { const s = sarvam({ answer: { gist: "Sweat.", claims: [{ said: f, meaning: "Damp air dries sweat faster.", ok: "wrong", why: "It is slower." }], depth: 1, gap: "none", asked: "none" }, second: { checks: [{ n: 1, truth: "It is slower.", student: "wrong" }] }, next: { reply: "", act: "challenge", topic: "Sweat", basis: "said", page: 0, question: first, spare }, retry: { hint: "", question: first, spare } }, (x, about) => (/factually wrong/.test(x) ? 0.9 : /take what the student said for true/.test(x) ? (about.includes(bad) ? 0.9 : 0.1) : falls(x)));
     try { return (await next({ ...viva, map: [{ name: "Sweat", depth: 1 }], turns: [{ act: "open", topic: "Sweat", question: "What dries sweat?", basis: "said", answer: `I think ${f} on every day.` }] })).turn.question; } finally { s.stop(); } };
   assert.equal(await one(bad, fine), fine);
   assert.equal(await one(bad, bad), "Think about it once more. What really happens?");
@@ -282,11 +282,11 @@ const cooker: Turn[] = [
 const boil = { lang: "en" as const, title: "Pressure cooker", field: "physics", told: "", map: [{ name: "Pressure", depth: 1 as const }], most: 6, pages: [] };
 /** One step after an answer about boiling water on a mountain, with what he writes for it and what the checks see. */
 const say = async (turns: Turn[], claims: object[], more: { hint?: string; fact?: string; student?: string }, sure: (x: string, about: string) => number) => {
-  const s = sarvam({ answer: { gist: "They said something.", claims, depth: 1, gap: "none", asked: "none" }, second: { checks: [{ n: 1, truth: "Water boils at a lower temperature on a mountain.", student: more.student ?? "wrong" }] }, next: { hint: more.hint ?? "The air pushes less on the water up there.", fact: more.fact ?? "Water boils at a lower temperature there, because the air pushes less.", reply: "", act: "challenge", topic: "Pressure", basis: "said", page: 0, question: "What is the air like up on a mountain?", spare: "What does thin air do to boiling water?" } }, sure);
+  const s = sarvam({ answer: { gist: "They said something.", claims, depth: 1, gap: "none", asked: "none" }, second: { checks: [{ n: 1, truth: "Water boils at a lower temperature on a mountain.", student: more.student ?? "wrong" }] }, retry: { hint: more.hint ?? "The air pushes less on the water up there.", question: "What is the air like up on a mountain?", spare: "What does thin air do to boiling water?" }, fact: { fact: more.fact ?? "Water boils at a lower temperature there, because the air pushes less." }, next: { reply: "", act: "challenge", topic: "Pressure", basis: "said", page: 0, question: "What is the air like up on a mountain?", spare: "What does thin air do to boiling water?" } }, sure);
   try { return await next({ ...boil, turns }); } finally { s.stop(); }
 };
 const up = { ...cooker[2], claims: undefined, depth: undefined }, wrongly = { said: hill, meaning: "Water boils at a higher temperature on a mountain.", ok: "wrong", why: "it is lower" };
-const calls = (x: string) => (/the claim factually wrong|about what the student just said|textbook show/.test(x) ? 0.9 : 0.1);
+const calls = (x: string) => (/the claim factually wrong|about what the student just said|about the same thing|textbook show/.test(x) ? 0.9 : 0.1);
 test("he says it is wrong in the same reply, with their words, a hint and one more try", async () => {
   const r = await say([cooker[0], up], [wrongly], {}, calls);
   assert.equal(r.turn.reply, `You said “${hill}”. That’s not right. The air pushes less on the water up there.`);
@@ -294,6 +294,10 @@ test("he says it is wrong in the same reply, with their words, a hint and one mo
   assert.equal(r.turn.question, "What is the air like up on a mountain?");
   const away = await say([cooker[0], up], [wrongly], { hint: "Water boils at a lower temperature up there." }, (x) => (/give the right answer away/.test(x) ? 0.9 : calls(x)));
   assert.equal(away.turn.reply, `You said “${hill}”. That’s not right.`, "a hint that is the answer is left out");
+});
+test("a wrong claim that was copied with one word changed is not lost", async () => {
+  const r = await say([cooker[0], up], [{ ...wrongly, said: "On a mountain the demanding water boils at a higher temperature" }], {}, calls);
+  assert.deepEqual(r.claims.map((c) => c.ok), ["wrong"]); assert.match(r.turn.reply!, /^You said “On a mountain water boils/);
 });
 test("when the checks do not agree he never says that it is wrong", async () => {
   const r = await say([cooker[0], up], [wrongly], { student: "right" }, calls);
@@ -331,12 +335,12 @@ test("he pushes on a mistake also late in a topic, and names it, and gives one m
   assert.equal(moves([...cooker.slice(0, 2), un, un, un], boil.map, 6).push, undefined);
 });
 const step = async (turns: Turn[], drafts: { question: string; spare: string; other?: string[] }, sure: (x: string, about: string) => number, claims: object[] = []) => {
-  const s = sarvam({ answer: { gist: "They said something.", claims, depth: 3, gap: "none", asked: "none" }, next: { reply: "", act: "challenge", topic: "Pressure", basis: "said", page: 0, question: drafts.question, spare: drafts.spare }, other: { questions: drafts.other ?? [] } }, sure);
+  const s = sarvam({ answer: { gist: "They said something.", claims, depth: 3, gap: "none", asked: "none" }, next: { reply: "", act: "challenge", topic: "Pressure", basis: "said", page: 0, question: drafts.question, spare: drafts.spare }, retry: { hint: "", question: drafts.question, spare: drafts.spare }, other: { questions: drafts.other ?? [] } }, sure);
   try { return { ...(await next({ ...boil, turns })), calls: s.calls }; } finally { s.stop(); }
 };
 const claim = { said: hill, meaning: "Water boils at a higher temperature on a mountain.", ok: "wrong", why: "it is lower" };
 test("the question after a mistake is about it and does not give the right fact away, or he asks about their own words", async () => {
-  const sees = (x: string, about: string) => /factually wrong|says why|reason/.test(x) ? 0.9 : /about what the student just said/.test(x) ? (/mountain/.test(about.split("asked:").at(-1)!) ? 0.9 : 0.1) : /tell the student the right fact/.test(x) ? (/lower/.test(about.split("asked:").at(-1)!) ? 0.9 : 0.1) : 0.1;
+  const sees = (x: string, about: string) => /factually wrong|says why|reason/.test(x) ? 0.9 : /about the same thing/.test(x) ? (/mountain/.test(about.split("asks:").at(-1)!) ? 0.9 : 0.1) : /question already give the right answer/.test(x) ? (/lower/.test(about.split("asks:").at(-1)!) ? 0.9 : 0.1) : 0.1;
   const ask = async (question: string, spare: string) => (await step([cooker[0], cooker[1], { ...cooker[2], claims: undefined }], { question, spare }, sees, [claim])).turn.question;
   assert.equal(await ask("What does the valve on the lid do?", "What is the air like up on a mountain?"), "What is the air like up on a mountain?");
   const own = await ask("What does the valve on the lid do?", "Pressure is lower on a mountain, so why is the boiling point lower?");

@@ -18,7 +18,8 @@ export function sarvam(write: Record<string, unknown>, sure: (question: string, 
       if (!seen.includes(t)) seen.push(t);
       return { index, embedding: Array.from({ length: 64 }, (_, i) => (i === seen.indexOf(t) ? 1 : 0)) };
     }) });
-    const name = b.response_format?.json_schema.name ?? "free", prompt = b.messages[0].content;
+    const free = /in exactly this JSON schema: \{[^]*?"properties":\{"(hint|fact)"/.exec(b.messages[0].content)?.[1];
+    const name = b.response_format?.json_schema.name ?? (free === "hint" ? "retry" : free === "fact" ? "fact" : "free"), prompt = b.messages[0].content;
     calls.push({ name, prompt });
     if (!(name in write)) return new Response("not written", { status: 400 });
     const out = write[name];

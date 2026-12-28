@@ -110,13 +110,13 @@ const hollow = (x: unknown): boolean => {
  * Slow, careful model with a fixed JSON shape. The rules come first and what the student said comes last:
  * the other way round it often copies the form instead of filling it in.
  */
-export async function structured<T>(rules: string, data: Record<string, string>, name: string, schema: object, maxTokens = 2000, timeout?: number, whole: (out: T) => boolean = () => true): Promise<T> {
+export async function structured<T>(rules: string, data: Record<string, string>, name: string, schema: object, maxTokens = 2000, timeout?: number, whole: (out: T) => boolean = () => true, /** Written freely from the start: a short form in strict JSON often comes back as "hint here". */ loose = false): Promise<T> {
   const about = Object.entries(data).filter(([, v]) => v.trim()).map(([k, v]) => `${k}:\n<<<\n${v.trim()}\n>>>`).join("\n\n");
   // Now and then the answer is cut off or malformed. The strict form can also get stuck in the middle of a word it has no way
   // to finish, like Malayalam ആകുമ്പോൾ: 0 of 3 with it, 3 of 3 without. So Malayalam, and every second try, is written freely and the shape is checked here.
   let half: T | null = null; // the right shape, but not all that was asked for: better than nothing when no try is whole
   for (let n = 0; ; n++) {
-    const strict = n === 0 && !/[\u0D00-\u0D7F]/.test(about);
+    const strict = n === 0 && !loose && !/[\u0D00-\u0D7F]/.test(about);
     const r = await twice(() => post("/v2/chat/completions", {
       model: n < 2 ? "sarvam-105b" : "sarvam-105b-conversations",
       max_tokens: maxTokens,
