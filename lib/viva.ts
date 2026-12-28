@@ -1,5 +1,5 @@
 import "server-only";
-import { marked, onWrong, pageOf, theirs } from "./ground.ts";
+import { madeUp, marked, onWrong, pageOf, theirs } from "./ground.ts";
 import { phrases, polite } from "./languages.ts";
 import { unused } from "./fresh.ts";
 import { judge, many, must, structured } from "./sarvam.ts";
@@ -63,14 +63,16 @@ const asksOne = (q: string) => marked(single(q)).replace(/,\s*you\s*\?$/i, "?");
  */
 async function truthful(c: Case, asked: string, reply: string): Promise<string> {
   const wrong = async (x: string) => (await judge(`Subject: ${c.field}.\nA student asked an examiner: ${asked}\nThe examiner answered: ${x}`, { w: `Is something in this answer factually wrong, in the fact or in the reason it gives: ${x}` }).catch(() => ({ w: 0 }))).w >= 0.7;
-  if (!reply || !(await wrong(reply))) return reply;
+  // A price sounds sure and he can't know it, so an amount that is not in what they brought never goes out.
+  const own = `${c.told} ${sheets(c.pages)} ${c.turns.map((t) => t.answer ?? "").join(" ")}`, made = madeUp(asked, reply, own);
+  if (!reply || (!made && !(await wrong(reply)))) return reply;
   const r = await structured<{ fact: string; reply: string }>(
     `You are a careful teacher of ${c.field || "this subject"}. A student asked: ${asked}
-A colleague answered this, and something in it is wrong: ${reply}
+A colleague answered this, and ${made ? "the amount in it is made up" : "something in it is wrong"}: ${reply}
 - fact: the correct fact and the real reason, one plain English sentence.
-- reply: the correct answer for the student, one or two short sentences, with no word about the colleague. Language: ${polite(c.lang)}`, {}, "again", obj({ fact: must(8), reply: must(8) }), 600).catch(() => null);
+- reply: the correct answer for the student, one or two short sentences, with no word about the colleague.${made ? " Give no price and no amount. Say what it depends on, and how they could find it out." : ""} Language: ${polite(c.lang)}`, {}, "again", obj({ fact: must(8), reply: must(8) }), 600).catch(() => null);
   const again = r?.reply.trim().slice(0, 360);
-  return again && !(await wrong(again)) ? again : phrases(c.lang).unsure;
+  return again && !madeUp(asked, again, own) && !(await wrong(again)) ? again : phrases(c.lang).unsure;
 }
 
 /** One step of the viva: understand the last answer, answer them if they asked something, then ask the next thing. */
@@ -87,7 +89,7 @@ Topic of the viva: ${c.title}. Topics: ${map.map((t) => `${t.name} (${LEVEL[t.de
 ${claims.length ? `Your private notes on the last answer: ${claims.map((x) => `"${x.said}" is ${x.ok}${x.ok === "wrong" ? ` (${x.why})` : ""}`).join("; ")}.` : ""}${gap ? ` Still missing from it: ${gap}. You may ask about that, without saying it.` : ""}
 
 Take the next step of the viva. Put real content in every field.
-- reply: ${asked ? `the student asked you something in the last answer (${asked}). Really answer it, with the fact and the reason, in one or two short sentences, the way a good teacher would, and nothing about the viva or what comes next. If they asked how much, how long or how many, give a usual number with "about" in front of it. If it depends, say on what and give one example. Never send the question back to them, not here and not as your next question, and never comment on whether they were right.` : `write "" because the student asked you nothing.`}
+- reply: ${asked ? `the student asked you something in the last answer (${asked}). Really answer it, with the fact and the reason, in one or two short sentences, the way a good teacher would, and nothing about the viva or what comes next. If they asked how much, how long or how many, give the usual textbook number with "about" in front of it. A price, or a number about their own project, is only yours to say if it is written in their pages. If it is not, say that it is not in their document, and what it depends on. Never send the question back to them, not here and not as your next question, and never comment on whether they were right.` : `write "" because the student asked you nothing.`}
 - act: one of ${plan.may.map((a) => `"${a}" (${KIND[a]})`).join(", ")}. ${plan.note}
 - topic: the exact name of a topic from the list, or a new one of 1 to 4 plain English words if they brought up something important that is not there.
 - question: ${plan.may.includes("transfer") ? "one short sentence with one question in it, at most 20 words. Only for \"transfer\", two short sentences: first the small situation, then the question, together at most 32 words. Always" : "one short sentence with one question in it, at most 20 words,"} asked to them directly and about the subject itself: say "you" only when you mention something they said, and never "how do you think" or "how do you say". A 15 year old must understand every word you add. Unless you move to a new topic, start from something they said in the last answer, using their own words for it. It must need thinking, not a definition. Never repeat or reword an earlier question. Do not give away the answer, do not slip the right fact into the question, and do not say that they were wrong.${asked ? " Your reply is your knowledge, not theirs: do not ask about it and do not say they said it. Go on from what they said themselves." : ""} End with a question mark.
@@ -101,7 +103,7 @@ Language of reply, question and spare: ${polite(c.lang)}`,
   const fairOnes = async (qs: string[]) => {
     const p = await judge(said, Object.fromEntries(qs.flatMap((q, i) => [
       [`g${i}`, `Is the answer to this next question already given, by the question itself or by the examiner's reply: ${q}`],
-      [`s${i}`, `Does this next question claim the student said something that they did not say: ${q}`],
+      [`s${i}`, `Does this next question claim the student said something that they did not say themselves${/^Ideas in the document/m.test(c.told) ? ", for example something that is only written in their document" : ""}: ${q}`],
       [`k${i}`, `Did the student already say that they do not know the answer to this same question, or already answer it: ${q}`],
     ]))).catch((): Record<string, number> => ({}));
     return qs.filter((_, i) => ["g", "s", "k"].every((k) => (p[`${k}${i}`] ?? 0) < 0.6));
