@@ -55,6 +55,9 @@ test("only two checks together call something wrong, and one alone is a doubt he
   assert.deepEqual(opinion("right", 0.3), { ok: "right" });
   assert.deepEqual(opinion("right", 0.96), { ok: "unsure", doubt: true });
   assert.deepEqual(opinion("wrong"), { ok: "unsure" }, "when the second check is down, nobody is called wrong");
+  assert.deepEqual(opinion("wrong", 0.9, "right"), { ok: "unsure", doubt: true }, "the outside model does not agree");
+  assert.deepEqual(opinion("right", 0.7, "wrong"), { ok: "wrong" });
+  assert.deepEqual(opinion("right", 0.2, "wrong"), { ok: "right" }, "one model alone is not enough");
   const m = moves([turn("Soil", { claims: [{ said: "salt is secret", ok: "unsure", why: "", doubt: true }] })], map, 6);
   assert.deepEqual(m.may, ["challenge"]);
   assert.match(m.note, /"salt is secret".*do not say it is wrong/);

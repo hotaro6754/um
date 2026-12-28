@@ -84,7 +84,7 @@ Telugu, Hindi, Tamil, Kannada, Malayalam, Marathi, Odia, Bengali, Gujarati and P
 
 ## How we use Sarvam
 
-Six Sarvam models and services, one job each. Take one away and a part of the app stops working.
+Six Sarvam models and services, one job each. Take one away and a part of the app stops working. A seventh model, from outside Sarvam, has a single job: to disagree.
 
 | Sarvam product | Its job in Um | Where |
 | --- | --- | --- |
@@ -93,6 +93,7 @@ Six Sarvam models and services, one job each. Take one away and a part of the ap
 | **Prism**<br>yes or no, with a probability | The judge. Was this idea said in English? Is that claim really wrong? Is this advice true? Did that answer really give a reason? It checks what 105B wrote before you see it | [`check`](app/api/check/route.ts) · [`judge`](lib/sarvam.ts) |
 | **Embeddings** | Two jobs. They find the page of your document that fits your answer, even when you answer in Telugu and the page is in English. And they stop a character from asking the same question twice in other words | [`shelf`](lib/shelf.ts) · [`fresh`](lib/fresh.ts) |
 | **Document AI** | Reads photos of your notes and scanned pages | [`document`](app/api/document/route.ts) |
+| **GLM 5.3 Flash**<br>on Sarvam's Token Factory | The outsider. Asked only when Bun is about to tell a student they are wrong. If it does not agree, he says nothing. If it is late or down, the app works without it | [`second`](lib/second.ts) |
 | **Bulbul v4 Flash**<br>text to speech | A voice for each character, in every language. The mouth on the screen opens with the real sound | [`voices`](lib/voices.ts) |
 
 ### One real run
@@ -138,7 +139,7 @@ A wrapper sends your words to a model and shows you its reply. Here the models n
 * **Turn taking is ours.** A speech detector runs in your browser. If you stopped halfway through a thought, it keeps waiting.
 * **The examiner checks his own answers.** When a student asks him something, Prism reads his reply before it is spoken. On 13 test replies in four languages, every wrong one scored 0.95 or more and every right one 0.34 or less. A wrong reply is written again, and if that fails too he says he is not sure. It is still a model checking a model. A price is different, because he can't know it: once he told a student a village would pay "about five thousand rupees". Now code stops any amount that is not in the student's own pages.
 * **"I don't know" is a real answer.** He leaves that question and asks an easier one, closer to something you did say. It is never counted as something you got right.
-* **Bun does not nod along.** He used to call a wrong point "clear" when it was explained well. Now 105B lists every claim in an answer, Prism gives a second opinion, and he has to write the real fact and pass one more check before he says anything. We tuned this on 16 short talks and then tried 12 new ones on other subjects. Of the 28, 14 had mistakes in them. The first time he caught something wrong in all 14, and never corrected any of the right ones. When we ran them again he still left every right one alone, but one Malayalam mistake about veins got past him twice in three tries. We wrote those talks ourselves with clear mistakes, so real talks will be harder. If Bun is the one who got something wrong, you tap his line and it is never counted against you.
+* **Bun does not nod along, and he does not correct on a hunch.** 105B lists every claim in an answer and Prism checks each one. When something looks wrong, a model that other people trained is asked too, because 105B and Prism can share a mistake. He speaks up only if it agrees, and only after the real fact is written down and has passed one more check. We wrote 112 short talks in 11 languages and marked them right or wrong before running them: 57 with a mistake, 55 with none. Many are hard on purpose, with one small mistake inside a good answer, or something true that sounds false. Each was played three times to the version before this one and to this one. Mistakes he let pass: **14 of 171 before, 6 of 171 now**. Right talks he corrected: 1 of 165, both times. We used 14 of the talks for tuning, and fixed some wording after seeing earlier runs of the others. He still often accepts that thunder three seconds after the lightning means three kilometres. If Bun is the one who got something wrong, you tap his line and it is never counted against you.
 * **Bun's memory is code, not a prompt.** Told to "stay away from what you already asked", 105B still asked about judicial review four times in one Hindi talk and never about the other ideas. Now the list of ideas is made once, the app keeps it, and each question is checked against it. In the next Hindi talks, all four questions were about different ideas.
 * **We measured the model and worked around it.** On one real story, 105B handed back an empty form in 8 of 8 tries. With a smallest length on each field it was 0 of 8.
 
@@ -183,6 +184,8 @@ Small checks on our own test sets, using computer-made voices.
 | Wrong things it caught, same 14 | **5 of 6** |
 | Words of 7 languages written in English letters, caught in the English round, 9 sentences | **9 of 9**, after a fix for the one it first missed |
 | Broken but clean English wrongly called mixed, 9 sentences | **0 of 9** |
+| Mistakes Bun let pass, 57 talks with a mistake, three times each | **6 of 171** |
+| Right talks Bun corrected by mistake, 55 talks, three times each | **1 of 165** |
 | A 12 page scan of 17 MB read, page by page | **21 s** |
 
 <br>
@@ -210,7 +213,7 @@ npm run build && npm start     # http://localhost:3000
 The microphone needs `localhost` or `https`. The front page is at `/` and the app is at `/talk`. On a laptop the app is drawn inside a phone.
 
 ```bash
-npm test                       # 107 tests, no key needed
+npm test                       # 113 tests, no key needed
 npm run typecheck
 ```
 

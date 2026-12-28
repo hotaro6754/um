@@ -30,7 +30,28 @@ test("a right answer is not put right with the same thing in other words", async
 });
 const put = { fixes: [{ n: 1, really: "Winter comes from the tilt.", verdict: "wrong", line: "It is not the distance. It is the tilt.", fact: "Winter comes from the tilt of the Earth.", name: "The tilt", ask: "Why does the tilt make it cold?" }] };
 const both = (x: string) => (/Is the correction right|Is the claim/.test(x) ? 0.9 : 0.1);
+const says = (student: string) => ({ checks: [{ n: 1, truth: "Winter comes from the tilt of the axis.", student }] });
 
+test("nobody is told they are wrong when the outside model says they are right", async () => {
+  for (const [student, kind] of [["wrong", "fix"], ["right", undefined], ["unsure", undefined]] as const) {
+    const s = sarvam({ facts, right: put, second: says(student) }, both);
+    try { assert.equal((await check(far)).kind, kind, student); } finally { s.stop(); }
+  }
+});
+test("the outside model is only asked when something looks wrong, and it can't call anyone wrong alone", async () => {
+  const s = sarvam({ facts: { ...facts, claims: [{ ...claim, ok: "right" }] }, right: put, second: says("wrong") }, () => 0.1);
+  try { assert.equal((await check(far)).kind, undefined); assert.ok(!s.calls.some((c) => c.name === "second")); } finally { s.stop(); }
+});
+test("without the outside model he works as before", async () => {
+  for (const second of [BUSY, undefined, {}, { checks: "?" }]) {
+    const s = sarvam({ facts, right: put, ...(second && { second }) }, both);
+    try { assert.equal((await check(far)).kind, "fix"); } finally { s.stop(); }
+  }
+});
+test("he corrects with the truth the outside model wrote", async () => {
+  const s = sarvam({ facts, right: put, second: says("wrong") }, both);
+  try { await check(far); assert.match(s.calls.find((c) => c.name === "right")!.prompt, /A first check says: Winter comes from the tilt of the axis\./); } finally { s.stop(); }
+});
 test("a correction with the wrong number on it still arrives when there is only one", async () => {
   const s = sarvam({ facts, right: { fixes: [{ ...put.fixes[0], n: 2 }] } }, both);
   try { assert.equal((await check(far)).kind, "fix"); } finally { s.stop(); }

@@ -74,8 +74,10 @@ export function moves(turns: Turn[], map: Topic[], most: number, lost = false): 
  * Is a claim wrong? Only when both checks say so. If the second one says it alone, that is a doubt:
  * he pushes on it, but nobody is told they are wrong. The second check reads the question too.
  * Without it, "the interest is becoming less" looked wrong. With it, 14 test claims split at 0.29 and 0.40.
+ * third is the outside model. When it answered, it has to agree too: 105B sometimes turns what they said around, and Prism only sees that version.
  */
-export function opinion(first: Claim["ok"], wrong = 0): Pick<Claim, "ok" | "doubt"> {
+export function opinion(first: Claim["ok"], wrong = 0, third?: Claim["ok"]): Pick<Claim, "ok" | "doubt"> {
+  if (third) return third === "wrong" && (first === "wrong" || wrong >= 0.6) ? { ok: "wrong" } : wrong >= 0.75 ? { ok: "unsure", doubt: true } : { ok: first === "wrong" ? "unsure" : first };
   if (first === "wrong") return { ok: wrong >= 0.6 ? "wrong" : "unsure" };
   return wrong >= 0.75 ? { ok: "unsure", doubt: true } : { ok: first };
 }

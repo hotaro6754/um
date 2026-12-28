@@ -127,6 +127,18 @@ export async function structured<T>(rules: string, data: Record<string, string>,
   }
 }
 
+/** One quick try at a model that is not Sarvam's own, on Sarvam's Token Factory. Late or broken is null: it only ever adds a second opinion. */
+export async function outside<T>(prompt: string, name: string, schema: object, timeout = 2500): Promise<T | null> {
+  try {
+    await spend();
+    const r = await fetch(`${BASE}/v2/chat/completions`, {
+      method: "POST", signal: AbortSignal.timeout(timeout), headers: { "content-type": "application/json", "api-subscription-key": KEY() },
+      body: JSON.stringify({ model: "glm5.3-flash", reasoning_effort: "low", max_tokens: 1200, response_format: { type: "json_schema", json_schema: { name, strict: true, schema } }, messages: [{ role: "user", content: prompt }] }),
+    });
+    return r.ok ? mend<T>(String((await r.json()).choices?.[0]?.message?.content ?? ""), schema) : null;
+  } catch { return null; }
+}
+
 /** The meaning of each text as numbers. Two texts about the same thing are close, even in two languages. */
 export async function embed(texts: string[], as: "page" | "answer" | "question"): Promise<number[][]> {
   const tag = { page: "title: none | text: ", answer: "task: search result | query: ", question: "task: sentence similarity | query: " }[as];

@@ -3,6 +3,7 @@ import { alike, ownPart, theirs } from "./ground.ts";
 import { friendly, lang } from "./languages.ts";
 import { SAID } from "./logic.ts";
 import { judge, many, must, structured, unless } from "./sarvam.ts";
+import { second } from "./second.ts";
 import { states } from "./states.ts";
 import { isAsk, opinion, single } from "./topic.ts";
 import type { Claim, LangCode, Part, Slip } from "./types.ts";
@@ -20,7 +21,7 @@ const NOT_WRONG = "Simplified but basically true is right. An opinion, a story o
 
 /**
  * Is what they just said true? A friend who nods at everything is no help.
- * The model reads the claims, Prism gives a second opinion, and the model has to write the real fact before anyone is told they are wrong.
+ * The model reads the claims, Prism and a model from outside Sarvam each give their own opinion, and the real fact has to be written before anyone is told they are wrong.
  */
 export async function check(c: { lang: LangCode; title?: string; turns: Said; slips: Slip[]; not: string[]; /** A last telling, all of it once more. */ again?: boolean }): Promise<Checked> {
   const said = ownPart(c.turns.at(-1)!.text), asked = c.turns.at(-2)?.who === "bun" ? c.turns.at(-2)!.text : "", none: Record<string, number> = {};
@@ -51,8 +52,11 @@ export async function check(c: { lang: LangCode; title?: string; turns: Said; sl
   const of = (k: string, i: number) => p[`${k}${i}`] ?? 0;
   const agrees = claims.some((_, i) => of("y", i) >= 0.85);
   const before = c.slips.map((s, i) => (of("k", i) >= 0.7 && of("f", i) < 0.5 ? { ...s, fixed: false } : of("f", i) >= (agrees ? 0.4 : 0.6) && of("k", i) < 0.6 ? { ...s, fixed: true } : s));
-  // Either check may raise it: both together, or the second one alone when it is very sure. The next step still has to agree.
-  const fresh = claims.filter((x, i) => of("y", i) < 0.7 && (opinion(x.ok, p[`w${i}`]).ok === "wrong" || of("w", i) >= 0.85)).map((x) => ({ said: x.said.trim(), wrong: x.meaning.trim(), truth: x.truth.trim() }));
+  // Something looks wrong to one of them, so the outside model is asked about exactly that. It has to agree before anyone is told they are wrong. Without its answer: both checks together, or Prism alone when it is very sure.
+  const odd = claims.filter((x, i) => of("y", i) < 0.7 && (x.ok === "wrong" || of("w", i) >= 0.6)), other = await second(r.field, asked, said, odd);
+  const third = (x: (typeof claims)[number]) => other?.[odd.indexOf(x)];
+  const bad = (x: (typeof claims)[number], i: number) => opinion(x.ok, p[`w${i}`], third(x)?.student).ok === "wrong" || (!other && of("w", i) >= 0.85);
+  const fresh = claims.flatMap((x, i) => (of("y", i) < 0.7 && bad(x, i) ? [{ said: x.said.trim(), wrong: x.meaning.trim(), truth: third(x)?.truth || x.truth.trim(), sure: !!other }] : []));
   // Saying the same wrong thing again is holding on to it, not a second mistake.
   const held = before.filter((s, i) => !s.fixed && s.told > 0 && (of("k", i) >= 0.6 || fresh.some((x) => alike(x.wrong, s.wrong) >= 0.6)));
   // One mistake drags others along. Once it is put right, the ones he never mentioned are gone too, unless they say them again.
@@ -61,7 +65,7 @@ export async function check(c: { lang: LangCode; title?: string; turns: Said; sl
   const waiting = live.filter((s) => !s.fixed && !s.told);
   const again = held.find((s) => s.told < TELL);
   // While they argue about one thing, the rest of what they say is mostly the same mistake in other words.
-  const todo: Slip[] = (again ? [again] : news.length ? news.map((x) => ({ said: x.said, wrong: x.wrong, fact: x.truth, told: 0 })) : waiting.slice(0, 1)).slice(0, 3);
+  const todo: (Slip & { sure?: boolean })[] = (again ? [again] : news.length ? news.map((x) => ({ said: x.said, wrong: x.wrong, fact: x.truth, told: 0, sure: x.sure })) : waiting.slice(0, 1)).slice(0, 3);
   if (todo.length) {
     const put = await putRight(c.lang, r.field, c.turns, todo, again), first = put.find(Boolean);
     const known = live.map((s) => { const i = todo.indexOf(s); return i >= 0 && put[i] && put[i] === first ? { ...s, told: s.told + 1 } : s; });
@@ -79,7 +83,7 @@ export async function check(c: { lang: LangCode; title?: string; turns: Said; sl
 const wrongs = (field: string, lines: string[]) => judge(`Subject: ${field}.`, Object.fromEntries(lines.map((l, i) => [`x${i}`, `Is something in this factually wrong, in the fact or in the reason it gives: ${l}`]))).catch((): Record<string, number> => ({}));
 
 /** Bun says what is really true and why, and then asks something that makes them use it. Null when he turns out not to be sure. */
-async function putRight(lang: LangCode, field: string, turns: Said, slips: Slip[], again?: Slip): Promise<({ fact: string; name: string; line: string; ask: string } | null)[]> {
+async function putRight(lang: LangCode, field: string, turns: Said, slips: (Slip & { sure?: boolean })[], again?: Slip): Promise<({ fact: string; name: string; line: string; ask: string } | null)[]> {
   const r = await structured<{ fixes: { n: number; really: string; verdict: "right" | "wrong" | "unsure"; fact: string; name: string; line: string; ask: string }[] }>(
     `You are Bun, a warm and honest friend who has checked the facts in ${field || "this subject"}. Your friend explained something, and some of it does not look right. You do not nod along. You say it kindly and plainly, with the reason, and you do not give in when they are wrong.
 Look at each of these, in this order:
@@ -103,7 +107,7 @@ Language of fact, name, line and ask: ${friendly(lang)}`, { "The whole conversat
     [`q${i}`, `The truth: ${x.fact} Does this question treat the opposite as true, or make no sense next to the truth: ${x.ask}`],
   ] : [])))).catch(unless<Record<string, number>>({}));
   const same = await echo;
-  return all.map((x, i) => (x?.verdict === "wrong" && !same[i] && (p[`x${i}`] ?? 1) < 0.6 && (p[`c${i}`] ?? 0) >= 0.5 ? { fact: x.fact.trim().slice(0, 260), name: x.name.trim().slice(0, 70), line: x.line.trim().replace(/[?？]+$/, ".").slice(0, 360), ask: isAsk(single(x.ask)) && (p[`q${i}`] ?? 0) < 0.6 ? single(x.ask).slice(0, 260) : "" } : null));
+  return all.map((x, i) => (x?.verdict === "wrong" && !same[i] && (p[`x${i}`] ?? 1) < 0.6 && (slips[i].sure || (p[`c${i}`] ?? 0) >= 0.5) ? { fact: x.fact.trim().slice(0, 260), name: x.name.trim().slice(0, 70), line: x.line.trim().replace(/[?？]+$/, ".").slice(0, 360), ask: isAsk(single(x.ask)) && (p[`q${i}`] ?? 0) < 0.6 ? single(x.ask).slice(0, 260) : "" } : null));
 }
 
 /** The one point their answer was missing, said the way a friend would. "" when it does not pass the check. */
