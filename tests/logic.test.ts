@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { gained, joined, known, once, saidNow, splitEnglish, stuck, theirWords, verdictOf } from "../lib/logic.ts";
+import { gained, joined, known, once, saidNow, splitEnglish, stuck, theirWords, told2, verdictOf } from "../lib/logic.ts";
 import type { Session, Take } from "../lib/types.ts";
 
 const day = 86_400_000, now = new Date(2026, 11, 28, 12).getTime();
@@ -53,4 +53,12 @@ test("telling it again adds what is new, and never changes or repeats what was t
   const p = (id: string, en: string) => ({ id, own: "", en }), had = [p("p1", "Plants make food."), p("p3", "Roots drink water.")];
   assert.deepEqual(joined(had, [p("p1", "plants make food"), p("p2", "Leaves let water out.")]), [...had, p("p4", "Leaves let water out.")]);
   assert.deepEqual(joined(had, []), had);
+});
+test("Bun opens after the second telling, and after the first only when it was all in English", () => {
+  const mixed = story([take("own", "yyn")]), english = { ...mixed, lang: "en" as const, takes: [{ ...take("own", "yyn"), text: "Plants make food from light." }] };
+  assert.equal(told2(mixed, false), false);
+  assert.equal(told2({ ...mixed, takes: [...mixed.takes, take("own", "yyy")] }, false), false, "adding more is not the second telling");
+  assert.equal(told2({ ...mixed, takes: [...mixed.takes, take("english", "ynn")] }, false), true);
+  assert.equal(told2(english, false), true);
+  assert.equal(told2(mixed, true), true, "who has been with Bun can go back");
 });

@@ -5,7 +5,7 @@ import { Arrow, Back, Bun, Bye, Cast, Cross, Listening, Mic, Pages, PlugFace, Pu
 import { art, meet } from "@/lib/art";
 import { EMPTY, forget, latest, load, loadMic, post, save, speak, wake } from "@/lib/client";
 import { LANGUAGES, lang, phrases } from "@/lib/languages";
-import { gained, joined, known, once, saidInEnglish, saidNow, splitEnglish, stuck, takeOf } from "@/lib/logic";
+import { gained, joined, known, once, saidInEnglish, saidNow, splitEnglish, stuck, takeOf, told2 } from "@/lib/logic";
 import { chatOf, ideasOut, saidOut, scoreLine, topics, turnOf } from "@/lib/topic";
 import type { LangCode, Line, Point, Session, State, Take, TakeKind, Verdicts, Word } from "@/lib/types";
 import { noise, setQuiet, poke, type Who } from "@/lib/noise";
@@ -138,7 +138,7 @@ function Tell({ state, go, change, id, again }: P & { id?: string; again?: true 
 
 /** The ideas come out of Um's mouth one by one. Next they say the same thing once more, only in English. Someone who told it in English is done here, and goes on to Bun. */
 function Know({ s, state, go, change }: P & { s: Session }) {
-  const n = s.points.length, [count] = useState(n), chat = chatOf(state, s), single = once(s), tried = !!takeOf(s, "english");
+  const n = s.points.length, [count] = useState(n), chat = chatOf(state, s), single = once(s), tried = !!takeOf(s, "english"), open = told2(s, !!chat);
   const bun: View = chat ? { name: "bun", id: chat.id } : { name: "bun", from: s.id };
   useEffect(() => { const ids = Array.from({ length: count }, (_, i) => setTimeout(() => noise("pop"), 480 + i * 340)); return () => ids.forEach(clearTimeout); }, [count]);
   return (
@@ -156,8 +156,8 @@ function Know({ s, state, go, change }: P & { s: Session }) {
             {n > 1 && <button className="round" aria-label={`I didn’t say: ${p.own || p.en}`} onClick={() => { noise("tap"); change(patch(s.id, (x) => ({ ...x, points: x.points.filter((y) => y.id !== p.id) }))); }}><Cross /></button>}
           </div>))}
         <button className="row in" onClick={() => go({ name: "tell", id: s.id })} style={{ borderTop: 0, marginTop: 14, background: "#ffffff59", borderRadius: 26, padding: "14px 20px" }}><span><span style={{ fontWeight: 650 }}>Add more, if you want</span>{s.ask && <><br /><Own>{s.ask}</Own></>}</span><Mic /></button>
-        {!single && <button className="row" style={{ borderTop: 0 }} onClick={() => go(bun)}><b>{chat ? "Back to Bun" : "Explain it to Bun"}</b><Arrow /></button>}
-        {!touring(state) && <button className="row" onClick={() => go({ name: "viva", from: s.id, chat: chat?.id })}><b>Face the examiner</b><Arrow /></button>}
+        {!single && open && <button className="row" style={{ borderTop: 0 }} onClick={() => go(bun)}><b>{chat ? "Back to Bun" : "Explain it to Bun"}</b><Arrow /></button>}
+        {!touring(state) && open && <button className="row" onClick={() => go({ name: "viva", from: s.id, chat: chat?.id })}><b>Face the examiner</b><Arrow /></button>}
         {single && <button className="link" onClick={() => go({ name: "tell", id: s.id, again: true })} style={{ marginTop: 10 }}>Try again</button>}
       </div>
       <div className="veil" />

@@ -45,6 +45,9 @@ const ENGLISH_KINDS = new Set(["english", "retry", "professor", "retest"]); // "
  */
 export const once = (s: Session): boolean => s.lang === "en" && !s.mixed && !s.takes.some((t) => ENGLISH_KINDS.has(t.kind) || /[\u0900-\u0D7F]/.test(t.text));
 
+/** The next listener waits for the second telling, because that is where Um finds the ums. All in English already, or with Bun before: it is open. */
+export const told2 = (s: Session, chat: boolean): boolean => chat || once(s) || !!takeOf(s, "english");
+
 /** One list for a story, however often it is told: what was there stays as it is, and only new ideas join it. */
 export function joined(had: Point[], more: Point[]): Point[] {
   const top = Math.max(0, ...had.map((p) => Number(p.id.slice(1)) || 0)), same = (a: string, b: string) => a.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "") === b.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
