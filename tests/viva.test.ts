@@ -143,7 +143,7 @@ test("every language has its own lines, and every line is in its own script", ()
   const script: Record<string, RegExp> = { te: /[\u0C00-\u0C7F]/, hi: /[\u0900-\u097F]/, mr: /[\u0900-\u097F]/, ta: /[\u0B80-\u0BFF]/, kn: /[\u0C80-\u0CFF]/, ml: /[\u0D00-\u0D7F]/, or: /[\u0B00-\u0B7F]/, bn: /[\u0980-\u09FF]/, gu: /[\u0A80-\u0AFF]/, pa: /[\u0A00-\u0A7F]/, en: /[a-z]/ };
   for (const l of LANGUAGES) {
     const p = phrases(l.code);
-    for (const line of [p.tell, p.bun("Soil"), p.teach, p.got, p.lost]) assert.match(line, script[l.code], l.english);
+    for (const line of [p.tell, p.twice, p.bun("Soil"), p.teach, p.got, p.lost]) assert.match(line, script[l.code], l.english);
     assert.ok(p.bun("Soil").includes("Soil"));
     assert.ok(style(l.code).includes("English"));
   }

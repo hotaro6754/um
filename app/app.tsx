@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import { flushSync } from "react-dom";
 import { Arrow, Back, Bun, Bye, Cast, Cross, Listening, Mic, Pages, PlugFace, Pushing, Sheet, Spitting, Strict, Whispering, Worried, u } from "@/components/faces";
 import { EMPTY, forget, latest, load, loadMic, post, save, speak, wake } from "@/lib/client";
-import { LANGUAGES, lang, mix, phrases } from "@/lib/languages";
+import { LANGUAGES, lang, phrases } from "@/lib/languages";
 import { gained, joined, known, once, saidInEnglish, saidNow, splitEnglish, stuck, takeOf } from "@/lib/logic";
 import { chatOf, ideasOut, saidOut, scoreLine, topics, turnOf } from "@/lib/topic";
 import type { LangCode, Line, Point, Session, State, Take, TakeKind, Verdicts, Word } from "@/lib/types";
@@ -71,6 +71,8 @@ function Setup({ state, go, change }: P) {
   const [name, setName] = useState(state.profile?.name ?? "");
   const [code, setCode] = useState<LangCode | null>(state.profile?.lang ?? null); // never picked for them
   const [sure, setSure] = useState(false);
+  // Um is the next thing they see. On slow data his body came two seconds after his eyes.
+  useEffect(() => { new Image().src = "/um/talk.webp"; }, []);
   const wipe = async () => {
     if (!sure) return setSure(true);
     await forget();
@@ -128,7 +130,11 @@ function Tell({ state, go, change, id, again }: P & { id?: string; again?: true 
     change((st) => spokeIn(tongue)({ ...st, sessions: [next, ...st.sessions.filter((x) => x.id !== next.id)] }));
     go({ name: "know", id: next.id }, true);
   }, [change, code, now, go, s]);
-  return <TalkScreen title={again ? "Tell me all of it again." : s?.ask || "What’s on your mind?"} hint={again ? "Your list stays. Anything new joins it." : s ? "Only the new part. I have the rest." : `Any subject. ${mix(code)} is fine. Go in any order. Soon you’ll teach it to Bun.`} line={again ? "Tell me all of it again. Your list stays." : s?.ask || phrases(now).tell} voice={{ lang: again ? "en" : now }} hears={code} onTake={onTake} back={s ? () => go({ name: "know", id: s.id }, true) : touring(state) ? undefined : () => go({ name: "home" }, true)} />;
+  // Two rounds are only fair if they know about both before the first one. After that a reminder is enough. Someone who picked English has one.
+  const first = !state.sessions.length && code !== "en", own = lang(code).english;
+  return <TalkScreen title={again ? "Tell me all of it again." : s?.ask || (first ? "Pick any subject.\nTell me two times." : "What’s on your mind?")} hint={again ? "Your list stays. Anything new joins it." : s ? "Only the new part. I have the rest." : code === "en" ? "Any subject. Go in any order. Soon you’ll teach it to Bun." : `Any subject. First mix ${own} and English, then only English.`}
+    note={first ? <div className="rounds"><ol><li><span>Mix {own} and English.</span></li><li><span>Only English, so I find your ums.</span></li></ol><p>All in English already?<br />Once is enough.</p></div> : undefined}
+    line={again ? "Tell me all of it again. Your list stays." : s?.ask || (first ? phrases(now).twice : phrases(now).tell)} voice={{ lang: again ? "en" : now }} hears={code} onTake={onTake} back={s ? () => go({ name: "know", id: s.id }, true) : touring(state) ? undefined : () => go({ name: "home" }, true)} />;
 }
 
 /** The ideas come out of Um's mouth one by one. Next they say the same thing once more, only in English. Someone who told it in English is done here, and goes on to Bun. */
@@ -144,7 +150,7 @@ function Know({ s, state, go, change }: P & { s: Session }) {
           <h1 style={{ fontSize: u(28), letterSpacing: "-.045em", paddingBottom: 6 }}>{n === 1 ? "idea" : "ideas"} came out of your head.</h1>
           <Cast body="peek" face={<Spitting />} className="gulp" scale={0.68} style={{ right: 0, bottom: 0, pointerEvents: "none", "--n": count } as CSSProperties} />
         </div>
-        <p style={{ borderTop: "2px solid", padding: "14px 0 8px" }}>{s.title}. Throw out anything I misheard.{!single && !tried && " Then say it once more, only in English. That way I find the words you’re missing."}</p>
+        <p style={{ borderTop: "2px solid", padding: "14px 0 8px" }}>{s.title}. Throw out anything I misheard.{!single && !tried && " Now the second time, only in English. That way I find your ums, the words you’re missing."}{single && state.profile!.lang !== "en" && " It was all in English, so once is enough."}</p>
         {s.points.map((p, i) => (
           <div key={p.id} className="row spit" style={{ padding: "6px 0", "--i": i } as CSSProperties}>
             <span style={{ fontSize: 20, letterSpacing: "-.025em", lineHeight: 1.14 }}><Own>{p.own || p.en}</Own></span>
@@ -195,7 +201,7 @@ function Talk({ s, state, kind, idea, go, change }: P & { s: Session; kind: Take
     const l = s.lines[cur.id];
     return <TalkScreen {...talk} title={l?.en ?? "Say it in English"} hint="Say this one idea. Your own way is fine." note={l?.words?.length ? <Swaps list={l.words} /> : undefined} line="Your turn." />;
   }
-  return <TalkScreen {...talk} title="The same ideas. Now only in English." hint="Broken English is fine. Where you get stuck, I’ll give you the words after." line="Now tell me the same thing, only in English." />;
+  return <TalkScreen {...talk} title={"Second time.\nOnly in English."} hint="The same ideas. Broken English is fine. Where you get stuck, I’ll give you the words after." line="Now tell me the same thing, only in English." />;
 }
 
 /* ---------- The story, with ums where words are missing ---------- */

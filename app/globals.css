@@ -192,6 +192,12 @@ h1 .ind, h2 .ind { line-height: 1.24; font-weight: 600; }
 .swaps li { display: flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 18px; background: #ffffff1c; font-size: 16px; line-height: 1.2; }
 .swaps svg { width: 15px; height: 15px; }
 .swaps b { font-weight: 600; color: var(--yellow); }
+/* Both rounds, said before the first one starts */
+.rounds { font-size: max(16px, calc(var(--u) * 20)); }
+.rounds ol { list-style: none; counter-reset: n; display: grid; gap: calc(var(--u) * 9); text-align: left; }
+.rounds li { counter-increment: n; display: flex; align-items: center; gap: 10px; }
+.rounds li::before { content: counter(n); flex: none; width: 1.55em; height: 1.55em; border-radius: 50%; display: grid; place-items: center; background: var(--yellow); color: var(--ink); font-weight: 700; }
+.rounds p { margin-top: calc(var(--u) * 11); font-size: max(14px, calc(var(--u) * 16)); opacity: .82; }
 .hint .swaps { justify-content: center; margin: 0; }
 .dot { width: 13px; height: 13px; border-radius: 50%; border: 2.5px solid currentColor; }
 .dot.clear { background: var(--green); border-color: var(--green); }
