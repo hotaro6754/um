@@ -3,7 +3,7 @@ import type { View } from "../components/kit.tsx";
 import { topics } from "./topic.ts";
 
 /** The first time, the app leads them: Um, then Bun, then the examiner. true takes the skip away, so all three open only after one full round. */
-export const LOCKED = false;
+export const LOCKED = true;
 
 /** Only somebody new gets it, and only until the examiner's first last page. */
 export const touring = (s: State): boolean => !!s.profile?.tour;

@@ -4,7 +4,7 @@
 
 **Um is where a student practises saying what they already know, before it counts.**
 
-You talk for up to a minute, in your own language mixed with English. Three characters listen, each in a different way. The first time, the app leads you from one to the next, and you can skip that. After one round you pick who you want. Sarvam's models hear you, find the idea that did not come out in English, and give you the words for exactly that one. No typing, no score out of 100, and never a ready answer before you have tried. It works for any subject.
+You talk for up to three minutes, in your own language mixed with English. Three characters listen, each in a different way. The first time, the app leads you from one to the next. After one full round you pick who you want. Sarvam's models hear you, find the idea that did not come out in English, and give you the words for exactly that one. No typing, no score out of 100, and never a ready answer before you have tried. It works for any subject.
 
 Built for the Sarvam Year-End Hackathon 2026. Track: **Learn a New Skill**. &nbsp;[![check](https://github.com/hotaro6754/um/actions/workflows/check.yml/badge.svg)](https://github.com/hotaro6754/um/actions/workflows/check.yml)
 
@@ -219,7 +219,7 @@ npm run build && npm start     # http://localhost:3000
 The microphone needs `localhost` or `https`. The front page is at `/` and the app is at `/talk`. On a laptop the app is drawn inside a phone.
 
 ```bash
-npm test                       # 187 tests, no key needed
+npm test                       # 193 tests, no key needed
 npm run typecheck
 ```
 
