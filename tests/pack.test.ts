@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { pack } from "../lib/pack.ts";
+import { TAP } from "../lib/tap.ts";
 
 /** Read it back the way any player does. */
 const STEP = Array.from({ length: 89 }, () => 0);
@@ -36,4 +38,7 @@ test("the sound that comes out is the sound that went in", async () => {
 test("nothing said, and a scream, both make a file that can be read", async () => {
   assert.equal((await read(pack([]))).n, 0);
   assert.ok((await read(pack([Float32Array.from({ length: 2000 }, (_, i) => (i % 40 < 20 ? 3 : -3))]))).sound.every((v) => Math.abs(v) <= 32768));
+});
+test("the microphone program in the app is the one in the file", () => {
+  assert.equal(TAP, readFileSync("public/mic-1.js", "utf8").replace(/\r\n/g, "\n"));
 });

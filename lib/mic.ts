@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { loud } from "./ears.ts";
 import { twice } from "./intime.ts";
+import { TAP } from "./tap.ts";
 import { vad, type Vad } from "./vad.ts";
 
 /** One answer. The speech service takes 30 seconds at a time, so lib/cut.ts cuts it at a pause, and the pieces are sent while they talk. */
@@ -19,7 +20,18 @@ export type MicState = "idle" | "asking" | "on" | "blocked";
 const file = (path: string) => twice((again) => fetch(path, again ? { credentials: "omit" } : {}).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(path)))), 2500);
 /** It sits in the browser's own store after this, so the microphone does not wait for it. */
 export function loadMic() { loadEars(); void file("/mic-1.js").catch(() => {}); }
-const tape = (ctx: AudioContext) => twice((again) => (again ? ctx.audioWorklet.addModule("/mic-1.js?2", { credentials: "omit" }) : ctx.audioWorklet.addModule("/mic-1.js")), 1500);
+const within = (go: Promise<unknown>, ms: number) => Promise.race([go, new Promise((_, no) => setTimeout(no, ms))]);
+/** The sound part of the browser, ready to listen. When it does not start, it is thrown away and a new one gets one more try, with the file. */
+async function studio(): Promise<AudioContext> {
+  const from = URL.createObjectURL(new Blob([TAP], { type: "text/javascript" }));
+  try {
+    for (const [code, ms] of [[from, 3000], ["/mic-1.js", 6000]] as const) {
+      const ctx = new AudioContext();
+      try { void ctx.resume(); await within(ctx.audioWorklet.addModule(code), ms); return ctx; } catch { void ctx.close(); }
+    }
+  } finally { URL.revokeObjectURL(from); }
+  throw new Error("no sound");
+}
 
 /* The voice detector: half a megabyte, fetched once, before the first recording needs it. */
 let detector: Vad | null = null, coming = false;
@@ -111,11 +123,8 @@ export function useMic(on: OnSound) {
     const quit = () => stream.getTracks().forEach((t) => t.stop());
     // They left the screen while the phone was asking.
     if (!opening.current) return quit();
-    const ctx = new AudioContext();
-    try {
-      void ctx.resume();
-      await Promise.race([tape(ctx), new Promise((_, no) => setTimeout(no, 8000))]);
-    } catch { quit(); void ctx.close(); opening.current = false; setState("idle"); return onFail(); }
+    let ctx: AudioContext;
+    try { ctx = await studio(); } catch { quit(); opening.current = false; setState("idle"); return onFail(); }
     if (!opening.current) { quit(); return void ctx.close(); }
 
     const src = ctx.createMediaStreamSource(stream), tap = new AudioWorkletNode(ctx, "mic16"), mute = ctx.createGain(), an = ctx.createAnalyser();
