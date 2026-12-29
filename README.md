@@ -10,9 +10,9 @@ Built for the Sarvam Year-End Hackathon 2026. Track: **Learn a New Skill**. &nbs
 
 [The problem](#the-problem) · [How it solves it](#one-idea-three-listeners) · [How we use Sarvam](#how-we-use-sarvam) · [Run it](#run-it) · [The research](#the-research-behind-it) · [What we measured](#what-we-measured) · [What it can't do yet](#what-it-cant-do-yet)
 
-<a href="https://um-pink.vercel.app/um-demo.mp4"><img src="docs/play.webp" width="100%" alt="Moving preview of the demo. The word um stretches across the hills. On a phone, a student talks about vaccines in Telugu and English, Um gives the one missing word, Bun asks what is missing, and the examiner pushes on a wrong idea. Tap for the full 2 minute video with sound."></a>
+<a href="https://um-pink.vercel.app/um-demo.mp4"><img src="docs/play.webp" width="100%" alt="Moving preview of the demo. The word um stretches across the hills. On a phone, a student talks about vaccines in Hindi and English, Um gives the one missing word, Bun asks what is missing, and the examiner says a wrong idea is wrong. Tap for the full 2 minute video with sound."></a>
 
-<p align="center"><sub>Tap for the 2 minute video with sound. It replays <a href="#one-real-run">a real run on vaccines</a> in the app as it is now, shortened: the waiting and some of the questions are cut. The student's voice is made by Bulbul.</sub></p>
+<p align="center"><sub>Tap for the 2 minute video with sound. It shows <a href="#one-real-run">a real run on vaccines</a> in the live app, shortened: the waiting and some of Bun's questions are cut. The student's voice is made by Bulbul.</sub></p>
 
 <p align="center"><sub>Short on time? <a href="https://um-pink.vercel.app/um-15s.mp4"><b>Watch 15 seconds</b></a>: one live run, nothing sped up. A Telugu word slips in, and Um gives the English one. It names the Sarvam model at work at each moment.</sub></p>
 
@@ -98,36 +98,34 @@ Six Sarvam models and services, one job each. Take one away and a part of the ap
 
 ### One real run
 
-Real output from one go through the whole app, start to end. The student was played by a computer: a made voice, and answers written by a model.
+Real output from one go through the live app on 29 December, start to end. The student was played by a computer: a made voice, and lines written for this run.
 
-**1. Say it mixed.** 47 seconds of Telugu and English about how vaccines work. Um heard every word and found eight ideas, like:
+**1. Say it mixed.** 22 seconds of Hindi and English about how vaccines work. Um heard every word and found six ideas, like:
 
-> Memory cells ఆ virus-ని చాలా కాలం గుర్తుంచుకుంటాయి. *(Memory cells remember that virus for a long time.)*
+> Memory cells उस virus को लंबे समय तक याद रखती हैं। *(Memory cells remember that virus for a long time.)*
 
-**2. Now only in English.** Three ideas came out in English and five still had an Um on them. For one of them:
+**2. Now only in English.** Two sentences in, some Hindi slipped out. Um gave the English for it and asked for one more start:
 
-> మా చెల్లికి చిన్నప్పుడు vaccine వేస్తే 2 రోజులు fever వచ్చింది. → **My sister got a fever after vaccine.**
+> याद रखती हैं → **remember**
 
-After one more try, three were left.
+After that, three ideas had come out in English and three still had an Um on them. The student practised one, and two were left:
+
+> मेरी बहन को बचपन में vaccine लगा तो 2 दिन fever आया। → **My sister got a vaccine when she was young and had a fever for 2 days.**
 
 **3. Bun** had heard all of it from Um, and asked about the missing link:
 
-> antibodies special proteins అని చెప్పావు, అవి viruses ని ఎలా గుర్తిస్తాయి? *(You said antibodies are special proteins. How do they recognise viruses?)*
+> Body को कैसे पता चलता है कि ये हिस्सा दुश्मन है? *(How does the body know that this part is the enemy?)*
 
 **4. The examiner** started from the student's own words, and did not let a wrong idea pass:
 
-> **Student:** They store the mark by keeping a small copy of the virus in their own cell.<br>
-> **Examiner:** If memory cells do not hold the virus itself, what exactly do they keep to recognise the invader next time?<br>
-> **Student:** They keep only the shape and design of the virus, not the live virus itself.
+> **Examiner:** Why do scientists use only a small part of the virus in the vaccine?<br>
+> **Student:** Because the full virus is too big to fit in the needle.<br>
+> **Examiner:** You said "full virus is too big to fit in the needle". That's not right. Think about it once more. What really happens?<br>
+> **Student:** No, it is not the size. The full virus can make us sick, but one small part cannot.
 
-(This talk is from 27 December. Since then he first says plainly that the answer is not right.)
+The result said: *You put this right yourself.*
 
-And when the student was not sure and asked back, he answered:
-
-> **Student:** What part of the virus is actually dangerous, sir?<br>
-> **Examiner:** The dangerous part is usually the genetic material like RNA or DNA that lets the virus copy itself inside your cells, so leaving it out keeps the vaccine safe.
-
-**What this run got wrong.** Um let one Telugu word pass in the English round, *veganga*, because it was written down in English letters. And the examiner's result praised a line he had marked wrong. Both are fixed. A later check found that the result could still list something as missing after the student had said it, and give a reason that did not fit the level. That is fixed too, and [the tests](tests) check for both.
+**What this run got wrong.** We gave the examiner that same wrong answer five times. Three times he said it was not right. Twice he went on to the next question without saying so. The film shows one of the three. And when the student corrected it without taking the first idea back, he did not count it as put right.
 
 ### Why this is not a wrapper
 
@@ -201,7 +199,7 @@ Small checks on our own test sets, using computer-made voices.
 
 * **They are alive.** Mouths open with the actual sound. They blink, look at your finger, lean in while you talk and get bored if you go quiet. Poke one. Poke him three times and see.
 * **You can say "I didn't say that".** When it mishears, you remove the word and it never comes back.
-* **One minute at a time.** Pauses don't cut you off. Go quiet and it waits before it ends your turn.
+* **Up to three minutes at a time.** Pauses don't cut you off. Go quiet and it waits before it ends your turn.
 * **It stays with you.** Stories, recordings and results live in your browser. There is no account. To work, your voice, your words and the pages that fit your answer go through our server to Sarvam. We do not store them.
 * **It keeps its budget.** A daily limit on calls that all copies of the server share, and a part of it per network, so one person can't use up the day.
 
