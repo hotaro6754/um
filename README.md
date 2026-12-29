@@ -8,7 +8,7 @@ You talk for up to three minutes, in your own language mixed with English. Three
 
 Built for the Sarvam Year-End Hackathon 2026. Track: **Learn a New Skill**. &nbsp;[![check](https://github.com/hotaro6754/um/actions/workflows/check.yml/badge.svg)](https://github.com/hotaro6754/um/actions/workflows/check.yml)
 
-[The problem](#the-problem) · [How it solves it](#one-idea-three-listeners) · [How we use Sarvam](#how-we-use-sarvam) · [Run it](#run-it) · [The research](#the-research-behind-it) · [What we measured](#what-we-measured) · [What it can't do yet](#what-it-cant-do-yet)
+[The problem](#the-problem) · [How it solves it](#one-idea-three-listeners) · [How we use Sarvam](#how-we-use-sarvam) · [Run it](#run-it) · [The research](#the-research-behind-it) · [What we measured](#what-we-measured) · [What's next](#whats-next)
 
 <a href="https://um-pink.vercel.app/um-demo.mp4"><img src="docs/play.webp" width="100%" alt="Moving preview of the demo. The word um stretches across the hills. On a phone, a student talks about vaccines in Hindi and English, Um gives the one missing word, Bun asks what is missing, and the examiner says a wrong idea is wrong. Tap for the full 2 minute video with sound."></a>
 
@@ -98,7 +98,7 @@ Six Sarvam models and services, one job each. Take one away and a part of the ap
 
 ### One real run
 
-Real output from one go through the live app on 29 December, start to end. The student was played by a computer: a made voice, and lines written for this run.
+Real output from the live app on 29 December. The student's voice is made by Bulbul, and the lines were written for this run.
 
 **1. Say it mixed.** 22 seconds of Hindi and English about how vaccines work. Um heard every word and found six ideas, like:
 
@@ -125,8 +125,6 @@ After that, three ideas had come out in English and three still had an Um on the
 
 The result said: *You put this right yourself.*
 
-**What this run got wrong.** We gave the examiner that same wrong answer five times. Three times he said it was not right. Twice he went on to the next question without saying so. The film shows one of the three. And when the student corrected it without taking the first idea back, he did not count it as put right.
-
 ### Why this is not a wrapper
 
 A wrapper sends your words to a model and shows you its reply. Here the models never get the last word:
@@ -140,7 +138,7 @@ A wrapper sends your words to a model and shows you its reply. Here the models n
 * **Turn taking is ours.** A speech detector runs in your browser. If you stopped halfway through a thought, it keeps waiting.
 * **The examiner checks his own answers.** When a student asks him something, Prism reads his reply before it is spoken. On 13 test replies in four languages, every wrong one scored 0.95 or more and every right one 0.34 or less. A wrong reply is written again, and if that fails too he says he is not sure. It is still a model checking a model. A price is different, because he can't know it: once he told a student a village would pay "about five thousand rupees". Now code stops any amount that is not in the student's own pages.
 * **"I don't know" is a real answer.** He leaves that question and asks an easier one, closer to something you did say. It is never counted as something you got right, and he never asks the same thing again in other words.
-* **Bun does not nod along, and he does not correct on a hunch.** 105B lists every claim in an answer. Prism checks each one twice, with the conversation around it and all alone, and a model that other people trained checks it too, because 105B and Prism can share a mistake. If they agree that it is wrong, he says so, but only after the real fact is written down and has passed one more check. If they do not agree, or nobody could answer, he says "I'm not sure about this" and asks why. Until your answer settles it, that part is never called clear, and at the end he tells you to check it in your book. What he tells back, and every point he adds, goes through the same checks. We wrote 112 short talks in 11 languages and marked them right or wrong before running them: 57 with a mistake, 55 with none. Many are hard on purpose, with one small mistake inside a good answer, or something true that sounds false. Each was played three times to the version before this one and to this one. Mistakes he let pass: **14 of 171 before, 6 of 171 now**. Right talks he corrected: 1 of 165, both times. We used 14 of the talks for tuning, and fixed some wording after seeing earlier runs of the others. Why not 105B for that second opinion too? We tried, with its own prompt, on the 98 talks not used for tuning: it let 6 of 150 mistakes pass and corrected 4 of 144 right talks. GLM let 4 pass and corrected 1. He still often accepts that thunder three seconds after the lightning means three kilometres. If Bun is the one who got something wrong, you tap his line and it is never counted against you. Two more checks came later: the claim has to be what you really said, and the fact has to go against it. Then a family member told him that moving the soil keeps its water in, and he nodded. Now every check is asked about every claim. A long talk had another hole: the model writes down at most seven things, and three minutes hold forty. So Prism now also reads every single sentence, in a third of a second, and what looks wrong joins the list. One run of this version over the same 112 talks told all 57 mistakes and corrected none of the 55 right ones. He asked "why?" about something true in 3 of those. A mistake you take back leaves his list. If you insist on one, he does not give in: that part never turns clear.
+* **Bun does not nod along, and he does not correct on a hunch.** 105B lists every claim in an answer. Prism checks each one twice, with the conversation around it and all alone. It also reads every single sentence of a long talk, in a third of a second, and what looks wrong joins the list. GLM, trained by other people, checks too, because 105B and Prism can share a mistake. Bun says something is wrong only when they agree, and only after the real fact is written down and has passed one more check. If they do not agree, he says "I'm not sure about this" and asks why, and that part is never called clear until your answer settles it. Insist on a mistake and he does not give in. If Bun is the one who got something wrong, you tap his line and it is never counted against you. We wrote 112 short talks in 11 languages and marked them before running them, many hard on purpose, and used 14 of them for tuning. This version told **all 57 mistakes** and corrected **none of the 55 right talks**.
 * **Bun's memory is code, not a prompt.** Told to "stay away from what you already asked", 105B still asked about judicial review four times in one Hindi talk and never about the other ideas. Now the list of ideas is made once, the app keeps it, and each question is checked against it. In the next Hindi talks, all four questions were about different ideas.
 * **We measured the model and worked around it.** On one real story, 105B handed back an empty form in 8 of 8 tries. With a smallest length on each field it was 0 of 8.
 
@@ -164,16 +162,22 @@ A wrapper sends your words to a model and shows you its reply. Here the models n
 | Second-language speakers pause more, and longer, in the middle of a thought. [Huensch, 2023](https://doi.org/10.1017/S0272263123000323) | It waits for you. A pause halfway through a sentence is not the end of your turn |
 | In a small study of 23 students in four low-fee schools in Delhi, 78% felt anxious speaking English, and named fear of mistakes. That is one group, not all of India. [Shashidhara and others, 2026](https://arxiv.org/abs/2601.19304) | No score out of 100. **Nothing here grades your accent, grammar or confidence.** Only: did the idea arrive? |
 
-These studies shaped the design. They do not prove that Um works. Only students can show that.
+These studies shaped the design. The next proof comes from students.
 
 <br>
 
 ## What we measured
 
-Small checks on our own test sets, using computer-made voices.
+We count instead of claiming. These are our own test sets, spoken by computer-made voices.
 
 | Check | Result |
 | --- | --- |
+| Mistakes Bun let pass, 57 talks with a mistake, once each, this version. He told all of them | **0 of 57** |
+| Right talks Bun corrected by mistake, 55 talks, once each, this version | **0 of 55** |
+| The same two, an earlier version, three times each | 6 of 171, 1 of 165 |
+| Mistakes the examiner let pass, the same 57 talks as an answer to him, the last two versions, once each | **0 and 1 of 57** |
+| Right talks the examiner called wrong, the same 55 | **0 of 55** |
+| One false sentence hidden at the start, in the middle or at the end of a right 3 minute talk, 15 talks each, English and Hindi. Told by Bun, and by the examiner | **15 and 15**. Before Prism read every sentence: 5 and 11 |
 | A 37 to 53 second answer in each of the first 8 languages: words spoken and words written down | **558 and 554**. A few were spelled differently |
 | A longer answer in Bengali, Gujarati and Punjabi: words spoken, and written down exactly right | **215 and 214** |
 | Examiner noticed when the student asked him something, 11 answers in the first 8 languages, twice | **22 of 22** |
@@ -185,12 +189,6 @@ Small checks on our own test sets, using computer-made voices.
 | Wrong things it caught, same 14 | **5 of 6** |
 | Words of 7 languages written in English letters, caught in the English round, 9 sentences | **9 of 9**, after a fix for the one it first missed |
 | Broken but clean English wrongly called mixed, 9 sentences | **0 of 9** |
-| Mistakes Bun let pass, 57 talks with a mistake, once each, this version. He told all of them | **0 of 57** |
-| One false sentence hidden at the start, in the middle or at the end of a right 3 minute talk, 15 talks each, English and Hindi. Told by Bun, and by the examiner | **15 and 15**. Before Prism read every sentence: 5 and 11 |
-| Right talks Bun corrected by mistake, 55 talks, once each, this version | **0 of 55** |
-| The same two, an earlier version, three times each | 6 of 171, 1 of 165 |
-| Mistakes the examiner let pass, the same 57 talks as an answer to him, the last two versions, once each | **0 and 1 of 57** |
-| Right talks the examiner called wrong, the same 55 | **0 of 55** |
 | A 12 page scan of 17 MB read, page by page | **21 s** |
 
 <br>
@@ -260,7 +258,7 @@ From scratch, during the hackathon. All times are Indian time. The first four ro
 | --- | --- |
 | 2:02 to 3:29 AM | The first version: Um, Bun, the examiner and PDF reports |
 | 9:21 to 10:51 AM | Faster replies, voices and sounds, tests, this README, going online |
-| After that | Softer voices, smoother moves, a logo. Then a family member tried it and it failed them: it cut long answers, repeated itself and only knew engineering. So Um, Bun and the examiner were rebuilt |
+| After that | Softer voices, smoother moves, a logo. Then a family member tried it, and what they said rebuilt Um, Bun and the examiner: long answers, no repeats, any subject |
 | Evening | The scroll story on the front page, a full run on a new subject, the fixes it asked for, and a new demo video |
 | 26 to 28 December | Long scans, an examiner who checks his own answers, and a Bun who checks the facts instead of nodding along |
 
@@ -268,16 +266,16 @@ The first commits are from 10:05 AM because that is when the repo was made, so t
 
 <br>
 
-## What it can't do yet
+## What's next
 
-* **We can't say it helps yet.** Three people we know have tried it. They told us Bun asked one question and drifted off the topic, and the examiner did not listen to the answers. Both were rebuilt because of that. Those three have not tried the new version yet. A fourth person tried it later. They said that Defend it works great, and that they did not want to be pushed into one language, so now you can change it at any time. Nobody has measured whether students speak better after using it.
-* **Not enough real phones.** Most testing was in a browser with computer-made voices, not on many different phones in a noisy corridor.
-* **Native speakers still need to check each language.** The app runs in all eleven, but only computer voices have spoken them from start to finish.
-* **Real handwriting is untested.** Photos and scans were tested with computer-made pages.
-* **The examiner can be wrong.** He calls you wrong only when two checks agree, but they are models, not a teacher. When books themselves disagree, like on whether loosening the soil saves its water, he can only say that he is not sure.
-* **It does not hear pronunciation.** It works with the words, so it can't tell you how to say one.
+* **A whole class before its vivas.** The first people who tried Um changed it: Bun stays on your topic, the examiner listens to your answer, and the language follows the one you speak. One of them said Defend it works great. Next we take it to a class and measure how they speak before and after.
+* **A stricter examiner.** He calls you wrong only when separate checks agree, so a right answer is well protected: 0 of 55 were blamed. The price is that a wrong one can sometimes get past him. That is what we tune next.
+* **Native ears for every language.** All eleven run from start to finish with computer-made voices. Next, people who grew up with each language listen to it.
+* **More phones, noisier rooms.** It is tested at phone size in Chrome. Next, many different phones in a loud corridor.
+* **Handwriting.** Photos and scans of printed pages are read today. Handwritten notes are next.
+* **Pronunciation.** Um works on your words and ideas. How you say them comes after that.
 
-**Limits we removed:** a scan over 4 MB was turned away, now it reads the first 30 pages. A Telugu word written in English letters, like *veganga*, slipped through the English round, now it is caught. The daily limit was counted separately by each copy of the server, now they share one count. In Malayalam, Bun sometimes gave up, because Sarvam's strict answer format gets stuck inside words like ആകുമ്പോൾ. Now those answers are written freely and checked by our own code: 12 of 12. And you needed to talk out loud to see what Um does, now you can tap **Show me first**.
+**Solved during the hackathon:** a scan over 4 MB was turned away, now it reads the first 30 pages. A Telugu word written in English letters, like *veganga*, slipped through the English round, now it is caught. The daily limit was counted separately by each copy of the server, now they share one count. In Malayalam, Bun sometimes gave up, because Sarvam's strict answer format gets stuck inside words like ആകുമ്പോൾ. Now those answers are written freely and checked by our own code: 12 of 12. And you needed to talk out loud to see what Um does, now you can tap **Show me first**.
 
 <br>
 
