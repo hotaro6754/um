@@ -17,10 +17,11 @@ async function read<T>(r: Response): Promise<T> {
 }
 /** The second try leaves out the cookies, which this app has none of: then the browser opens a new connection, and the first one may be dead. If that one answers, the next call goes there at once. */
 let spareLine = false;
-const net = <T,>(path: string, init: RequestInit, take: (r: Response) => Promise<T>, limit?: number, spare?: number) => intime(async (signal, again) => {
+const net = <T,>(path: string, init: RequestInit, take: (r: Response) => Promise<T>, limit?: number, spare?: number, stop?: AbortSignal) => intime(async (signal, again) => {
   let r: Response;
-  const other = spareLine !== again;
-  try { r = await fetch(path, { ...init, signal, ...(other && { credentials: "omit" }) }); } catch { throw new Error("You're offline. Your recording is still here."); }
+  const other = spareLine !== again, own = new AbortController(), end = () => own.abort();
+  for (const s of [signal, stop]) { if (s?.aborted) end(); s?.addEventListener("abort", end); }
+  try { r = await fetch(path, { ...init, signal: own.signal, ...(other && { credentials: "omit" }) }); } catch { throw new Error("You're offline. Your recording is still here."); }
   if (again) spareLine = other;
   return take(r);
 }, limit, spare);
@@ -30,14 +31,15 @@ export const post = <T,>(path: string, body: unknown) => net(path, json(body), (
 export const bring = <T,>(x: FormData | object) => net("/api/document", x instanceof FormData ? { method: "POST", body: x } : json(x), (r) => read<T>(r), READING, READING);
 
 export type Heard = { text: string; /** Sounds like a finished answer. */ done: boolean };
-export async function hear(wav: Blob, language: LangCode, opt: { words?: string[]; asks?: string; /** A piece of a longer answer may be empty. */ quiet?: boolean } = {}): Promise<Heard> {
-  // The first call after somebody talked, so the one most likely to meet a dead connection. It normally takes about a second.
+export async function hear(wav: Blob, language: LangCode, opt: { words?: string[]; asks?: string; /** A piece of a longer answer may be empty. */ quiet?: boolean; /** They went on talking, so nobody needs this any more. */ stop?: AbortSignal } = {}): Promise<Heard> {
+  // The first call after somebody talked, so the one most likely to meet a dead connection. But a slow line is not a dead one,
+  // and a second copy on it makes both slower: a big piece gets more time first, as much as it needs at 100 kbit a second.
   const f = new FormData();
   f.set("audio", wav, "take.wav");
   f.set("lang", language);
   if (opt.words?.length) f.set("words", JSON.stringify(opt.words));
   if (opt.asks) f.set("asks", opt.asks.slice(0, 400));
-  const r = await net("/api/transcribe", { method: "POST", body: f }, (x) => read<Heard>(x), undefined, 4500);
+  const r = await net("/api/transcribe", { method: "POST", body: f }, (x) => read<Heard>(x), undefined, 4500 + wav.size / 12.5, opt.stop);
   if (!r.text.trim() && !opt.quiet) throw new Error("I couldn't hear that. Come a little closer and try again.");
   return r;
 }

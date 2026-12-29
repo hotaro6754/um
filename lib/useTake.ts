@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { hear, hush, speak, type Heard, type Voice } from "./client.ts";
 import { cutAt, FRAME } from "./cut.ts";
 import { ears } from "./ears.ts";
-import { MAX_SECONDS, toWav, useMic, type Tape } from "./mic.ts";
+import { LAST, MAX_SECONDS, toWav, useMic, type Tape } from "./mic.ts";
+import { pack } from "./pack.ts";
 import { noise, thinking } from "./noise.ts";
 import type { LangCode } from "./types.ts";
 
@@ -28,7 +29,7 @@ export type Turn = {
   /** Start thinking before the microphone closes. */
   ahead?: (text: string) => void;
 };
-type Early = { at: number; from: number; heard: Promise<Heard | null>; got?: Heard; thought?: boolean };
+type Early = { at: number; from: number; stop: AbortController; heard: Promise<Heard | null>; got?: Heard; thought?: boolean };
 /** A finished piece of a long answer. It is sent off while they are still talking. */
 type Piece = { wav: Blob; text?: Promise<string> };
 /** A tail shorter than this is only the breath after the last word. */
@@ -56,6 +57,9 @@ export function useTake(run: (wav: Blob, text: string) => Promise<void>, turn: T
   const how = useRef(turn);
   useEffect(() => { how.current = turn; });
 
+  /** They went on talking, so what was half sent only takes room on the line. */
+  const forget = () => { early.current?.stop.abort(); early.current = null; };
+
   /** The words of the pieces before the last one. A piece that failed is sent again. */
   const before = useCallback(async () => {
     const { lang, words } = how.current;
@@ -78,17 +82,19 @@ export function useTake(run: (wav: Blob, text: string) => Promise<void>, turn: T
     if (tape) {
       const end = cutAt(tape.db, from.current);
       if (end !== null) {
-        const p: Piece = { wav: toWav(tape.parts.slice(from.current, end)) };
+        const p: Piece = { wav: pack(tape.parts.slice(from.current, end)) };
         pieces.current.push(p);
         from.current = end;
-        early.current = null;
+        forget();
+        tries.current = 0;
         void before().catch(() => {}); // it is sent again at the end if this fails
       }
     }
     if (tape && silent > (asks ? 0.7 : 1) && early.current?.at !== last && tries.current < 6 && tape.parts.length - from.current > BREATH) {
       tries.current++;
-      const start = from.current;
-      const e: Early = { at: last, from: start, heard: Promise.all([before(), last > start * FRAME ? hear(toWav(tape.parts.slice(start)), lang, { words, asks, quiet: start > 0 }) : { text: "", done: false }])
+      forget();
+      const start = from.current, stop = new AbortController();
+      const e: Early = { at: last, from: start, stop, heard: Promise.all([before(), last > start * FRAME ? hear(pack(tape.parts.slice(start)), lang, { words, asks, quiet: start > 0, stop: stop.signal }) : { text: "", done: false }])
         .then(([b, h]) => (e.got = { done: h.done, text: [...b, h.text].filter(Boolean).join(" ") })).catch(() => null) };
       early.current = e;
     }
@@ -106,8 +112,8 @@ export function useTake(run: (wav: Blob, text: string) => Promise<void>, turn: T
       const h = history.current[BARS - 1 - Math.round(Math.abs(i - (all.length - 1) / 2) * 2)] ?? 0;
       b.style.transform = `scaleY(${(0.1 + h * 0.9).toFixed(3)})`;
     });
-    const t = el.querySelector("[data-clock]");
-    if (t) t.textContent = clockOf(seconds);
+    const t = el.querySelector("[data-clock]"), left = MAX_SECONDS - seconds;
+    if (t) t.textContent = left > LAST ? clockOf(seconds) : `${Math.ceil(left)} seconds left`;
   }, [finish]);
   const mic = useMic({ level: paint, frame: (voice, db, s) => { listen.current.frame(voice, db, s); } });
   useEffect(() => { ctl.current = mic; });
@@ -124,11 +130,12 @@ export function useTake(run: (wav: Blob, text: string) => Promise<void>, turn: T
     try {
       // Nothing was said since the early listen, so it already has every word.
       const e = early.current, fresh = e && e.from === from.current && e.at === listen.current.state().last ? await e.heard : null;
-      early.current = null;
+      forget();
       let text = fresh?.text;
       if (text === undefined) {
         const tail = tape.parts.slice(from.current), alone = !pieces.current.length, silence = !alone && (tail.length <= BREATH || listen.current.state().last <= from.current * FRAME);
-        const [b, last] = await Promise.all([before(), silence ? "" : hear(toWav(tail), lang, { words, quiet: !alone }).then((h) => h.text)]);
+        // A piece that was sent while they talked may run out of time just after they stop. It gets one more try, counted from now.
+        const [b, last] = await Promise.all([before().catch(before), silence ? "" : hear(pack(tail), lang, { words, quiet: !alone }).then((h) => h.text)]);
         text = [...b, last].filter(Boolean).join(" ");
       }
       if (!text.trim()) throw new Error("I couldn't hear that. Come a little closer and try again.");
@@ -151,7 +158,7 @@ export function useTake(run: (wav: Blob, text: string) => Promise<void>, turn: T
     setHeard(true);
     setWaiting(false);
     listen.current = ears();
-    early.current = null;
+    forget();
     pieces.current = [];
     from.current = 0;
     tries.current = 0;

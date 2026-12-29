@@ -25,7 +25,7 @@ export function TalkScreen({ title, hint, note, foot, asks, by = "Sarvam 105B, c
         {t.phase === "idle" && (note ?? <p><Said text={hint} /></p>)}
         {t.phase === "on" && <div style={{ color: "var(--yellow)" }}>
           <div className="bars" aria-hidden="true">{Array.from({ length: 19 }, (_, i) => <i key={i} />)}</div>
-          <p style={{ color: "var(--milk)", marginTop: 10 }}>{t.waiting ? "Go on, or tap to finish" : t.heard ? <><span data-clock>0:00</span> of 1:00</> : "Take your time"}</p><p style={{ color: "var(--milk)" }}><By>Saaras v4 is listening</By></p>
+          <p style={{ color: "var(--milk)", marginTop: 10 }}>{t.waiting ? "Go on, or tap to finish" : t.heard ? <span data-clock>0:00</span> : "Take your time"}</p><p style={{ color: "var(--milk)" }}><By>Saaras v4 is listening</By></p>
         </div>}
         {t.phase === "error" && <div><p style={{ fontSize: 18 }}>{t.error}</p>{t.again && <button onClick={t.again} style={{ marginTop: 10, padding: "10px 20px", borderRadius: 30, background: "var(--yellow)", color: "var(--ink)", fontWeight: 600 }}>Send it again</button>}</div>}
       </div>

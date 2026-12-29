@@ -1,5 +1,5 @@
 /**
- * The speech service takes 30 seconds at a time, and an answer can be a minute. So a long answer is cut into pieces,
+ * The speech service takes 30 seconds at a time, and an answer can be three minutes. So a long answer is cut into pieces,
  * always in a quiet moment, so no word is cut in half and nothing is heard twice.
  */
 export const FRAME = 0.032;

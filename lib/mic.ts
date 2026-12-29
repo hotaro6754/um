@@ -5,8 +5,10 @@ import { loud } from "./ears.ts";
 import { twice } from "./intime.ts";
 import { vad, type Vad } from "./vad.ts";
 
-/** One answer. The speech service takes 30 seconds at a time, so lib/cut.ts cuts it at a pause. */
-export const MAX_SECONDS = 60;
+/** One answer. The speech service takes 30 seconds at a time, so lib/cut.ts cuts it at a pause, and the pieces are sent while they talk. */
+export const MAX_SECONDS = 180;
+/** From here on the clock counts down, so nobody is cut off without knowing. */
+export const LAST = 20;
 const RATE = 16000;
 
 export type MicState = "idle" | "asking" | "on" | "blocked";

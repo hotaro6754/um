@@ -16,7 +16,7 @@ const turnsOf = (x: unknown): Turn[] => {
   if (!Array.isArray(x) || !x.length || x.length > 16) throw new BadInput("Start the viva again.");
   return x.map((t) => ({
     act: (ACTS.has(t?.act) ? t.act : "probe") as Act, topic: cut(t?.topic, 60) || "The topic", question: text(t?.question, 400, "question"), basis: "said",
-    ...(typeof t?.answer === "string" && { answer: cut(t.answer, 3000) }),
+    ...(typeof t?.answer === "string" && { answer: cut(t.answer, 4000) }),
     ...(typeof t?.depth === "number" && { depth: depthOf(t.depth) }),
     ...(typeof t?.again?.said === "string" && { again: { said: cut(t.again.said, 200), why: cut(t.again.why, 240) } }),
     ...(typeof t?.righted === "boolean" && { righted: t.righted }),

@@ -345,7 +345,7 @@ export default function Site() {
           <section className="never">
             <h2>What it will never do</h2>
             <ul>{NEVER.map((n) => <li key={n}><span>{n}<i aria-hidden="true" /></span></li>)}</ul>
-            <p>It listens. Any subject, one minute at a time, no account.</p>
+            <p>It listens. Any subject, three minutes at a time, no account.</p>
             <Start big>Start talking</Start>
             <p className="watch"><Link href="/talk#show">Can’t talk right now? Watch it first</Link></p>
           </section>

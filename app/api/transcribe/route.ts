@@ -18,7 +18,7 @@ export const POST = route(async (req) => {
   if (Number(req.headers.get("content-length") || 0) > 2_000_000) throw new BadInput("That recording is too long.");
   const form = await req.formData();
   const file = form.get("audio"), code = form.get("lang");
-  if (!(file instanceof Blob) || file.size < 2000 || file.size > 2_000_000) throw new BadInput("We didn't get a recording.");
+  if (!(file instanceof Blob) || file.size < 600 || file.size > 2_000_000) throw new BadInput("We didn't get a recording.");
   if (!isLang(code)) throw new BadInput("Pick a language first.");
   const text = await transcribe(file, lang(code).sarvam, "codemix", names(form.get("words")));
   const asks = String(form.get("asks") ?? "").slice(0, 400);
