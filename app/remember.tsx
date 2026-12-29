@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { Arrow, Back, Bye, Cast, Check, PlugFace, Relieved, u } from "@/components/faces";
 import { Go, Letters, Own, at, colours, fit, patch, type P } from "@/components/kit";
 import { Swaps, TalkScreen } from "@/components/talk";
+import { art } from "@/lib/art";
 import { post } from "@/lib/client";
 import { splitEnglish } from "@/lib/logic";
 import { noise } from "@/lib/noise";
@@ -12,7 +13,7 @@ import type { Take, Verdicts } from "@/lib/types";
 
 const EN = { voice: {}, by: "Prism checks if it came out" };
 const Plug = ({ className = "" }: { className?: string }) =>
-  <span className={`cast ${className}`} aria-hidden="true" style={{ position: "relative", display: "block", width: u(140), height: u(51), backgroundImage: "url(/um/plug.webp)" }}><svg viewBox="0 0 112 41" fill="none"><PlugFace w={112} /></svg></span>;
+  <span className={`cast ${className}`} aria-hidden="true" style={{ position: "relative", display: "block", width: u(140), height: u(51), backgroundImage: art("plug") }}><svg viewBox="0 0 112 41" fill="none"><PlugFace w={112} /></svg></span>;
 
 /**
  * Um asks again for what did not come out before. They see their own words and nothing in English.

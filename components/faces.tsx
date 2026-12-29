@@ -1,5 +1,7 @@
 "use client";
 import { useId, type CSSProperties, type ReactNode } from "react";
+import { art, type Body } from "@/lib/art";
+import { SHAPES } from "@/lib/shapes";
 
 export const u = (n: number) => `calc(var(--u) * ${n})`;
 export const INK = "#17110f";
@@ -21,18 +23,11 @@ function Eye({ x, y, rx, ry, px = 0, py = 0 }: { x: number; y: number; rx: numbe
 }
 export const Line = ({ d, w = 7 }: { d: string; w?: number }) => <path d={d} stroke={INK} strokeWidth={w} strokeLinecap="round" fill="none" />;
 
-type Size = [number, number];
-const SIZE = {
-  big: [494, 700], talk: [550, 800], push: [270, 188], tiny: [108, 92], peek: [150, 170],
-  plug: [112, 41], plugwide: [214, 41], sheet: [340, 700], ears: [440, 700], bun: [440, 1000], ear: [130, 330], earswhite: [170, 200], examiner: [340, 1000],
-} satisfies Record<string, Size>;
-export type Body = keyof typeof SIZE;
-
 /** A drawn body with a live face on top. */
 export function Cast({ body, face, style, className = "", scale = 1 }: { body: Body; face?: ReactNode; style?: CSSProperties; className?: string; scale?: number }) {
-  const [w, h] = SIZE[body];
+  const [w, h] = SHAPES[body];
   return (
-    <div className={`cast ${className}`} aria-hidden="true" data-body={body} style={{ width: u(w * scale), height: u(h * scale), backgroundImage: `url(/um/${body}.webp)`, ...style }}>
+    <div className={`cast ${className}`} aria-hidden="true" data-body={body} style={{ width: u(w * scale), height: u(h * scale), backgroundImage: art(body), ...style }}>
       <svg viewBox={`0 0 ${w} ${h}`} fill="none">{face}</svg>
     </div>
   );

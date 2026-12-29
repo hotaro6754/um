@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import { Arrow, Back, Bun, Bye, Cast, Cross, Listening, Mic, Pages, PlugFace, Pushing, Sheet, Spitting, Strict, Whispering, Worried, u } from "@/components/faces";
+import { art, meet } from "@/lib/art";
 import { EMPTY, forget, latest, load, loadMic, post, save, speak, wake } from "@/lib/client";
 import { LANGUAGES, lang, phrases } from "@/lib/languages";
 import { gained, joined, known, once, saidInEnglish, saidNow, splitEnglish, stuck, takeOf } from "@/lib/logic";
@@ -20,11 +21,8 @@ import { Show } from "./show";
 import { Bring, ReportScreen, Viva } from "./viva";
 
 /* ---------- Onboarding ---------- */
-/** Um with his mouth open comes right after this. On slow data his body arrived two seconds after his eyes, so it is fetched before. */
-const soon = () => { new Image().src = "/um/talk.webp"; };
 function Intro({ step, go }: { step: 0 | 1 | 2; go: Goto }) {
   const next = () => go(step === 2 ? { name: "setup" } : { name: "intro", step: (step + 1) as 1 | 2 });
-  useEffect(() => { if (step) soon(); }, [step]);
   const x0 = useRef(0);
   const swipe = {
     onPointerDown: (e: React.PointerEvent) => { x0.current = e.clientX; },
@@ -74,7 +72,6 @@ function Setup({ state, go, change }: P) {
   const [name, setName] = useState(state.profile?.name ?? "");
   const [code, setCode] = useState<LangCode | null>(state.profile?.lang ?? null); // never picked for them
   const [sure, setSure] = useState(false);
-  useEffect(soon, []);
   const wipe = async () => {
     if (!sure) return setSure(true);
     await forget();
@@ -246,12 +243,12 @@ function Story({ s, state, go, change }: P & { s: Session }) {
         <p style={{ fontSize: `max(25px, calc(var(--u) * ${chars > 190 ? 31 : chars > 140 ? 35 : 40}))`, letterSpacing: "-.045em", lineHeight: 1.17 }}>
           {s.points.map((p, i) => {
             if (fresh.has(p.id)) return <span key={p.id} style={{ position: "relative" }}><span className="fresh">{p.en.replace(/([^.!?])$/, "$1.")} </span>
-              <span className="cast leap" aria-hidden="true" style={{ width: "2.73em", height: "1em", backgroundImage: "url(/um/plug.webp)", "--i": i } as CSSProperties}><svg viewBox="0 0 112 41" fill="none"><PlugFace w={112} /></svg></span></span>;
+              <span className="cast leap" aria-hidden="true" style={{ width: "2.73em", height: "1em", backgroundImage: art("plug"), "--i": i } as CSSProperties}><svg viewBox="0 0 112 41" fill="none"><PlugFace w={112} /></svg></span></span>;
             if (out.has(p.id)) return <span key={p.id}>{p.en.replace(/([^.!?])$/, "$1.")} </span>;
             if (!knows.has(p.id)) return <span key={p.id} style={{ opacity: 0.42 }}>{p.en.replace(/([^.!?])$/, "$1.")} </span>;
             const wide = p.en.length > 34, w = wide ? 214 : 112;
             return <span key={p.id}><button className="plug" aria-pressed={cur?.id === p.id} aria-label={`Stuck: ${p.own || p.en}`} onClick={() => { noise("tap"); setPick(p.id); }} style={{ width: `${w / 41}em`, "--i": i } as CSSProperties}>
-              <span className="cast" aria-hidden="true" style={{ inset: 0, backgroundImage: `url(/um/plug${wide ? "wide" : ""}.webp)` }}><svg viewBox={`0 0 ${w} 41`} fill="none"><PlugFace w={w} /></svg></span>
+              <span className="cast" aria-hidden="true" style={{ inset: 0, backgroundImage: art(wide ? "plugwide" : "plug") }}><svg viewBox={`0 0 ${w} 41`} fill="none"><PlugFace w={w} /></svg></span>
             </button> </span>;
           })}
         </p>
@@ -294,7 +291,7 @@ function HomeScreen({ state, go }: P) {
       <h1 className="sr">{old ? `${old} ${old === 1 ? "um" : "ums"} came back.` : `${n || "No"} ideas ${spoken ? "said in English" : "out of your head"}.`} Who do you want to talk to?</h1>
       {/* What did not come out before is asked for first. It takes the place of the count, so nobody has to go looking for it. */}
       {old > 0 && <button className="press abs" aria-label={`Say ${old === 1 ? "it" : "them"} now, with no help`} onClick={() => { noise("hello", "um"); go({ name: "remember" }); }} style={{ left: 0, right: 70, top: u(20), height: u(176), transition: "scale .25s var(--spring)" }}>
-        <span className="cast wiggle" aria-hidden="true" style={{ position: "absolute", left: u(x), top: u(28), width: u(112), height: u(41), backgroundImage: "url(/um/plug.webp)" }}><svg viewBox="0 0 112 41" fill="none"><PlugFace w={112} /></svg></span>
+        <span className="cast wiggle" aria-hidden="true" style={{ position: "absolute", left: u(x), top: u(28), width: u(112), height: u(41), backgroundImage: art("plug") }}><svg viewBox="0 0 112 41" fill="none"><PlugFace w={112} /></svg></span>
       </button>}
       <div aria-hidden="true" style={{ pointerEvents: "none" }}>
         <div className="abs fat drop" style={{ left: 18, top: u(30), fontSize: u(digits > 2 ? 140 : 190), letterSpacing: "-.02em" }}><Letters text={big} /></div>
@@ -435,7 +432,7 @@ export default function App() {
   useEffect(() => {
     const s = load();
     // Opening the app always starts at home, never in the middle of something. Unfinished work waits there.
-    held.current = s; setState(s); loadMic();
+    held.current = s; setState(s); loadMic(); void meet();
     const first: View = location.hash === "#show" ? { name: "show" } : s.profile ? lead({ name: "home" }) : { name: "intro", step: 0 };
     setQuiet(!!s.quiet);
     // Keep what Next stored here. Without it, coming back to this entry reloads the whole page.

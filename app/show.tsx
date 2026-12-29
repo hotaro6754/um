@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Arrow, Back, BigMouth, Bun, Cast, Pause, Play, PlugFace, Relieved, Strict, Worried, u } from "@/components/faces";
 import { Go, Own, Said, at, colours, type Go as Goto } from "@/components/kit";
+import { art } from "@/lib/art";
 import { hush } from "@/lib/client";
 import { noise, type Who } from "@/lib/noise";
 
@@ -18,7 +19,7 @@ const RUN = {
 
 type Scene = { bg: string; fg?: string; ms: number; who?: Who; /** How long a mouth moves, from when. */ says?: [number, number]; title: [string, string]; /** Under the title. */ text?: ReactNode; /** Behind it. */ view?: ReactNode };
 const Small = ({ children, style }: { children: ReactNode; style?: CSSProperties }) => <p className="in" style={{ fontSize: "max(15px, calc(var(--u) * 17))", lineHeight: 1.28, opacity: 0.86, ...style }}>{children}</p>;
-const Plug = ({ className }: { className: string }) => <span className={`cast ${className}`} aria-hidden="true" style={{ position: "relative", display: "inline-block", width: "2.73em", height: "1em", verticalAlign: "-.12em", backgroundImage: "url(/um/plug.webp)" }}><svg viewBox="0 0 112 41" fill="none"><PlugFace w={112} /></svg></span>;
+const Plug = ({ className }: { className: string }) => <span className={`cast ${className}`} aria-hidden="true" style={{ position: "relative", display: "inline-block", width: "2.73em", height: "1em", verticalAlign: "-.12em", backgroundImage: art("plug") }}><svg viewBox="0 0 112 41" fill="none"><PlugFace w={112} /></svg></span>;
 
 const SCENES: Scene[] = [
   { bg: "ink", fg: "milk", ms: 6500, who: "um", title: ["Say it your way.", "Mixed is fine."], view: <>
