@@ -72,16 +72,17 @@ export async function check(c: { lang: LangCode; title?: string; turns: Said; sl
   const votes = agree(claims, claims.map((_, i) => p[`w${i}`]), other, bare);
   const bad = (x: (typeof claims)[number], i: number) => votes[i].wrong || opinion(x.ok, p[`w${i}`], third(x)?.student).ok === "wrong" || (!other && of("w", i) >= 0.85);
   // Only what they said just now. An older doubt that turns out wrong is a mistake of its own.
+  // The end of a wrong sentence is let go once he has told them the mistake itself. If he is not sure of that one after all, it is what he has left.
   const tail = await tails(now, now.map((x, i) => ({ ok: reads(i) && of("y", i) < 0.7 && bad(x, i) ? "wrong" : "right", ...(votes[i].open && { doubt: true as const }) })));
-  const found = claims.flatMap((x, i) => (!tail.has(i) && reads(i) && of("y", i) < 0.7 && bad(x, i) ? [{ said: x.said.trim(), wrong: x.meaning.trim(), truth: third(x)?.truth || x.truth.trim(), sure: !!other, alone: of("o", i) >= 0.85 }] : [])).filter((x, i, all) => !all.slice(0, i).some((y) => alike(x.wrong, y.wrong) >= 0.6 && doubts.some((d) => d.said.trim() === x.said)));
+  const found = claims.flatMap((x, i) => (reads(i) && of("y", i) < 0.7 && bad(x, i) ? [{ said: x.said.trim(), wrong: x.meaning.trim(), truth: third(x)?.truth || x.truth.trim(), sure: !!other, alone: of("o", i) >= 0.85, tail: tail.has(i) }] : [])).filter((x, i, all) => !all.slice(0, i).some((y) => alike(x.wrong, y.wrong) >= 0.6 && doubts.some((d) => d.said.trim() === x.said)));
   /** This answer is about the doubt: he had just asked about it. */
   const about = (d: Doubt) => asksAbout(d, asked), near = (means: string, d: Doubt) => alike(means, d.means) >= (about(d) ? 0.3 : 0.5);
-  const unsettled = (slips = c.slips): Doubt[] => {
+  const unsettled = (slips = c.slips, told = false): Doubt[] => {
     const known = (x: { said: string; means: string }) => slips.some((s) => alike(s.wrong, x.means) >= 0.6 || alike(s.said, x.said) >= 0.8);
     const opened = claims.flatMap((x, i): Doubt[] => {
       const was = (c.doubts ?? []).find((d) => near(x.meaning, d));
       // The outside model goes by their own words, so its no still counts when our reading of them was off.
-      return !tail.has(i) && of("y", i) < 0.7 && of("n", i) < 0.65 && votes[i].open && (reads(i) || third(x)?.student === "wrong") ? [{ said: (was?.said ?? x.said).trim().slice(0, 200), means: (was?.means ?? (reads(i) ? x.meaning : x.said)).trim().slice(0, 240), ok: x.ok, ...(was?.asked && { asked: true as const }), ...(was?.part && { part: true as const }) }] : [];
+      return !(told && tail.has(i)) && of("y", i) < 0.7 && of("n", i) < 0.65 && votes[i].open && (reads(i) || third(x)?.student === "wrong") ? [{ said: (was?.said ?? x.said).trim().slice(0, 200), means: (was?.means ?? (reads(i) ? x.meaning : x.said)).trim().slice(0, 240), ok: x.ok, ...(was?.asked && { asked: true as const }), ...(was?.part && { part: true as const }) }] : [];
     });
     // One that was open stays open, unless they took it back, he put it right, or their answer about it holds. A check that did not answer closes nothing.
     // Asking the checks again at every turn is rolling the dice until they say yes: "moving the soil keeps the moisture in" was let go that way, two answers after he asked.
@@ -107,16 +108,18 @@ export async function check(c: { lang: LangCode; title?: string; turns: Said; sl
   const waiting = live.filter((s) => !s.fixed && !s.told);
   const again = held.find((s) => s.told < TELL);
   // While they argue about one thing, the rest of what they say is mostly the same mistake in other words.
-  const todo: (Slip & { sure?: boolean })[] = (again ? [again] : news.length ? news.map((x) => ({ said: x.said, wrong: x.wrong, fact: x.truth, told: 0, sure: x.sure })) : waiting.slice(0, 1)).slice(0, 5);
+  const todo: (Slip & { sure?: boolean; tail?: boolean })[] = (again ? [again] : news.length ? news.map((x) => ({ said: x.said, wrong: x.wrong, fact: x.truth, told: 0, sure: x.sure, tail: x.tail })) : waiting.slice(0, 1)).slice(0, 5);
   if (todo.length) {
     let put = await putRight(c.lang, r.field, c.turns, todo, again);
     // Now and then his new line is too close to the last one, and then he let it go without a word: 2 of 16. So he looks for another once.
     if (again && !put.some(Boolean)) put = await putRight(c.lang, r.field, c.turns, todo, again, true);
+    const main = todo.some((s, i) => put[i] && !s.tail);
+    if (main) put = put.map((x, i) => (todo[i].tail ? null : x));
     const first = put.find(Boolean);
     const known = live.map((s) => { const i = todo.indexOf(s); return i >= 0 && put[i] && put[i] === first ? { ...s, told: s.told + 1 } : s; });
     const added = todo.flatMap((s, i) => (before.includes(s) || !put[i] ? [] : [{ said: s.said.slice(0, 200), wrong: s.wrong.slice(0, 240), fact: put[i]!.fact, name: put[i]!.name, told: put[i] === first ? 1 : 0 }]));
     const slips = [...known, ...added].slice(0, 8);
-    if (first) return { slips, note: first.line, kind: "fix", ask: first.ask, unsure: unsettled(slips) };
+    if (first) return { slips, note: first.line, kind: "fix", ask: first.ask, unsure: unsettled(slips, main) };
     return { ...quiet, slips, unsure: unsettled(slips) };
   }
   const unsure = unsettled();
@@ -161,7 +164,10 @@ Language of fact, name, line and ask: ${friendly(lang)}`, { "The whole conversat
   const same = await echo;
   // Told again in the same words, it is a script and not a friend. Then he says the fact. If that is close to it too, he looks once more, and only the very same sentence is left out.
   const says = (x: NonNullable<(typeof all)[number]>, i: number) => ((p[`g${i}`] ?? 0) >= 0.55 ? [x.fact] : [x.line, x.fact]).find((l) => !again || (retry ? !mine.includes(l.trim()) : alike(l, mine) < 0.8));
-  return all.map((x, i) => (x?.verdict === "wrong" && says(x, i) && !same[i] && (p[`k${i}`] ?? 1) >= 0.75 && (p[`x${i}`] ?? 1) < 0.6 && (slips[i].sure || (p[`c${i}`] ?? 0) >= 0.5) ? { fact: x.fact.trim().slice(0, 260), name: x.name.trim().slice(0, 70), line: sentence(says(x, i)!.trim().replace(/[?？]+$/, ".")).slice(0, 360), ask: isAsk(single(x.ask)) && (p[`q${i}`] ?? 0) < 0.6 ? single(x.ask).slice(0, 260) : "" } : null));
+  const put = all.map((x, i) => (x?.verdict === "wrong" && says(x, i) && !same[i] && (p[`k${i}`] ?? 1) >= 0.75 && (p[`x${i}`] ?? 1) < 0.6 && (slips[i].sure || (p[`c${i}`] ?? 0) >= 0.5) ? { fact: x.fact.trim().slice(0, 260), name: x.name.trim().slice(0, 70), line: sentence(says(x, i)!.trim().replace(/[?？]+$/, ".")).slice(0, 360), ask: isAsk(single(x.ask)) && (p[`q${i}`] ?? 0) < 0.6 ? single(x.ask).slice(0, 260) : "" } : null));
+  // Kidneys and stomach the wrong way round: every check said the student was wrong, but his own Telugu sentence had them swapped too, so he told them nothing. 3 of 8. Then he writes it once more.
+  const slip = !again && !retry && !put.some(Boolean) && all.some((x, i) => x?.verdict === "wrong" && !same[i] && (p[`k${i}`] ?? 0) >= 0.75 && (p[`c${i}`] ?? 0) >= 0.75 && (p[`x${i}`] ?? 0) >= 0.6);
+  return slip ? putRight(lang, field, turns, slips, again, true) : put;
 }
 
 /** The one point their answer was missing, said the way a friend would. "" when it does not pass the check. */

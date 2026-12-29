@@ -164,3 +164,9 @@ test("a doubt is not dropped when they talk about something else", async () => {
   const d = { said: claim.said, means: claim.meaning, ok: "right" as const, asked: true as const }, turns = [...far.turns, { who: "bun" as const, text: "What is a season?" }, { who: "you" as const, text: "A season is a part of the year." }];
   for (const [doubt, left] of [[d, 1], [{ ...d, asked: undefined }, 1], [{ ...d, part: true as const }, 0]] as const) { const s = sarvam({ facts: { ...facts, claims: [] }, right: put, second: says("right") }, () => 0.1); try { assert.equal((await check({ ...far, turns, doubts: [doubt] })).unsure?.length, left); } finally { s.stop(); } }
 });
+test("when his own sentence has the mistake in it, he writes it once more", async () => {
+  let n = 0;
+  const right = () => ({ fixes: [{ ...put.fixes[0], fact: n++ ? put.fixes[0].fact : "The swapped fact." }] });
+  const s = sarvam({ facts, right, second: { checks: [{ n: 1, truth: "Winter comes from the tilt.", student: "wrong" }] } }, (x) => (/factually wrong, in the fact.*swapped/.test(x) ? 0.95 : both(x)));
+  try { const r = await check(far); assert.equal(r.kind, "fix"); assert.equal(n, 2); assert.equal(r.slips[0].fact, put.fixes[0].fact); } finally { s.stop(); }
+});
