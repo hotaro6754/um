@@ -1,5 +1,5 @@
 import "server-only";
-import { agree, alone } from "./agree.ts";
+import { agree, alone, tails } from "./agree.ts";
 import { wrongs } from "./facts.ts";
 import { alike, madeUp, marked, noReason, onWrong, pageOf, pin, plain, sentence, theirs, touches } from "./ground.ts";
 import { phrases, polite } from "./languages.ts";
@@ -301,7 +301,8 @@ Read the student's answer and take notes.
   // "I don't know this one" is honest, but it is not something they know.
   const stands = claims.map((_, i) => (sure[`n${i}`] ?? 0) < 0.6 && (!!noted.length || (sure[`w${i}`] ?? 0) >= 0.6)), reads = claims.map((x, i) => (sure[`r${i}`] ?? 1) >= 0.35 || plain(x.said, x.meaning));
   const votes = agree(claims, claims.map((_, i) => sure[`w${i}`]), other, bare);
-  const checked = claims.flatMap((x, i) => (!stands[i] ? [] : [{ said: x.said.trim(), ...(other || reads[i] ? settle(opinion(x.ok, sure[`w${i}`], other?.[i]?.student), votes[i]) : (sure[`w${i}`] ?? 0) >= 0.75 ? { ok: "unsure" as const, doubt: true as const } : { ok: "unsure" as const }), why: (other?.[i]?.student === "wrong" && other[i].truth ? other[i].truth : x.why).trim().slice(0, 240) }]));
+  const seen = claims.map((x, i): Pick<Claim, "ok" | "doubt"> => (!stands[i] ? { ok: "unsure" } : other || reads[i] ? settle(opinion(x.ok, sure[`w${i}`], other?.[i]?.student), votes[i]) : (sure[`w${i}`] ?? 0) >= 0.75 ? { ok: "unsure", doubt: true } : { ok: "unsure" })), tail = await tails(claims, seen);
+  const checked = claims.flatMap((x, i) => (!stands[i] ? [] : [{ said: x.said.trim(), ...(tail.has(i) ? { ok: "unsure" as const } : seen[i]), why: (other?.[i]?.student === "wrong" && other[i].truth ? other[i].truth : x.why).trim().slice(0, 240) }]));
   const some = (x: string) => (/\w/.test(x) && !/^(no|none|nothing|n\/a)\b/i.test(x.trim()) ? x.trim().slice(0, 200) : "");
   const depth = proven(r.depth, last.act, proof, checked.some((x) => x.ok === "wrong"));
   // With a doubt in it, an answer is mentioned and no more.

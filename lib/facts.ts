@@ -1,5 +1,5 @@
 import "server-only";
-import { agree, alone } from "./agree.ts";
+import { agree, alone, tails } from "./agree.ts";
 import { alike, noReason, ownPart, pin, plain, sentence, theirs } from "./ground.ts";
 import { friendly, lang } from "./languages.ts";
 import { SAID } from "./logic.ts";
@@ -71,7 +71,9 @@ export async function check(c: { lang: LangCode; title?: string; turns: Said; sl
   const third = (x: (typeof claims)[number]) => other?.[claims.indexOf(x)];
   const votes = agree(claims, claims.map((_, i) => p[`w${i}`]), other, bare);
   const bad = (x: (typeof claims)[number], i: number) => votes[i].wrong || opinion(x.ok, p[`w${i}`], third(x)?.student).ok === "wrong" || (!other && of("w", i) >= 0.85);
-  const found = claims.flatMap((x, i) => (reads(i) && of("y", i) < 0.7 && bad(x, i) ? [{ said: x.said.trim(), wrong: x.meaning.trim(), truth: third(x)?.truth || x.truth.trim(), sure: !!other, alone: of("o", i) >= 0.85 }] : [])).filter((x, i, all) => !all.slice(0, i).some((y) => alike(x.wrong, y.wrong) >= 0.6 && doubts.some((d) => d.said.trim() === x.said)));
+  // Only what they said just now. An older doubt that turns out wrong is a mistake of its own.
+  const tail = await tails(now, now.map((x, i) => ({ ok: reads(i) && of("y", i) < 0.7 && bad(x, i) ? "wrong" : "right", ...(votes[i].open && { doubt: true as const }) })));
+  const found = claims.flatMap((x, i) => (!tail.has(i) && reads(i) && of("y", i) < 0.7 && bad(x, i) ? [{ said: x.said.trim(), wrong: x.meaning.trim(), truth: third(x)?.truth || x.truth.trim(), sure: !!other, alone: of("o", i) >= 0.85 }] : [])).filter((x, i, all) => !all.slice(0, i).some((y) => alike(x.wrong, y.wrong) >= 0.6 && doubts.some((d) => d.said.trim() === x.said)));
   /** This answer is about the doubt: he had just asked about it. */
   const about = (d: Doubt) => asksAbout(d, asked), near = (means: string, d: Doubt) => alike(means, d.means) >= (about(d) ? 0.3 : 0.5);
   const unsettled = (slips = c.slips): Doubt[] => {
@@ -79,7 +81,7 @@ export async function check(c: { lang: LangCode; title?: string; turns: Said; sl
     const opened = claims.flatMap((x, i): Doubt[] => {
       const was = (c.doubts ?? []).find((d) => near(x.meaning, d));
       // The outside model goes by their own words, so its no still counts when our reading of them was off.
-      return of("y", i) < 0.7 && of("n", i) < 0.65 && votes[i].open && (reads(i) || third(x)?.student === "wrong") ? [{ said: (was?.said ?? x.said).trim().slice(0, 200), means: (was?.means ?? (reads(i) ? x.meaning : x.said)).trim().slice(0, 240), ok: x.ok, ...(was?.asked && { asked: true as const }), ...(was?.part && { part: true as const }) }] : [];
+      return !tail.has(i) && of("y", i) < 0.7 && of("n", i) < 0.65 && votes[i].open && (reads(i) || third(x)?.student === "wrong") ? [{ said: (was?.said ?? x.said).trim().slice(0, 200), means: (was?.means ?? (reads(i) ? x.meaning : x.said)).trim().slice(0, 240), ok: x.ok, ...(was?.asked && { asked: true as const }), ...(was?.part && { part: true as const }) }] : [];
     });
     // One that was open stays open, unless they took it back, he put it right, or their answer about it holds. A check that did not answer closes nothing.
     // Asking the checks again at every turn is rolling the dice until they say yes: "moving the soil keeps the moisture in" was let go that way, two answers after he asked.

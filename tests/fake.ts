@@ -5,14 +5,15 @@ export const BUSY = Symbol("busy");
  * Sarvam with the answers written by hand, so the rules around the model can be tested without a key.
  * write: what the big model returns for each form, by its name. sure: how likely Prism finds the answer "yes".
  * fair: how likely it finds that the English reading of a claim is what they said.
+ * tail: how likely it finds a line wrong by itself, when an answer already has a mistake in it.
  */
-export function sarvam(write: Record<string, unknown>, sure: (question: string, about: string) => number, fair = 0.9) {
+export function sarvam(write: Record<string, unknown>, sure: (question: string, about: string) => number, fair = 0.9, tail = 0.9) {
   const calls: { name: string; prompt: string }[] = [], real = globalThis.fetch;
   const reply = (x: unknown) => new Response(JSON.stringify(x), { headers: { "content-type": "application/json" } });
   const seen: string[] = [];
   globalThis.fetch = (async (url: string | URL, init: RequestInit) => {
     const path = new URL(String(url)).pathname, b = JSON.parse(String(init.body));
-    if (path === "/v2/systemone") return reply({ answers: Object.fromEntries(Object.entries<{ instructions: string }>(b.questions).map(([id, q]) => [id, { noul: /^Is this a fair reading/.test(q.instructions) ? fair : sure(q.instructions, b.state) }])) });
+    if (path === "/v2/systemone") return reply({ answers: Object.fromEntries(Object.entries<{ instructions: string }>(b.questions).map(([id, q]) => [id, { noul: /^Is this a fair reading/.test(q.instructions) ? fair : /^Forget any|^Take only what/.test(q.instructions) ? tail : sure(q.instructions, b.state) }])) });
     // Every new text points its own way, so only the very same question counts as a repeat.
     if (path === "/v2/embeddings") return reply({ data: b.input.map((t: string, index: number) => {
       if (!seen.includes(t)) seen.push(t);
