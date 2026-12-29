@@ -20,8 +20,11 @@ import { Show } from "./show";
 import { Bring, ReportScreen, Viva } from "./viva";
 
 /* ---------- Onboarding ---------- */
+/** Um with his mouth open comes right after this. On slow data his body arrived two seconds after his eyes, so it is fetched before. */
+const soon = () => { new Image().src = "/um/talk.webp"; };
 function Intro({ step, go }: { step: 0 | 1 | 2; go: Goto }) {
   const next = () => go(step === 2 ? { name: "setup" } : { name: "intro", step: (step + 1) as 1 | 2 });
+  useEffect(() => { if (step) soon(); }, [step]);
   const x0 = useRef(0);
   const swipe = {
     onPointerDown: (e: React.PointerEvent) => { x0.current = e.clientX; },
@@ -71,8 +74,7 @@ function Setup({ state, go, change }: P) {
   const [name, setName] = useState(state.profile?.name ?? "");
   const [code, setCode] = useState<LangCode | null>(state.profile?.lang ?? null); // never picked for them
   const [sure, setSure] = useState(false);
-  // Um is the next thing they see. On slow data his body came two seconds after his eyes.
-  useEffect(() => { new Image().src = "/um/talk.webp"; }, []);
+  useEffect(soon, []);
   const wipe = async () => {
     if (!sure) return setSure(true);
     await forget();
