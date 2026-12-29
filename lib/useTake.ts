@@ -113,7 +113,7 @@ export function useTake(run: (wav: Blob, text: string) => Promise<void>, turn: T
       b.style.transform = `scaleY(${(0.1 + h * 0.9).toFixed(3)})`;
     });
     const t = el.querySelector("[data-clock]"), left = MAX_SECONDS - seconds;
-    if (t) t.textContent = left > LAST ? clockOf(seconds) : `${Math.ceil(left)} seconds left`;
+    if (t) t.textContent = left > LAST ? clockOf(seconds) : `${Math.ceil(left)} sec left`;
   }, [finish]);
   const mic = useMic({ level: paint, frame: (voice, db, s) => { listen.current.frame(voice, db, s); } });
   useEffect(() => { ctl.current = mic; });

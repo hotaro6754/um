@@ -170,3 +170,8 @@ test("when his own sentence has the mistake in it, he writes it once more", asyn
   const s = sarvam({ facts, right, second: { checks: [{ n: 1, truth: "Winter comes from the tilt.", student: "wrong" }] } }, (x) => (/factually wrong, in the fact.*swapped/.test(x) ? 0.95 : both(x)));
   try { const r = await check(far); assert.equal(r.kind, "fix"); assert.equal(n, 2); assert.equal(r.slips[0].fact, put.fixes[0].fact); } finally { s.stop(); }
 });
+test("a mistake that nobody wrote down is still found and told", async () => {
+  const talk = "The sky is full of air. Farmers wake up early. It is winter when the Earth is far from the Sun.";
+  const s = sarvam({ facts: { ...facts, claims: [{ said: "The sky is full of air", meaning: "The sky is full of air.", truth: "It is.", ok: "right" }] }, right: { fixes: [{ ...put.fixes[0], n: 1 }] }, second: { checks: [{ n: 1, truth: "It is.", student: "right" }, { n: 2, truth: "Winter comes from the tilt.", student: "wrong" }] } }, (x) => (/far from the Sun/.test(x) && /factually wrong\?|Is the claim/.test(x) ? 0.95 : /Is the correction right|Does the textbook show/.test(x) ? 0.95 : 0.05));
+  try { const r = await check({ ...far, turns: [{ who: "you", text: talk }] }); assert.equal(r.kind, "fix"); assert.equal(r.slips[0].said, "It is winter when the Earth is far from the Sun."); } finally { s.stop(); }
+});

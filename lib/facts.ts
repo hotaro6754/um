@@ -1,5 +1,5 @@
 import "server-only";
-import { agree, alone, tails } from "./agree.ts";
+import { agree, alone, sentences, sweep, tails, unread } from "./agree.ts";
 import { alike, noReason, ownPart, pin, plain, sentence, theirs } from "./ground.ts";
 import { friendly, lang } from "./languages.ts";
 import { SAID } from "./logic.ts";
@@ -29,7 +29,7 @@ export async function check(c: { lang: LangCode; title?: string; turns: Said; sl
   const said = ownPart(c.turns.at(-1)!.text), asked = c.turns.at(-2)?.who === "bun" ? c.turns.at(-2)!.text : "", none: Record<string, number> = {};
   const quiet: Checked = { slips: c.slips, note: "", ask: "", unsure: c.doubts ?? [] };
   if (said.trim().split(/\s+/).length < 2) return quiet;
-  const lines = said.split(/(?<=[.!?।])\s+/).filter((x) => !/[?？]\s*$/.test(x)).slice(0, 30), stated = lines.join(" ");
+  const lines = sentences(said), stated = lines.join(" "), sweeping = sweep(c.title || "what the student explains", said);
   const r = await structured<{ field: string; claims: { said: string; meaning: string; truth: string; ok: Claim["ok"] }[]; gap: string }>(
     `You check facts for a student who is explaining something out loud. ${c.title ? `The topic: ${c.title}. ` : ""}They speak an Indian language mixed with English, and the words come from speech recognition. Put real content in every field.
 - field: the school or college subject this belongs to.
@@ -38,7 +38,9 @@ export async function check(c: { lang: LangCode; title?: string; turns: Said; sl
     { "The conversation before": talk(c.turns.slice(0, -1)) || "Nothing yet.", "Their newest message": said }, "facts",
     obj({ field: must(), claims: { type: "array", maxItems: 7, items: obj({ said: must(), meaning: must(), truth: must(), ok: { type: "string", enum: ["right", "wrong", "unsure"] } }) }, gap: str }), 2000, undefined, (o) => !o.claims.length || o.claims.some((x) => theirs(x.said, said) || pin(x.said, stated))).catch(unless(null));
   if (!r) return { ...quiet, blind: true };
-  const now = r.claims.map((x) => ({ ...x, said: pin(x.said, stated) ?? x.said, meaning: noReason(stated, x.meaning) })).filter((x, i, all) => theirs(x.said, stated) && !c.not.some((w) => x.said.includes(w)) && !all.slice(0, i).some((y) => theirs(x.said, y.said) || theirs(y.said, x.said))), gap = asked ? some(r.gap) : "";
+  const now = r.claims.map((x) => ({ ...x, said: pin(x.said, stated) ?? x.said, meaning: noReason(stated, x.meaning) })).filter((x, i, all) => theirs(x.said, stated) && !c.not.some((w) => x.said.includes(w)) && !all.slice(0, i).some((y) => theirs(x.said, y.said) || theirs(y.said, x.said)));
+  now.push(...unread(await sweeping, now).filter((x) => !c.not.some((w) => x.includes(w))).map((x) => ({ said: x, meaning: x, truth: "", ok: "unsure" as const })));
+  const gap = asked ? some(r.gap) : "";
   const doubts = (c.doubts ?? []).filter((d) => !c.slips.some((s) => alike(s.wrong, d.means) >= 0.6)).slice(0, 3);
   // If they took it back by themselves, there is nothing left to put right. Putting another mistake right is not taking this one back: real ones scored 0.88 or more, the others 0.76 or less.
   const gone = doubts.length ? await judge(`Everything a student said, in order:\n${c.turns.filter((t) => t.who === "you").map((t) => ownPart(t.text)).join("\n").slice(-12_000)}`, Object.fromEntries(doubts.map((d, i) => [`t${i}`, `Does the student say later that exactly this is not so: ${d.means}`]))).catch(() => none) : none;
@@ -92,7 +94,7 @@ export async function check(c: { lang: LangCode; title?: string; turns: Said; sl
   };
   // "The sky looks blue in the day" is true. The mistake sits in the next sentence, so it is pinned there.
   const past = new Set(claims.slice(now.length).map((x) => x.said.trim())), spoken = found.filter((x) => !past.has(x.said)), pinned = spoken.some((x) => !x.alone) ? spoken.filter((x) => !x.alone) : spoken;
-  const every = c.turns.filter((t) => t.who === "you").flatMap((t) => ownPart(t.text).split(/(?<=[.!?।])\s+/)).slice(0, 30);
+  const every = c.turns.filter((t) => t.who === "you").flatMap((t) => ownPart(t.text).split(/(?<=[.!?।])\s+/)).slice(-70);
   const fresh = await Promise.all([...pinned, ...found.filter((x) => past.has(x.said))].map(async (x) => {
     const old = past.has(x.said), lines = old ? every : stated.split(/(?<=[.!?।])\s+/);
     if (!old && (!x.alone || lines.length < 2)) return x;

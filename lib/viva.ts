@@ -1,5 +1,5 @@
 import "server-only";
-import { agree, alone, tails } from "./agree.ts";
+import { agree, alone, sweep, tails, unread } from "./agree.ts";
 import { wrongs } from "./facts.ts";
 import { alike, madeUp, marked, noReason, onWrong, pageOf, pin, plain, sentence, theirs, touches } from "./ground.ts";
 import { phrases, polite } from "./languages.ts";
@@ -264,6 +264,7 @@ Language: ${polite(c.lang)}`, { "What the student told others before the viva": 
 async function understand(c: Case, last: Turn): Promise<{ claims: Claim[]; depth: Depth; asked: string; gap: string; lost: boolean }> {
   const said = last.answer ?? "";
   if (said.trim().split(/\s+/).length < 3) return { claims: [], depth: 0, asked: "", gap: "", lost: true };
+  const sweeping = sweep(c.title, said);
   const r = await structured<{ gist: string; claims: { said: string; meaning: string; ok: Claim["ok"]; why: string }[]; depth: number; gap: string; asked: string }>(
     `${WHO(c)}
 
@@ -277,7 +278,9 @@ Read the student's answer and take notes.
     obj({ gist: must(8), claims: list(obj({ said: must(), meaning: must(), ok: { type: "string", enum: ["right", "wrong", "unsure"] }, why: str }), 6), depth: { type: "integer" }, gap: must(4), asked: must(4) }), 1500, undefined, (o) => !o.claims.length || o.claims.filter((x) => pin(x.said, said)).length >= (said.split(/(?<=[.!?।])\s+/).length > 3 ? 2 : 1)); // four sentences with one note are not read yet
   // What they asked is not something they claimed.
   const stated = said.split(/(?<=[.!?।])\s+/).filter((x) => !/[?？]\s*$/.test(x)).join(" ");
-  const noted = r.claims.map((x) => ({ ...x, said: pin(x.said, stated) ?? x.said, meaning: noReason(stated, x.meaning) })).filter((x, i, all) => theirs(x.said, stated) && !all.slice(0, i).some((y) => theirs(x.said, y.said) || theirs(y.said, x.said))).slice(0, 6).sort((a, b) => stated.indexOf(a.said) - stated.indexOf(b.said));
+  const noted = r.claims.map((x) => ({ ...x, said: pin(x.said, stated) ?? x.said, meaning: noReason(stated, x.meaning) })).filter((x, i, all) => theirs(x.said, stated) && !all.slice(0, i).some((y) => theirs(x.said, y.said) || theirs(y.said, x.said))).slice(0, 6);
+  noted.push(...unread(await sweeping, noted).filter((x) => theirs(x, stated)).map((x) => ({ said: x, meaning: x, ok: "unsure" as const, why: "" })));
+  noted.sort((a, b) => stated.indexOf(a.said) - stated.indexOf(b.said));
   // Now and then it writes a full answer down as nothing. Then every sentence is checked as it is, and only one that looks wrong counts.
   const claims = noted.length ? noted : stated.split(/(?<=[.!?।])\s+/).map((x) => x.trim()).filter((x) => x.split(/\s+/).length > 5).slice(0, 6).map((x) => ({ said: x, meaning: x, ok: "unsure" as const, why: "" }));
   const none: Record<string, number> = {};

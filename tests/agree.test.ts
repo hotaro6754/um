@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { tails } from "../lib/agree.ts";
+import { sweep, tails, unread } from "../lib/agree.ts";
 import { sarvam } from "./fake.ts";
 
 /* "The moisture is staying inside only, so the plant gets water. That is why farmers do tillage." */
@@ -21,4 +21,17 @@ test("nothing is let go when there is no mistake, or when nobody could check", a
   const real = globalThis.fetch;
   globalThis.fetch = (async () => new Response("no", { status: 400 })) as typeof fetch;
   try { assert.deepEqual([...(await tails(said, [wrong, wrong, wrong]))], []); } finally { globalThis.fetch = real; }
+});
+
+const LONG = ["The farmer looks at the soil first.", "He turns it with a plough.", "Is that clear?", "The roots make all the sugar.", "Then he puts the seeds in lines."];
+const odd = async (sure: (q: string) => number) => { const s = sarvam({}, sure); try { return await sweep("Farming", LONG.join(" ")); } finally { s.stop(); } };
+test("every sentence of a long talk is read, and only what looks wrong comes back", async () => {
+  assert.deepEqual(await odd((q) => (/sugar/.test(q) ? 0.9 : 0.05)), [LONG[3]]);
+  assert.deepEqual(await odd(() => 0.05), []);
+  assert.deepEqual((await odd((q) => (/plough/.test(q) ? 0.4 : 0.8))).at(-1), LONG[1], "the worst first");
+  assert.ok(!(await odd(() => 0.9)).includes(LONG[2]), "a question is not a claim");
+});
+test("what was written down already is not added again, and never more than four", () => {
+  assert.deepEqual(unread(LONG, [{ said: "He turns it with a plough" }, { said: "all the sugar" }]), [LONG[0], LONG[2], LONG[4]]);
+  assert.equal(unread(Array.from({ length: 9 }, (_, i) => `Sentence number ${i} is here.`), []).length, 4);
 });

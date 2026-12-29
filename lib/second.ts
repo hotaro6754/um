@@ -3,7 +3,7 @@ import { outside } from "./sarvam.ts";
 
 export type Verdict = "right" | "wrong" | "unsure";
 export type Second = { student: Verdict; truth: string };
-const schema = { type: "object", additionalProperties: false, required: ["checks"], properties: { checks: { type: "array", minItems: 1, maxItems: 10, items: { type: "object", additionalProperties: false, required: ["n", "truth", "student"], properties: { n: { type: "integer" }, truth: { type: "string", minLength: 5, maxLength: 240 }, student: { type: "string", enum: ["right", "wrong", "unsure"] } } } } } };
+const schema = { type: "object", additionalProperties: false, required: ["checks"], properties: { checks: { type: "array", minItems: 1, maxItems: 14, items: { type: "object", additionalProperties: false, required: ["n", "truth", "student"], properties: { n: { type: "integer" }, truth: { type: "string", minLength: 5, maxLength: 240 }, student: { type: "string", enum: ["right", "wrong", "unsure"] } } } } } };
 
 /** A second opinion from a model that other people trained, so it does not share 105B's mistakes. It reads the student's own words, not only our reading of them. No answer in time: null, and everything goes on without it. */
 export async function second(field: string, asked: string, said: string, claims: { said: string; meaning: string }[], wait = 2500): Promise<Second[] | null> {

@@ -1,11 +1,29 @@
 import "server-only";
 import { judge } from "./sarvam.ts";
+import { theirs } from "./ground.ts";
 import { SURE } from "./topic.ts";
 import type { Second, Verdict } from "./second.ts";
 
 type Read = { meaning: string; ok: Verdict };
 /** Every claim once more, all by itself. What was asked and said around it can make a wrong one look right: "moving the soil keeps the moisture in" went from 0.64 to 0.45. */
 export const alone = (field: string, claims: Read[]) => judge(`Subject: ${field}.`, Object.fromEntries(claims.map((x, i) => [`b${i}`, `The student claims this: ${x.meaning} Is the claim factually wrong? Simplified but basically true is not wrong.`]))).catch((): Record<string, number> => ({}));
+
+/** Every sentence they said, a question left out. Three minutes of talk is about fifty. */
+export const sentences = (said: string) => said.split(/(?<=[.!?।])\s+/).filter((x) => !/[?？]\s*$/.test(x)).slice(0, 70);
+
+/**
+ * The model that reads an answer writes down six or seven things. Three minutes of talk have forty, and a mistake past the first ones was never looked at: Bun missed 10 of 15 hidden in a long right talk.
+ * So Prism reads every sentence at the same time, in a third of a second. On 112 marked talks one was over 0.3 in 55 of 57 with a mistake, and in 2 of 55 without.
+ * It decides nothing. What it returns goes through the same checks as everything else.
+ */
+export async function sweep(subject: string, said: string): Promise<string[]> {
+  const lines = sentences(said).filter((x) => x.split(/\s+/).length > 3);
+  if (lines.length < 2) return [];
+  const p = await judge(`Subject: ${subject}.\nA student said, out loud: ${said.slice(-6000)}`, Object.fromEntries(lines.map((l, i) => [`s${i}`, `The student says this: ${l.slice(0, 400)} Is it factually wrong? Simplified but basically true is not wrong.`]))).catch((): Record<string, number> => ({}));
+  return lines.map((l, i) => ({ l, n: p[`s${i}`] ?? 0 })).filter((x) => x.n >= 0.3).sort((a, b) => b.n - a.n).map((x) => x.l.trim());
+}
+/** The sentences that looked wrong and that nobody wrote anything down about. Four at most, the worst first. */
+export const unread = (odd: string[], noted: { said: string }[]) => odd.filter((l) => !noted.some((c) => theirs(c.said, l) || theirs(l, c.said))).slice(0, 4);
 
 /**
  * "The moisture stays inside, so the plant gets water. That is why farmers do tillage." Only the first part is wrong, but the other two were called wrong with it in 9 of 20 answers.

@@ -20,7 +20,7 @@ const turnsOf = (x: unknown): Turn[] => {
     ...(typeof t?.depth === "number" && { depth: depthOf(t.depth) }),
     ...(typeof t?.again?.said === "string" && { again: { said: cut(t.again.said, 200), why: cut(t.again.why, 240) } }),
     ...(typeof t?.righted === "boolean" && { righted: t.righted }),
-    ...(Array.isArray(t?.claims) && { claims: t.claims.slice(0, 6).map((c: Claim) => ({ said: cut(c?.said, 200), ok: c?.ok === "wrong" || c?.ok === "right" ? c.ok : "unsure", why: cut(c?.why, 240), ...(c?.doubt === true && { doubt: true as const }) })) }),
+    ...(Array.isArray(t?.claims) && { claims: t.claims.slice(0, 10).map((c: Claim) => ({ said: cut(c?.said, 200), ok: c?.ok === "wrong" || c?.ok === "right" ? c.ok : "unsure", why: cut(c?.why, 240), ...(c?.doubt === true && { doubt: true as const }) })) }),
   }));
 };
 const mapOf = (x: unknown): Topic[] => (Array.isArray(x) ? x : []).slice(0, 14).map((t) => ({ name: cut(t?.name, 60), depth: depthOf(t?.depth) })).filter((t) => t.name);
